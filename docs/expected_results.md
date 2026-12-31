@@ -187,4 +187,6 @@ All seven will be reported, whatever they show.
 
 ## Results
 
-Not measured yet: [X].
+The jump list has been counted. Guesses and results stand side by side in `reports/phase3_jumps.md`.
+
+Everything that happens after a jump is not measured yet: [X].

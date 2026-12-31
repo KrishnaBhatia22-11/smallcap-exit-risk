@@ -107,6 +107,13 @@ real or fake, and nobody can tell which. That does not mean that 84% of the matc
 "locked day" says very little there. So the main trapped results will use only jumps at Rs 10 or more. The cheaper
 ones are shown apart. Crashes do not need the limits, so they use every price.
 
+## Jumps that are seen late
+
+133 of the 3,634 jumps were already 50% above the market the day before. Why did the rule not see them then? Because
+the stock did not count as small 30 days before that: it cost under Rs 5, was too new, or was one of the most
+traded. When that changed, the rule woke up, and the rise was old. Such a jump is real, but a buyer on that day
+comes late. We mark these jumps, and you decide how to use them.
+
 ## Why many jumps are not much evidence
 
 Think of 100 houses that lose their roofs. If one storm did it, you learned about one storm, not about 100.

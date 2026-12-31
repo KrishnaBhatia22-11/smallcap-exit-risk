@@ -20,6 +20,8 @@ otherwise. The second job is to look at the ten charts of Phase 3 (`reports/phas
 | tags on GitHub | `definitions-v1` only, on commit `3ce8d1c` |
 | secret scanning and push protection | on |
 
+Everything from Phase 3 is **committed locally and not pushed**. GitHub still shows the state before Phase 3.
+
 ## The question
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
