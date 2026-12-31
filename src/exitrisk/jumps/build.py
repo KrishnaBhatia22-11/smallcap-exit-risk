@@ -62,17 +62,24 @@ class OpenResult:
     market: pl.DataFrame
 
 
-def company_rows(panel_dir: Path) -> pl.LazyFrame:
-    """Every company row of the panel, not loaded yet. It also covers the sealed test period."""
+def _company_rows(
+    panel_dir: Path, last_date: date | None, rules: Definitions, *, sealing: bool = False
+) -> pl.LazyFrame:
+    """The company rows up to `last_date`, not loaded yet.
+
+    Rows of the test period need the clear word `sealing`. Only `seal_test_jumps` may say it.
+    """
+    if not sealing and (last_date is None or last_date >= test_start(rules)):
+        raise SealedError(f"{last_date or 'the whole panel'} reaches the sealed test period")
     rows = pl.scan_parquet(sorted(panel_dir.glob("panel_*.parquet")))
+    if last_date is not None:
+        rows = rows.filter(pl.col("date") <= last_date)
     return rows.filter(pl.col("is_company")).select(NEEDED)
 
 
 def load_companies(panel_dir: Path, last_date: date, rules: Definitions) -> pl.DataFrame:
     """Read the company rows up to and including `last_date`, which must be before the test."""
-    if last_date >= test_start(rules):
-        raise SealedError(f"{last_date} is in the test period, which is sealed")
-    return company_rows(panel_dir).filter(pl.col("date") <= last_date).collect()
+    return _company_rows(panel_dir, last_date, rules).collect()
 
 
 def measure(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
@@ -185,7 +192,7 @@ def seal_test_jumps(
     Returned are the earlier jumps, which are not secret, and the allowed counts. The test jumps
     themselves never leave this function.
     """
-    table = measure(company_rows(panel_dir).collect(), rules)
+    table = measure(_company_rows(panel_dir, None, rules, sealing=True).collect(), rules)
     found = jumps_in(table, rules, rules.jump.excess_threshold)
     every = describe(found, table, events, period_table(calendar, rules), rules)
     in_test = pl.col("period") == TEST

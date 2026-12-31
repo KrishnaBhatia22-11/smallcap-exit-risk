@@ -7,5 +7,5 @@ and a test fails if this code imports an outcome.
 |---|---|
 | `activity.py` | how much trading rose, how often the stock was upper-locked, and whether that is heavy |
 
-It has never been run on real data. More features come in a later phase.
+It runs on real data since Phase 3. More features come in a later phase.
 Try the tests: `uv run pytest tests/test_pattern_rules.py`

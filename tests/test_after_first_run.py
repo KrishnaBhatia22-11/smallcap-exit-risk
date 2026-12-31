@@ -5,7 +5,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from exitrisk.checks.after_first_run import adjusted_inside, price_bands, sure_locked_jumps
+from exitrisk.checks.after_first_run import (
+    adjusted_inside,
+    price_bands,
+    started_cheap,
+    sure_locked_jumps,
+)
 from exitrisk.checks.limits import daily_moves
 from exitrisk.ingest.download import load_data_config
 from tests.helpers import RULES
@@ -80,13 +85,39 @@ def test_doubtful_locked_days_are_left_out() -> None:
         upper_locked=pl.col("day") > 40 - need,
         locked_low_confidence=pl.col("day") == 40,
     )
-    jump = pl.DataFrame({"stock_id": ["A"], "day": [40], "heavy_by_locked_days": [True]})
+    jump = pl.DataFrame(
+        {
+            "stock_id": ["A"],
+            "day": [40],
+            "heavy_by_locked_days": [True],
+            "result_group": ["cheap"],
+        }
+    )
     quiet = jump.with_columns(turnover_multiple=pl.lit(2.9))
-    assert sure_locked_jumps(quiet, table, RULES) == (1, 0, 1)
+    assert sure_locked_jumps(quiet, table, RULES) == (1, 0, {"cheap": 1})
     clear = table.with_columns(locked_low_confidence=pl.lit(False))
-    assert sure_locked_jumps(quiet, clear, RULES) == (1, 1, 0)
+    assert sure_locked_jumps(quiet, clear, RULES) == (1, 1, {})
     # With enough turnover it is heavy anyway, and with unknown turnover it is not.
     busy = jump.with_columns(turnover_multiple=pl.lit(3.0))
-    assert sure_locked_jumps(busy, table, RULES) == (1, 0, 0)
+    assert sure_locked_jumps(busy, table, RULES) == (1, 0, {})
     unknown = jump.with_columns(turnover_multiple=pl.lit(None, dtype=pl.Float64))
-    assert sure_locked_jumps(unknown, table, RULES) == (1, 0, 1)
+    assert sure_locked_jumps(unknown, table, RULES) == (1, 0, {"cheap": 1})
+
+
+@pytest.mark.parametrize(
+    ("day", "group", "price", "expected"),
+    [
+        (40, "main", 9.99, 1),
+        (39, "main", 9.99, 0),
+        (41, "main", 9.99, 0),
+        (40, "cheap", 9.99, 0),
+        (40, "main", 10.0, 0),
+    ],
+)
+def test_main_jumps_that_started_under_the_price_line_are_counted(
+    day: int, group: str, price: float, expected: int
+) -> None:
+    table = pl.DataFrame({"stock_id": ["A"] * 42, "day": range(42), "date": range(42)})
+    start = pl.when(pl.col("day") == 10).then(price).otherwise(15.0)
+    jump = pl.DataFrame({"stock_id": ["A"], "day": [day], "result_group": [group]})
+    assert started_cheap(jump, table.with_columns(last_raw_close=start), RULES) == expected

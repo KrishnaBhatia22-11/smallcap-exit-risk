@@ -380,6 +380,8 @@ def doubt_table(prices: list[float], **columns: object) -> pl.DataFrame:
         "close": prices,
         "prev_close": [prices[0], *prices[:-1]],
         "last_raw_close": prices,
+        "eligible": [True] * len(prices),
+        "excess_return": pl.Series([None] * len(prices), dtype=pl.Float64),
     }
     return pl.DataFrame({**rows, **columns})
 
@@ -396,6 +398,26 @@ def doubts(prices: list[float], raw: float = 50.0, **columns: object) -> dict[st
         }
     )
     return add_doubts(jump, doubt_table(prices, **columns), RULES, SETTINGS).row(0, named=True)
+
+
+@pytest.mark.parametrize(
+    ("before", "could_jump", "late"),
+    [(0.5, False, True), (0.49, False, False), (0.5, True, False), (None, False, False)],
+)
+def test_a_jump_is_late_if_the_stock_was_already_high_but_did_not_count_as_small(
+    before: float | None, could_jump: bool, late: bool
+) -> None:
+    prices = [100.0] * 30 + [170.0]
+    columns: dict[str, Any] = {
+        "eligible": [True] * 29 + [could_jump, True],
+        "excess_return": pl.Series([None] * 29 + [before, 0.7], dtype=pl.Float64),
+    }
+    assert doubts(prices, **columns)["late"] is late
+    # The day before had no trade: the last traded day decides.
+    columns["traded"] = [True] * 28 + [True, False, True]
+    columns["eligible"] = [True] * 28 + [could_jump, True, True]
+    columns["excess_return"] = pl.Series([None] * 28 + [before, 0.1, 0.7], dtype=pl.Float64)
+    assert doubts(prices, **columns)["late"] is late
 
 
 def test_one_day_share_is_the_largest_day_of_the_window() -> None:

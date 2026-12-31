@@ -5,10 +5,11 @@ Price Rises in Small Indian Stocks**
 
 Last updated: 2026-12-31. Read this first in every session, then `CLAUDE.md`.
 
-**PENDING, OWNER'S JOB:** the 20-row price check in `reports/phase2_manual_check.csv` is not done. The new
-chat must remind the owner before Phase 3 starts and explain it step by step. Phase 4 results must not be
-published or used on a resume until it is done. Until then, never say that prices were checked against
-another source.
+**PENDING, OWNER'S JOB, BEFORE PHASE 4 STARTS:** finish the 20-row price check. The owner chose to start Phase 3
+with it still open. So far the planning chat compared 10 of the 20 rows with public price pages: 9 match and 1 has
+a likely explanation (`reports/phase2_price_check_web.md`). All ten are from 2021 or later. **The 10 rows from 2012
+to 2020 are not checked, so no price of the training years was checked against another source.** Never say
+otherwise. The second job is to look at the ten charts of Phase 3 (`reports/phase3_manual_check.csv`).
 
 ## Published
 
@@ -35,28 +36,36 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 0, set up and check the data | passed |
 | Phase 1, define and test the rules | passed |
 | Phase 2, clean dataset 2012 to 2026 | **passed except manual price check** |
-| Phase 2b, finish the rules | passed. The rules are **LOCKED**: version `1.0.0`, tag `definitions-v1` |
-| Phase 3 | not started and **not approved** |
+| Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
+| Phase 3, find and check the jumps | **passed**, for rules `1.1.0-rc1`. The owner's two checks are open |
+| Phase 4, outcomes | not started and **not approved** |
 
-Phases 1, 2 and 2b were built while the owner was away, with approval given in advance for those runs only.
+Phases 1, 2, 2b and 3 were built while the owner was away, with approval given in advance for those runs only.
 From now on the normal rule applies again: one phase at a time, with a plan and an approval first.
 
 ## Exact next step
 
-1. The new chat reminds the owner of the pending price check above and explains it step by step.
-2. The new chat writes a **plan** for Phase 3, price limits and jumps. The owner approves it before anything is
-   built.
+1. The owner looks at the ten charts, with the 5 steps in `docs/phase3_explained.md`.
+2. The owner checks the 10 open price rows from 2012 to 2020.
+3. The owner answers open decisions 36 to 43. Then the rules can be locked as `1.1.0`.
+4. Only then: a **plan** for Phase 4, which the owner approves before anything is built.
 
 ## Rules and their version
 
-**The rules are LOCKED.** Version `1.0.0`, approved by the owner on 2026-12-31, tag `definitions-v1`. Any later
-change needs a new version, a reason in `docs/decisions.md` and the owner's approval.
+**Version `1.1.0-rc1`, not locked yet.** Local tag `definitions-v1.1.0-rc1`. The owner approved two changes to
+`1.0.0` on 2026-12-31, after the jumps had been counted and before any outcome was calculated:
 
-The rules are in `docs/definitions.md`. Every number is in `config/definitions.yaml`. All 35 open decisions are
-answered in `docs/open_decisions.md`. No number and no rule logic changed since `definitions-v1-rc3`. The older
-tags `definitions-v1-rc1` and `definitions-v1-rc3` exist only on the owner's computer.
+1. The market return is the middle 30-day return. The old line linked daily medians and ran too low.
+2. Main trapped, exit gap and pattern results need a raw close of Rs 10 or more on the jump day.
 
-The jump, outcome and rate rules have **never been run on real data**.
+Version `1.0.0` keeps its tag `definitions-v1`, which must never move. The rules are in `docs/definitions.md`, and
+every number is in `config/definitions.yaml`. A change needs a new version, a reason in `docs/decisions.md` and the
+owner's approval.
+
+The outcome and rate rules have **never been run on real data**. The jump rules have, since Phase 3.
+
+**Three things that stay forbidden until the owner says so:** any outcome; anything about test jumps apart from
+jumps and stocks per year; any price or jump after a jump day, in any check or review.
 
 ## Dataset version
 
@@ -74,17 +83,34 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | `reports/` | reports made by commands |
 | `src/exitrisk/ingest/` | download and first checks |
 | `src/exitrisk/clean/` | builds and checks the clean dataset |
-| `src/exitrisk/jumps`, `outcomes`, `evaluate` | the study rules, tested on made-up tables only |
+| `src/exitrisk/jumps/` | finds the jumps, and seals the test period |
+| `src/exitrisk/checks/` | tries to prove the jump list wrong |
+| `src/exitrisk/outcomes`, `evaluate` | what happens after a jump, and the rates; tested on made-up tables only |
 | `src/exitrisk/reporting/` | quality report and Word files |
-| `src/exitrisk/features` | heavy activity, known on the jump day; tested on made-up tables only |
+| `src/exitrisk/features` | heavy activity, known on the jump day |
 | `src/exitrisk/models` | empty |
 | `tests/` | tests on tiny made-up tables, no internet |
 | `api`, `web`, `agent`, `mcp_server` | a one-line README each |
 
 ## Key results
 
-These describe the data only. There are no study results: jump rate [X], crash rate [X], trapped
-rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_quality.md`.
+There are no study results: crash rate [X], trapped rate [X], comparison rate [X], pattern share [X].
+
+**The jump list,** rules `1.1.0-rc1`. Source: `reports/phase3_jumps.md`.
+
+| fact | value |
+|---|---|
+| train and tune jumps | 3,634 (2,518 and 1,116) from 1,256 stocks, in 108 months |
+| test jumps, sealed | 2,109. Only counts per year may be shown |
+| with rules `1.0.0` | 5,025 jumps from 1,394 stocks. 1,496 are the same stock and day |
+| second program | 4,029 against 4,029 jumps with the dropped ones, 0 differences |
+| cut the data after 358 days | 0 answers changed |
+| main, cheap and early jumps, for trapped results | 2,847, 156 and 631 |
+| heavy activity at 3 times | 42.4% |
+| at least one comparison stock | 99.4% |
+| warning signs written in advance | 1 of 10 went off: price limits are weak for all prices together (46.0%). From Rs 10 up it is 4.5% |
+
+**The clean dataset.** Source: `reports/phase2_data_quality.md`.
 
 | fact, 2012 to 2026 | value |
 |---|---|
@@ -100,6 +126,8 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 
 ## Open problems, worst first
 
+0. **The jumps are not 3,634 separate pieces of evidence.** They come in waves. Phase 4 must leave out whole months
+   and see how much its rates move.
 1. **Silence is not failure.** 494 companies are labelled stopped. The data does not say why, and only 2
    mergers are marked.
 2. **Prices cannot be compared across a join.** 15 companies were joined across a new symbol and ISIN, and
@@ -124,6 +152,9 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 | 2026-12-31 | The data card said the top-500 list uses the 63 days before it | It includes the list's own first day |
 | 2026-12-31 | Claude's first quality report said 15 companies are cut in two | 70 are. A reviewer spotted this |
 | 2026-12-31 | Claude's first quality report said tiny-price breaks could lower the rates | They cannot remove any jump under the rules |
+| 2026-12-31 | The market line of rules `1.0.0` ran too low, -6.1% per 30 days against +0.3%, so jumps were too easy | Rules `1.1.0-rc1`. Seen when we asked why 1,618 jumps rose less than 50% themselves |
+| 2026-12-31 | Claude's first Phase 3 report said that 0 of 5 warning signs went off | 1 of 6. It left out the fake price limits. A reviewer spotted this |
+| 2026-12-31 | Claude's second Phase 3 report told how many old jumps fell into the wait after a new jump | Forbidden: it uses days after a jump. Removed and logged. A reviewer spotted this |
 | 2026-12-31 | Claude's first text for decision 26 blamed only company restructuring for the price steps at joins | In 9 of 15 the publisher's factor starts again. A reviewer spotted this |
 
 ## How we work
@@ -140,6 +171,7 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 uv sync
 uv run exitrisk download --years 2012-2026
 uv run exitrisk panel
+uv run exitrisk jumps
 uv run ruff check
 uv run ruff format --check
 uv run mypy

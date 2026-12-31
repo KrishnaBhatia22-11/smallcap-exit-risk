@@ -165,6 +165,17 @@ def test_cheap_jumps_have_their_own_pattern_share() -> None:
     assert (low.group, low.jumps_in_group, low.pattern) == ("cheap", 1, 1)
 
 
+def test_each_pattern_group_holds_only_its_own_jumps() -> None:
+    fall = [100.0, 100.0, 50.0] + [50.0] * 80
+    early = outcome(fall, start=date(2013, 1, 1), raw_close=9.0)
+    jumps = [outcome(fall), outcome(fall, raw_close=9.0), early, early]
+    counts = {
+        name: pattern_table(jumps, [True] * 4, group=name).jumps_in_group
+        for name in ("main", "cheap", "earlier")
+    }
+    assert counts == {"main": 1, "cheap": 1, "earlier": 2}
+
+
 def test_an_unknown_group_name_is_an_error() -> None:
     with pytest.raises(ValueError, match="group"):
         pattern_table([CALM], [True], group="cheaper")

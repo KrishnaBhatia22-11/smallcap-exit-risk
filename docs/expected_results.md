@@ -128,6 +128,10 @@ jumps had a stock return under 50%.
 least a third as often as real ones. That sign did go off, with 46.0%. So the right count is **1 of 6**. A
 reviewer found this, not us. A test now compares the report with the lists in this file.
 
+(Added after the second review, to be exact: the 6 are the 5 rows of the old table and the missing one. In all, 8
+lines had been written before the first run. The other 3, the second method, the future test and enough jumps,
+stood only in the gate of that report and were fine. With the 2 new lines there are now 10.)
+
 | question | guess | how sure | reason |
 |---|---|---|---|
 | Jumps in train and tune | 3,600 to 3,670 | high | **Not a real guess.** The extra check had counted 3,634 with nearly the same rule |

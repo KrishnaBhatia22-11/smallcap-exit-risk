@@ -1,8 +1,8 @@
 # Open decisions
 
-Choices Claude made while the owner was away. **All 35 are answered.** The owner answered 1 to 25 and then 26 to
-35 on 2026-12-31, and the rules are locked as version `1.0.0`. The text under an answered item is kept as it was
-written, so "Choice" there can be the old one. The rule for choosing was: use the reading that is most careful
+Choices Claude made while the owner was away. **1 to 35 are answered. 36 to 43 are open** and come from Phase 3.
+The answers to 1 to 35 gave version `1.0.0`. The text under an answered item is kept as it was written, so
+"Choice" there can be the old one. The rule for choosing was: use the reading that is most careful
 about future information and least flattering to our results.
 
 ## Most important
@@ -344,3 +344,73 @@ price break.
 - **Choice.** The build stops with an error. **Why.** Guessing which price is right could damage the data
   silently. It does not happen in this dataset. **Alternative.** Keep one of the two prices.
 - **What would change.** Nothing now. A newer version of the data could stop the build until you decide.
+
+## From Phase 3, waiting for the owner
+
+All numbers are for train and tune with rules `1.1.0-rc1`. The source is `reports/phase3_jumps.md`. No outcome was
+known when these were written.
+
+### 36. Lock the rules as version 1.1.0?
+
+- **Question.** The two changes you approved are built and checked. The version is still a release candidate.
+- **Choice.** Not locked. The tag `definitions-v1.1.0-rc1` exists only on the owner's computer.
+- **Recommendation.** Lock it after you have looked at the ten charts and answered 37 to 43, and before any outcome
+  is calculated.
+- **What would change.** After that, no rule may change because of a result.
+
+### 37. Jumps that are seen late
+
+- **Question.** 133 jumps (3.7%) were already 50% above the market on their last traded day before the jump day.
+  They could not be a jump then, because the stock did not count as small 30 days before: it was too cheap, too new
+  or in the top list. 59 of them are in the main group, 47 are cheap and 27 are early. Many of the largest jumps
+  are of this kind. A buyer on the jump day comes late.
+- **Choice.** They stay in and carry a mark. Rule 7 is unchanged.
+- **Recommendation.** Keep the rule. In Phase 4, show the main results with them and without them.
+- **Alternative.** A new rule: a stock must have been below 50% on a day on which it could have had a jump.
+
+### 38. Jumps that come from a falling market
+
+- **Question.** 418 jumps (11.5%) rose less than 50% themselves. They pass because the middle stock fell. 37 of
+  them are in April 2020.
+- **Choice.** They stay in, because the rule is "50% above the market".
+- **Recommendation.** Keep the rule. Show the main results without them too.
+- **Alternative.** Ask for a rise of 50% as well. That is a rule change.
+
+### 39. Doubtful locked days inside the main group
+
+- **Question.** The Rs 10 line is checked on the jump day only. 329 main jumps were under Rs 10 when their rise
+  began. 82 jumps count as heavy only because of locked days under Rs 10, and 38 of them are in the main group.
+- **Choice.** Your rule was built as you wrote it. The numbers are only reported.
+- **Recommendation.** Keep the rule, and show the pattern without these 38.
+- **Alternative.** Do not count locked days under Rs 10 for heavy activity. That is a rule change.
+
+### 40. A match must be in the same price group as its jump
+
+- **Question.** Your rule names jumps only. May a jump at Rs 12 be compared with a stock at Rs 8 in the main
+  trapped results?
+- **Choice.** No. A match counts there only if its own raw close on the jump day is Rs 10 or more. Of 2,830 main
+  jumps with a match, 2,727 keep at least one.
+- **Why.** Otherwise doubtful locked days come back in through the comparison group.
+- **Alternative.** Let every match count. Then 103 more main jumps can be compared.
+
+### 41. Two small readings of the new market rule
+
+- **Choice.** A stock without a trade on day t-30 itself is measured from its last close before. A stock that does
+  not trade on day t is left out, also if it stopped trading in between.
+- **Why.** The first is how the jump rule measures too. The second is your text, "traded on day t".
+- **What would change.** Little. A stock that stopped for good may have fallen a lot, so the line may be slightly
+  too high.
+
+### 42. The price limits are weak for all prices together
+
+- **Question.** One warning sign went off: fake limits match 46.0% as often as real ones, and the line was one third.
+- **Choice.** Go on, because the reason is known. Under Rs 5 the rate is 84.2%, from Rs 5 to 10 it is 11.1%, from
+  Rs 10 to 20 it is 7.2%, and from Rs 20 it is 3.2%. The main trapped results start at Rs 10, where it is 4.5%.
+- **Recommendation.** Accept it, and never show a trapped rate for all prices together.
+
+### 43. The sealed test file is a guard, not a safe
+
+- **Choice.** The file is stored backwards, needs a clear word and a reason to open, and writes a log. Somebody
+  who wants to can still open it, or calculate the test jumps from the clean dataset.
+- **Why.** All data is public, so real secrecy is not possible. The guard stops accidents.
+- **Alternative.** Do not write the file at all until the final test. The counts per year would stay.

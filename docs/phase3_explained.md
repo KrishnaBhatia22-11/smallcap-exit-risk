@@ -9,35 +9,69 @@ A small stock jumps when it beats the typical small stock by 50 percentage point
 That is about six weeks.
 
 - **Small** means less traded: outside the list of the 500 most traded securities.
-- **The typical small stock** is the market line. It is there so that a rise of the whole market is not called
-  a jump.
+- **The typical small stock** is our market line. Take all small stocks, look at what each did over the same 30
+  days, and pick the one in the middle. It is there so that a rise of the whole market is not called a jump.
 - **Excess return** is the stock's return minus the market line.
+
+## The mistake we found in the market line
+
+Our first rule did it in another order: it took the middle stock of **each day** and then linked 30 of those days.
+That sounds the same. It is not. Here is why, with three stocks and three days:
+
+| | day 1 | day 2 | day 3 | all three days |
+|---|---|---|---|---|
+| stock A | **+10%** | -1% | -1% | +7.8% |
+| stock B | -1% | **+10%** | -1% | +7.8% |
+| stock C | -1% | -1% | **+10%** | +7.8% |
+| middle of the day | -1% | -1% | -1% | linked: **-3.0%** |
+
+Every stock gained 7.8%. But on each day the middle stock lost 1%, so the old line says that the market **fell**
+3%. The big rises are never in the middle, so the old line never sees them.
+
+This is what happened in the real data, 2012 to 2021:
+
+- the old line said that small stocks lost 6.1% in 30 days, on average
+- the middle stock really gained 0.3%
+
+A jump is "stock minus market". With a market line that is 6 points too low, a stock needs 6 points less to be
+called a jump. So the old list had 5,025 jumps, and 1,618 of them had risen less than 50% themselves. The new rule
+takes the middle of the 30-day returns, the last column of the table. It gives 3,634 jumps.
+
+**How did we find it?** Not with a test. Both programs agreed, because both followed the same wrong idea. We saw
+it when we asked a simple question about the result: if a jump means +50%, why did a third of the jumps rise less?
+A test can tell you that the code does what the rule says. Only looking at the result can tell you that the rule
+is wrong.
+
+**Is it cheating to change the rule after seeing the jumps?** It can be. So we did four things: the first run is
+kept as it is, the reason is written down, the change was in Git before the new run, and no crash or other ending
+had been calculated. We did not know if the change would make our final answer look better or worse.
 
 ## One real jump, step by step
 
-The stock is RAMKY. The jump day is 2017-10-05, in the train period. The story stops on that day on purpose.
+The stock is MOTOGENFIN. The jump day is 2017-12-08, in the train period. The story stops on that day on purpose.
 What came later is an outcome, and we have not looked at it.
 
-1. **Was it small 30 trading days earlier?** Yes. On 2017-08-22 it was outside the 500 most traded, closed at
-   Rs 80.05 and had more than 60 days of history. We check this 30 days earlier, because the rise itself can
-   push a stock into the top list.
-2. **What did the stock do?** The adjusted close went from 79.80 to 128.65. That is
-   128.65 / 79.80 - 1 = **+61.2%**. Adjusted means that splits, bonuses and dividends do not look like price
-   moves.
-3. **What did the market line do?** Over the same 30 days: **-3.9%**.
-4. **What is the excess?** 61.2% - (-3.9%) = **+65.1%**. This is above 50%.
-5. **Was the day before already a jump?** No. On 2017-10-04 the excess was 38.0%. On 2017-10-05 the stock rose
-   18.7% in one day and passed the line. So the jump day is 2017-10-05.
+1. **Was it small 30 trading days earlier?** Yes. On 2017-10-27 it was outside the 500 most traded, closed at
+   Rs 31.50, had traded on 58 of the last 60 days and had more than 60 days of history. We check this 30 days
+   earlier, because the rise itself can push a stock into the top list.
+2. **What did the stock do?** The close went from Rs 31.50 to Rs 54.10. That is 54.10 / 31.50 - 1 = **+71.7%**.
+   There was no split, bonus or dividend in between, so no adjustment was needed.
+3. **What did the market line do?** Of the stocks that were small on 2017-10-27, 942 traded on 2017-12-08. The
+   middle one of them gained **4.0%** over the same 30 days.
+4. **What is the excess?** 71.7% - 4.0% = **67.8%** with all decimals. This is above 50%.
+5. **Was the day before already a jump?** No. On 2017-12-07 the excess was 32.7%. On 2017-12-08 the stock rose
+   20.0% in one day and passed the line. So the jump day is 2017-12-08.
 6. **Was there a jump shortly before?** No. After a jump we wait 61 trading days, so that one long rise is not
    counted many times.
 7. **Is there a known problem inside the 30 days?** No price break, rights issue, unadjusted demerger or merger.
-8. **Was trading heavy?** By our rule, no. The rule compares the middle day of the 30 days with the middle day
-   of the 60 days before. That gives 1.1 times, and the rule asks for 3. Trading was huge on the last day, but
-   one day does not move the middle. This is a good example of what the rule can miss.
+8. **Was trading heavy?** By our rule, yes. The middle day of these 30 days had 4.5 times the turnover of the
+   middle day of the 60 days before. The rule asks for 3.
 9. **Which stocks do we compare it with?** Five other small stocks that did not jump, with a similar price and
    similar trading 30 days earlier.
+10. **Which results will it count for?** The date is after July 2014 and the price is Rs 10 or more, so it counts
+    for all main results.
 
-You can see this jump in `reports/phase3_charts/2017-10-05_RAMKY.png`. The chart ends on the jump day.
+You can see this jump in `reports/phase3_charts/2017-12-08_MOTOGENFIN.png`. The chart ends on the jump day.
 
 ## How do we know the list is right?
 
@@ -50,20 +84,28 @@ You can see this jump in `reports/phase3_charts/2017-10-05_RAMKY.png`. The chart
 | Hostile reviewer | Somebody who did not write the code tries to prove it wrong |
 | Deliberate mistakes | We break a copy of the code on purpose and see if the tests notice |
 
-None of these can prove that the **prices** are right. All of them start from the same data. That is why your
-own price check matters.
+None of these can prove that the **prices** are right, or that the **rule** is a good one. All of them start from
+the same data and the same rule. That is why your own price check matters.
 
 ## Price limits: a guess that we tested
 
 On most Indian stocks, the price may move only a set amount a day, such as 5% or 20%. If a stock is stuck at
 the limit, you may be unable to sell. Our data does not contain the limits. We work them out from the moves.
 
-How do we know if the guess is good? We also try **fake limits**, such as 3% and 7%, which do not exist. Every
-match with a fake limit is luck. If fake limits match nearly as often as real ones, our guess is worth little.
+How do we know if the guess is good? We also try **fake limits**, such as 3% and 7%, which do not exist. The
+**luck rate** says how often a fake limit matches for every 100 matches with a real one:
 
-- For shares above Rs 10 the fake limits match rarely. The guess is good there.
-- For very cheap shares almost everything matches. At Rs 1, one price step of 5 paise is already 5%. There,
-  a "locked day" says very little.
+| price of the share | luck rate |
+|---|---|
+| under Rs 5 | 84.2% |
+| Rs 5 to 10 | 11.1% |
+| Rs 10 to 20 | 7.2% |
+| Rs 20 or more | 3.2% |
+
+At Rs 1, one price step of 5 paise is already 5%. So almost any small move of such a share looks like some limit,
+real or fake, and nobody can tell which. That does not mean that 84% of the matches are wrong. It means that a
+"locked day" says very little there. So the main trapped results will use only jumps at Rs 10 or more. The cheaper
+ones are shown apart. Crashes do not need the limits, so they use every price.
 
 ## Why many jumps are not much evidence
 

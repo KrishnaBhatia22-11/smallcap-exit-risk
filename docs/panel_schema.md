@@ -104,6 +104,45 @@ day after a join under a new symbol and ISIN.
 
 If a stock never traded again, the event sits on the first trading day from its ex-date.
 
+## Jump files
+
+Made by `uv run exitrisk jumps` in `data/processed/jumps`. Train and tune only, unless noted. Each file holds the
+code commit and the rules version in its metadata. The files of rules `1.0.0` are kept beside them, in
+`data/processed/jumps_rules_1.0.0`, on the owner's computer.
+
+| file | one row is |
+|---|---|
+| `jumps.parquet` | one jump |
+| `dropped_jumps.parquet` | one jump in the last 95 trading days of a period. Same columns. It still starts the wait |
+| `matches.parquet` | one comparison stock of one jump |
+| `market_return.parquet` | one trading day up to the end of 2021 |
+| `test_counts.parquet` | one test year, with `year`, `jumps` and `stocks` only |
+| `test_jumps.sealed` | the test jumps. **Never open it before the final test.** It is a guard and a log, not encryption |
+
+**Jumps**
+
+| column | meaning |
+|---|---|
+| `stock_id`, `symbol`, `series` | the stock, as it was on the jump day |
+| `period` | `train` or `tune` |
+| `start_date`, `date`, `day` | day t-30, the jump day t, and the number of day t |
+| `stock_return`, `market_period_return`, `excess_return` | the 30-day returns up to day t, as fractions |
+| `last_raw_close` | the raw close on day t |
+| `turnover_multiple` | median turnover of the 30 days of the rise, divided by that of the 60 days before |
+| `upper_locked_days` | upper-locked days in the 30 days |
+| `heavy_2x`, `heavy_3x`, `heavy_5x` | heavy activity at 2, 3 and 5 times. 3 is the main one |
+| `heavy_by_locked_days` | true if 5 or more upper-locked days alone make it heavy |
+| `result_group` | where its trapped results belong: `main`, `cheap` (under Rs 10) or `earlier` (before 2014-07-01) |
+| `has_price_break`, `has_unadjusted_demerger`, `has_unclear_demerger`, `has_rights`, `has_merger` | this event is inside the 30 days |
+| `has_problem` | any of the five. Such a jump stays out of the main rates |
+| `flag_adjusted_demerger`, `flag_buyback`, `is_flagged` | these only mark a jump. It stays in the rates |
+
+**Matches:** `stock_id`, `date` and `day` name the jump, `match_id` the comparison stock, `rank` its place from 1 to
+5. `turnover_distance` and `close_distance` are the logarithms of the two ratios, and `distance` is their sum.
+
+**Market return:** `market_period_return` is the middle 30-day return that ends on `date`. `market_stocks` is the
+number of stocks behind it. The return is empty with fewer than 30 stocks.
+
 ## Columns that know the future
 
 Never use these as an input to a rule or a model:

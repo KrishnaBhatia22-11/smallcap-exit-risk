@@ -5,9 +5,11 @@ downward. The old rule lives only here, so that the difference between the versi
 It must never be used for a result.
 
 The two lists are compared on the same stock and the same day only. To ask if an old jump has a new
-jump some days later would use prices after the old jump day, so nobody may ask that here.
+jump some days later, or fell into the wait after a new one, would use prices after a jump day. So
+nobody may ask that here.
 """
 
+import hashlib
 from dataclasses import dataclass
 
 import polars as pl
@@ -30,7 +32,6 @@ class OldAgainstNew:
     test: pl.DataFrame
     stayed: int
     left: int
-    left_below: int
     joined: int
     days: int
     old_market: float
@@ -107,22 +108,27 @@ def totals_table(old: pl.DataFrame, new: pl.DataFrame, rules: Definitions) -> pl
     return pl.DataFrame(rows)
 
 
+def fingerprint(jumps: pl.DataFrame) -> str:
+    """One checksum for a list of jumps. It changes if any stock or date changes."""
+    rows = sorted(f"{stock},{day}" for stock, day in jumps["stock_id", "date"].iter_rows())
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()
+
+
 def compare_versions(
     table: pl.DataFrame,
     new: pl.DataFrame,
     periods: pl.DataFrame,
     test: pl.DataFrame,
     first_run_counts: pl.DataFrame,
+    first_run_list: str,
     rules: Definitions,
 ) -> OldAgainstNew:
-    """Count what changed. `first_run_counts` holds the yearly counts saved from the first run."""
+    """Count what changed.
+
+    `first_run_counts` holds the yearly counts of the first run, and `first_run_list` the
+    fingerprint of its train and tune jumps.
+    """
     old = old_jumps(table, periods, rules)
-    in_new = pl.col("excess_return") >= (
-        rules.jump.excess_threshold - rules.numeric.comparison_tolerance
-    )
-    left = old.join(new, on=KEYS, how="anti").join(
-        table.select(*KEYS, "excess_return"), on=KEYS, how="left"
-    )
     stayed = old.join(new, on=KEYS, how="semi")
     years = (
         by_year(old)
@@ -167,12 +173,12 @@ def compare_versions(
         .rename({"jumps": "new jumps", "stocks": "new stocks"})
         .sort("year"),
         stayed=stayed.height,
-        left=left.height,
-        left_below=left.filter(~in_new.fill_null(False)).height,
+        left=old.height - stayed.height,
         joined=new.height - stayed.height,
         days=line.height,
         old_market=means["old"],
         new_market=means["new"],
         old_lower=means["lower"],
-        same_as_first_run=saved.filter(~is_test).equals(by_year(old)),
+        same_as_first_run=saved.filter(~is_test).equals(by_year(old))
+        and fingerprint(old) == first_run_list,
     )

@@ -247,8 +247,94 @@ def test_no_warning_sign_that_was_written_in_advance_is_missing(ran: Path) -> No
     report = (ran / "phase3_jumps.md").read_text(encoding="utf-8")
     for line in wanted:
         assert f"| {line} |" in report
-    off = sum(sign.went_off for sign in signs(SEEN["found"]))
-    assert f"{off} of {len(signs(SEEN['found']))} went off" in report
+    off = len({sign.line for sign in signs(SEEN["found"]) if sign.went_off})
+    # Two lines name two limits each, so there are more rows than lines. The lines are counted.
+    assert len(signs(SEEN["found"])) == 12
+    assert f"{off} of 10 went off" in report
+
+
+def test_the_sign_about_the_old_list_says_what_was_found(ran: Path) -> None:
+    for same, words in ((True, "the same list"), (False, "another list")):
+        versions = replace(SEEN["found"].versions, same_as_first_run=same)
+        last = signs(replace(SEEN["found"], versions=versions))[-1]
+        assert (last.found, last.went_off) == (words, not same)
+
+
+def test_a_line_with_two_limits_counts_once_in_the_summary(ran: Path) -> None:
+    found = SEEN["found"]
+    few = replace(found, spread=replace(found.spread, jumps=299, stocks=149))
+    loud = {sign.line for sign in signs(few) if sign.went_off}
+    assert sum(sign.went_off for sign in signs(few)) == len(loud) + 1
+    text = command.summary(few, SEEN["rules"], SEEN["settings"])
+    assert f"{len(loud)} of 10 went off" in text
+    assert text.count("fewer than 300 train and tune jumps") == 1
+
+
+def test_the_report_prints_each_number_in_its_own_place(ran: Path) -> None:
+    """Give every number its own strange value, so that a mix-up shows."""
+    found, rules, settings = SEEN["found"], SEEN["rules"], SEEN["settings"]
+    v = replace(
+        found.versions,
+        **{"stayed": 11111, "left": 22222, "joined": 33333, "days": 44444},
+        **{"old_market": -0.1234, "new_market": 0.0567, "old_lower": 0.891},
+    )
+    rates = pl.concat(
+        [
+            found.rates.filter(pl.col("group") == "all days"),
+            found.rates.filter(pl.col("group") == "all days").with_columns(
+                group=pl.lit("Rs 10 or more"), luck=pl.lit(0.0771)
+            ),
+        ]
+    )
+    groups = pl.DataFrame({"group": ["main", "cheap", "earlier"], "jumps": [60, 20, 920]})
+    place = pl.int_range(pl.len())
+    changed = replace(
+        found,
+        doubted=found.doubted.with_columns(late=place < 7, early=place < 5),
+        versions=v,
+        rates=rates,
+        limits=replace(found.limits, luck=0.4321),
+        spread=replace(found.spread, busiest_share=0.1717, frequent_share=0.0303, jumps=55555),
+        groups=groups,
+        locked=(701, 602, {"main": 503, "cheap": 404}),
+        started_cheap=305,
+        counts=pl.DataFrame({"period": ["train", "tune"], "dropped": [66666, 77777]}),
+    )
+    text = command.build_report(changed, SEEN["result"], rules, settings)
+    for sentence in (
+        "**11,111** jumps stayed, 22,222 left and 33,333 joined",
+        "old **-12.3%**, new **5.7%**, on the same 44,444 days",
+        "one on 89.1% of these days",
+        "The average over all known days is 5.7%. With the old rule it was -12.3%.",
+        "ran too low: -12.3% per 30 days on average, against 5.7% now. 11,111 jumps",
+        "43 match a fake one. From Rs 10 up the rate is 7.7%",
+        "17.2% in the 3 months",
+        "3.0% from the 10 stocks",
+        "Dropped: train 66,666, tune 77,777.",
+        "Of the 701 jumps with enough upper-locked days, 602 still have",
+        "**907 jumps count as heavy only because of locked days under Rs 10**",
+        "main 503, cheap 404",
+        "305 main jumps",
+        "7 jumps are seen late",
+        "| jumps since 2014-07-01 under Rs 10 | 4.0% to 9.0% | 25.0% | too low |",
+        "| jumps in train and tune | 3,600 to 3,670 | 55,555 | too low |",
+    ):
+        assert sentence in text, sentence
+
+
+@pytest.mark.parametrize(("own", "low"), [(0.4999, True), (0.5, False), (0.45, True)])
+def test_the_own_rise_is_measured_against_the_jump_threshold(
+    ran: Path, own: float, low: bool
+) -> None:
+    doubted = SEEN["found"].doubted.with_columns(stock_return=pl.lit(own))
+    share = command.own_rise_share(replace(SEEN["found"], doubted=doubted), SEEN["rules"])
+    assert share == int(low)
+
+
+def test_the_report_never_tells_what_followed_a_jump(ran: Path) -> None:
+    text = (ran / "phase3_jumps.md").read_text(encoding="utf-8")
+    assert "waiting after" not in text
+    assert "still above it" not in text
 
 
 @pytest.mark.parametrize(("passes", "code"), [(True, 0), (False, 1)])

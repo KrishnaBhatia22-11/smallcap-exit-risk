@@ -3,14 +3,15 @@
 | file | what is inside |
 |---|---|
 | `PROJECT_STATE.md` | where the project is. Read this first |
-| `definitions.md` | every rule in simple words, locked |
+| `definitions.md` | every rule in simple words, version `1.1.0-rc1` |
 | `problem_statement.md` | the problem and what the finished project should do; also as `.docx` |
-| `open_decisions.md` | choices put to the owner, all answered |
+| `open_decisions.md` | choices put to the owner. The newest ones wait for an answer |
 | `decisions.md` | choices made, with reasons |
 | `phase1_approved_decisions.md` | the owner's answers |
 | `data_card.md` | what the data is and its limits |
-| `panel_schema.md` | every column of the clean dataset |
+| `panel_schema.md` | every column of the clean dataset and of the jump files |
 | `expected_results.md` | what we expected before seeing any result |
+| `phase3_explained.md` | what a jump is, one real example, and how the owner checks the charts |
 | `finance_basics.md` | the finance words used here |
 | `run_log.md` | what was done and what failed, with times |
 | `phases/` | one record per phase, as `.md` and `.docx` |

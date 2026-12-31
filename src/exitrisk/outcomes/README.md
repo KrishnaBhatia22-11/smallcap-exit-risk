@@ -13,6 +13,6 @@ real data**.
 | `stopped.py` | did the stock stop trading |
 | `weekly.py` | did it trade only about once a week |
 | `exclusions.py` | which events keep a jump out of the main rates |
-| `jump.py` | puts all of these together for one jump |
+| `jump.py` | puts all of these together for one jump, and says if it belongs to the main trapped results |
 
 Try the tests: `uv run pytest tests/test_outcome_rules.py`

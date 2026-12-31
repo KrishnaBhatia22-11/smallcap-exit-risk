@@ -579,6 +579,27 @@ def test_cheap_jumps_count_for_crashes_but_not_for_main_trapped_results() -> Non
     assert table.no_trade_only_runs_cheap >= 1
 
 
+def test_crash_and_stop_counts_hold_jumps_of_every_group() -> None:
+    fall = [100.0, 100.0, 50.0] + [50.0] * 80
+    crashes = [
+        outcome(fall),
+        outcome(fall, raw_close=9.0),
+        outcome(fall, start=date(2013, 1, 1)),
+    ]
+    table = summarise([*crashes, outcome([100.0] * 80)])
+    assert (table.crashed, table.crash_rate) == (3, 0.75)
+    gone = [
+        outcome([100.0, 100.0, 95.0], raw_close=price, start=day, market_days=200)
+        for price, day in (
+            (50.0, date(2015, 1, 1)),
+            (9.0, date(2015, 1, 1)),
+            (50.0, date(2013, 1, 1)),
+        )
+    ]
+    table = summarise([*gone, outcome([100.0] * 80)])
+    assert (table.stopped, table.stopped_rate) == (3, 0.75)
+
+
 def test_exit_gaps_of_cheap_jumps_are_kept_apart() -> None:
     def sold_at(price: float, raw_close: float) -> JumpOutcome:
         return outcome([100.0, 100.0, 80.0, *[price] * 80], raw_close=raw_close)

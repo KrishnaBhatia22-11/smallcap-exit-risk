@@ -1,0 +1,18 @@
+# checks
+
+Checks that try to prove the jump list wrong. They use train and tune only, and nothing after a jump day.
+
+| file | what it does |
+|---|---|
+| `second_method.py` | finds the jumps again from the text of the rules. It imports nothing from the project |
+| `agreement.py` | compares our list with the second one |
+| `future.py` | cuts the data after a day, works everything out again and looks for changed answers |
+| `limits.py` | tests the worked-out price limits against fake ones |
+| `false_jumps.py` | marks doubtful jumps, such as one-day rises and cheap shares |
+| `evidence.py` | counts by year, month, stock and price group; quality of the comparison stocks |
+| `old_rules.py` | works out version 1.0.0 again, only to compare it with the current rules |
+| `after_first_run.py` | questions that came up after the first run, kept apart from the planned checks |
+| `charts.py` | ten train charts for the owner. Each ends on the jump day |
+| `provenance.py` | which commit made an output, and which one made the first run |
+
+They run with `uv run exitrisk jumps`. Tests: `uv run pytest tests/test_jump_checks.py tests/test_old_rules.py`

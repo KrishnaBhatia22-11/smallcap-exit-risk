@@ -17,8 +17,8 @@ from exitrisk.jumps.build import (
     SEALED,
     TEST_COUNTS,
     OpenResult,
+    _company_rows,
     build_jumps,
-    company_rows,
     describe,
     load_companies,
     measure,
@@ -174,7 +174,7 @@ def test_the_sealed_file_holds_every_test_jump(data: Path, result: OpenResult) -
     sealed = read_sealed(
         data / "jumps" / SEALED, data / "log.md", unseal=True, reason="made-up data"
     )
-    table = measure(company_rows(data / "panel").collect(), RULES)
+    table = measure(_company_rows(data / "panel", None, RULES, sealing=True).collect(), RULES)
     found = jumps_in(table, RULES, 0.5).filter(pl.col("date") >= date(2022, 1, 1))
     assert sealed.height == found.height > 0
     assert set(sealed["day"]) == set(found["day"])
@@ -202,6 +202,15 @@ def test_the_allowed_counts_tell_jumps_and_stocks_apart() -> None:
 def test_prices_of_the_test_period_cannot_be_loaded(data: Path, day: date) -> None:
     with pytest.raises(SealedError, match="sealed"):
         load_companies(data / "panel", day, RULES)
+    with pytest.raises(SealedError, match="sealed"):
+        _company_rows(data / "panel", day, RULES)
+
+
+def test_test_prices_need_the_clear_word_sealing(data: Path) -> None:
+    with pytest.raises(SealedError, match="sealed"):
+        _company_rows(data / "panel", None, RULES)
+    opened = _company_rows(data / "panel", None, RULES, sealing=True).collect()
+    assert opened["date"].max() > date(2022, 1, 1)  # type: ignore[operator]
 
 
 def names_used(path: Path, function: str | None = None) -> set[str]:
@@ -223,8 +232,9 @@ def test_only_the_sealing_step_reads_prices_of_the_test_period() -> None:
         for node in ast.walk(ast.parse(home.read_text(encoding="utf-8")))
         if isinstance(node, ast.FunctionDef)
     ]
-    users = {name for name in functions if "company_rows" in names_used(home, name)}
+    users = {name for name in functions if "_company_rows" in names_used(home, name)}
     assert users == {"load_companies", "seal_test_jumps"}
+    assert home.read_text(encoding="utf-8").count("sealing=True") == 1
     for path in Path("src/exitrisk").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         if path.as_posix() != home.as_posix():
@@ -324,14 +334,16 @@ def test_the_open_part_refuses_a_panel_with_test_days(data: Path) -> None:
     calendar = pl.read_parquet(data / "calendar.parquet")
     events = pl.read_parquet(data / "events.parquet")
     with pytest.raises(ValueError, match="test period"):
-        panel = company_rows(data / "panel").filter(pl.col("date") <= date(2022, 1, 5))
+        panel = _company_rows(data / "panel", date(2022, 1, 5), RULES, sealing=True)
         open_part(panel.collect(), events, calendar, RULES)
 
 
 def test_funds_never_get_into_the_jump_table(tmp_path: Path) -> None:
     panel = made_up_panel(wild=3).with_columns(is_company=pl.col("stock_id") != "RISER00")
     write_dataset(tmp_path, panel)
-    assert "RISER00" not in set(company_rows(tmp_path / "panel").collect()["stock_id"])
+    assert "RISER00" not in set(
+        load_companies(tmp_path / "panel", date(2021, 12, 31), RULES)["stock_id"]
+    )
 
 
 def test_a_jump_keeps_the_period_of_its_day() -> None:

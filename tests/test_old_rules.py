@@ -1,5 +1,6 @@
 """The old market rule lives on only to count what changed. No real price is used."""
 
+from dataclasses import fields
 from datetime import date
 from pathlib import Path
 
@@ -7,7 +8,13 @@ import polars as pl
 import pytest
 
 from exitrisk.checks.evidence import by_year
-from exitrisk.checks.old_rules import OldAgainstNew, compare_versions, old_jumps, old_market
+from exitrisk.checks.old_rules import (
+    OldAgainstNew,
+    compare_versions,
+    fingerprint,
+    old_jumps,
+    old_market,
+)
 from exitrisk.jumps.build import OpenResult, load_companies, open_part
 from exitrisk.jumps.periods import period_table
 from tests.helpers import RULES, weekdays
@@ -44,7 +51,8 @@ def compared(result: OpenResult, table: pl.DataFrame, new: pl.DataFrame) -> OldA
             ),
         ]
     )
-    return compare_versions(table, new, periods, test, counts, RULES)
+    mark = fingerprint(old_jumps(table, periods, RULES))
+    return compare_versions(table, new, periods, test, counts, mark, RULES)
 
 
 def paths(closes: dict[str, list[float]], small: bool = True) -> pl.DataFrame:
@@ -96,7 +104,6 @@ def test_every_jump_is_either_kept_left_or_joined(result: OpenResult) -> None:
     assert total["new stocks"] == result.jumps["stock_id"].n_unique()
     assert found.stayed + found.left == total["old jumps"]
     assert found.stayed + found.joined == total["new jumps"]
-    assert 0 <= found.left_below <= found.left
     for name in ("old jumps", "new jumps"):
         assert found.years[name].sum() == total[name]
     for name, value in (("stayed", found.stayed), ("left", found.left), ("joined", found.joined)):
@@ -105,6 +112,13 @@ def test_every_jump_is_either_kept_left_or_joined(result: OpenResult) -> None:
     assert total["new: own rise under 50%"] == low
     assert found.same_as_first_run
     assert found.test.row(0) == (2022, 9, 6, 7, 6)
+
+
+def test_left_counts_old_jumps_and_joined_counts_new_ones(result: OpenResult) -> None:
+    whole = compared(result, result.table, result.jumps)
+    old = whole.stayed + whole.left
+    none = compared(result, result.table, result.jumps.clear())
+    assert (none.stayed, none.left, none.joined) == (0, old, 0)
 
 
 def test_old_jumps_at_the_end_of_a_period_are_dropped_too(result: OpenResult) -> None:
@@ -135,26 +149,42 @@ def test_the_two_versions_differ_on_made_up_data(result: OpenResult) -> None:
     assert found.old_market != pytest.approx(found.new_market)
 
 
-def test_an_old_jump_that_left_is_explained_by_its_own_day(result: OpenResult) -> None:
-    # A new list without one stock: its old jumps left, although they still beat the market.
-    periods = period_table(result.market.select("date", "day"), RULES)
-    old = old_jumps(result.table, periods, RULES)
-    high = result.table.with_columns(excess_return=pl.lit(0.9))
-    low = result.table.with_columns(excess_return=pl.lit(0.1))
-    none = result.jumps.clear()
-    assert compared(result, high, none).left_below == 0
-    found = compared(result, low, none)
-    assert found.left_below == found.left == old.height
-
-
 def test_another_first_run_is_noticed(result: OpenResult) -> None:
     periods = period_table(result.market.select("date", "day"), RULES)
     test = pl.DataFrame({"year": [2022], "jumps": [7], "stocks": [6]})
-    counts = by_year(old_jumps(result.table, periods, RULES))
-    wrong = counts.with_columns(pl.col("jumps") + 1)
     test = test.with_columns(pl.col("year").cast(pl.Int32))
-    found = compare_versions(result.table, result.jumps, periods, test, wrong, RULES)
-    assert not found.same_as_first_run
+    old = old_jumps(result.table, periods, RULES)
+    counts, mark = by_year(old), fingerprint(old)
+    wrong = counts.with_columns(pl.col("jumps") + 1)
+    for saved, saved_mark, same in (
+        (counts, mark, True),
+        (wrong, mark, False),
+        (counts, "x", False),
+    ):
+        found = compare_versions(
+            result.table, result.jumps, periods, test, saved, saved_mark, RULES
+        )
+        assert found.same_as_first_run is same
+
+
+def test_the_fingerprint_knows_the_list_and_not_only_its_size() -> None:
+    days = [date(2015, 1, 5), date(2015, 1, 6)]
+    jumps = pl.DataFrame({"stock_id": ["A", "B"], "date": days, "other": [1, 2]})
+    mark = fingerprint(jumps)
+    assert len(mark) == 64
+    assert fingerprint(jumps.reverse()) == mark
+    assert fingerprint(jumps.with_columns(other=pl.lit(9))) == mark
+    assert fingerprint(jumps.with_columns(pl.col("date").reverse())) != mark
+    assert fingerprint(jumps.with_columns(stock_id=pl.lit("A"))) != mark
+
+
+def test_the_comparison_says_nothing_about_days_after_a_jump(result: OpenResult) -> None:
+    # An earlier version told how many old jumps fell into the wait after a new jump.
+    names = {field.name for field in fields(compared(result, result.table, result.jumps))}
+    assert names == {
+        *("totals", "years", "test", "stayed", "left", "joined", "days"),
+        *("old_market", "new_market", "old_lower", "same_as_first_run"),
+    }
 
 
 def test_the_old_rule_is_used_only_to_compare_versions() -> None:

@@ -18,28 +18,33 @@ prices. It never says that anybody manipulated a stock.
 
 ## What is built and what is planned
 
-`docs/problem_statement.md` describes the finished project. Today only the groundwork exists.
+`docs/problem_statement.md` describes the finished project. Today the groundwork and the list of jumps exist.
 
 **Built**
 
 | part | state |
 |---|---|
 | Download at a fixed version, with checksums | built |
-| Clean dataset, 2012 to 2026 | built. It matches its source. **Not yet done:** the owner's price check by hand against another source |
-| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested on made-up tables and **locked** as version `1.0.0`. Never run on real data |
+| Clean dataset, 2012 to 2026 | built. It matches its source. **Not finished:** the price check against another source. The years 2012 to 2020 are still unchecked |
+| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written and tested, version `1.1.0-rc1`. The outcome rules have never been run on real data |
+| List of jumps, 2012 to 2021 | built and checked: 3,634 jumps from 1,256 stocks. See `reports/phase3_jumps.md` |
+| Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |
 
 **Planned, not built**
 
 | part | state |
 |---|---|
-| Price limits and jumps on real data | planned, next |
-| Crash and exit rates, compared with similar stocks | planned |
+| Crash and exit rates, compared with similar stocks | planned, next |
 | Machine learning models, tested on later data against a simple rule | planned |
 | Check on stocks named in SEBI orders | planned |
 | Web application | planned |
 
-There are **no study results yet**. No jump, crash or trapped case has been counted. See
-`docs/PROJECT_STATE.md`.
+There are **no study results yet**. Jumps have been counted. No crash, trapped case or other ending has.
+
+**One rule was changed after the first count.** The first version of the market line ran too low, so it found 5,025
+jumps, and many of them had hardly beaten a typical small stock. We changed the rule before looking at any ending,
+and kept the first run in `reports/phase3_rules_1.0.0`. The story is in `docs/phase3_explained.md`. The project
+state is in `docs/PROJECT_STATE.md`.
 
 ## Run it (Windows PowerShell)
 
@@ -50,12 +55,16 @@ uv sync
 uv run exitrisk download --years 2012-2026
 uv run exitrisk download --years 2012,2024 --raw
 uv run exitrisk panel
+uv run exitrisk jumps
 ```
 
 This downloads about 290 MB and builds the clean dataset in `data/processed`. The build takes about
 10 seconds and up to 2.5 GB of memory on the owner's computer. `download` skips files you already
 have and checks every checksum. `--raw` also gets the raw price files, which are only needed to
 compare them with the adjusted ones.
+
+`jumps` finds the jumps, runs every check and writes the report. It takes about 20 minutes, and it refuses to run
+if the code is not committed.
 
 The Phase 0 profile of one year: `uv run exitrisk coverage`, then
 `uv run exitrisk profile --years 2024`.
