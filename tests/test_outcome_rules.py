@@ -1,0 +1,340 @@
+"""Entry, window, crash, trapped, exit gap, stopped, weekly trading, exclusions and rates."""
+
+from collections.abc import Sequence
+
+import pytest
+
+from exitrisk.config import load_definitions
+from exitrisk.evaluate.rates import summarise
+from exitrisk.evaluate.runs import sensitivity_runs
+from exitrisk.outcomes.crash import crash_day
+from exitrisk.outcomes.entry import find_entry
+from exitrisk.outcomes.exclusions import StockEvent, find_exclusions
+from exitrisk.outcomes.exit_gap import exit_gap
+from exitrisk.outcomes.jump import JumpOutcome, evaluate_jump, overlapping
+from exitrisk.outcomes.stopped import stop_status
+from exitrisk.outcomes.trapped import find_trapped
+from exitrisk.outcomes.weekly import find_weekly
+from tests.helpers import path, weekdays
+
+RULES = load_definitions()
+WINDOW = RULES.outcome.window_days
+
+
+# --- Entry ----------------------------------------------------------------------------------------
+
+
+def test_entry_is_the_next_traded_day() -> None:
+    assert find_entry(path([1.0] * 10), 0, RULES) == ("entered", 1)
+
+
+def test_entry_skips_upper_locked_and_no_trade_days() -> None:
+    assert find_entry(path([1.0] * 10, upper=[1, 2]), 0, RULES) == ("entered", 3)
+    assert find_entry(path([1.0, None, 1.0, 1.0]), 0, RULES) == ("entered", 2)
+
+
+def test_entry_is_allowed_on_a_lower_locked_day() -> None:
+    assert find_entry(path([1.0] * 10, lower=[1]), 0, RULES) == ("entered", 1)
+
+
+def test_entry_on_day_5_but_not_day_6() -> None:
+    assert find_entry(path([1.0] * 10, upper=[1, 2, 3, 4]), 0, RULES) == ("entered", 5)
+    assert find_entry(path([1.0] * 10, upper=[1, 2, 3, 4, 5]), 0, RULES) == ("not_enterable", None)
+
+
+def test_no_entry_yet_near_the_end_of_the_data_is_incomplete() -> None:
+    assert find_entry(path([1.0] * 5, upper=[1, 2, 3, 4]), 0, RULES) == ("incomplete", None)
+    assert find_entry(path([1.0] * 6, upper=[1, 2, 3, 4, 5]), 0, RULES) == ("not_enterable", None)
+
+
+def test_stock_that_vanishes_after_the_jump_is_not_enterable() -> None:
+    assert find_entry(path([1.0], market_days=50), 0, RULES) == ("not_enterable", None)
+
+
+# --- Crash ----------------------------------------------------------------------------------------
+
+
+def test_crash_at_exactly_60_percent_of_entry() -> None:
+    assert crash_day(path([100.0, 100.0, 60.0]), 0, 2, 0.40, RULES) == 2
+    assert crash_day(path([100.0, 100.0, 60.01]), 0, 2, 0.40, RULES) is None
+
+
+def test_crash_outside_the_window_or_on_the_entry_day_does_not_count() -> None:
+    assert crash_day(path([100.0, 100.0, 100.0, 10.0]), 0, 2, 0.40, RULES) is None
+
+
+def test_bonus_is_not_a_crash_because_prices_are_adjusted() -> None:
+    raw, factors = [200.0, 200.0, 100.0], [0.5, 0.5, 1.0]
+    adjusted = [price * factor for price, factor in zip(raw, factors, strict=True)]
+    assert crash_day(path(adjusted), 0, 2, 0.40, RULES) is None
+    assert crash_day(path(raw), 0, 2, 0.40, RULES) == 2  # What raw prices would wrongly say.
+
+
+# --- Trapped --------------------------------------------------------------------------------------
+
+
+def test_two_locked_days_are_not_trapped_but_three_are() -> None:
+    assert find_trapped(path([1.0] * 10, lower=[2, 3]), 1, 9, RULES).trapped is False
+    assert find_trapped(path([1.0] * 10, lower=[2, 3, 4]), 1, 9, RULES).trapped is True
+
+
+def test_locked_and_no_trade_days_can_mix() -> None:
+    mixed = path([1.0, 1.0, 1.0, None, None, 1.0, 1.0], lower=[2])
+    assert find_trapped(mixed, 1, 6, RULES).trapped is True
+
+
+def test_only_no_trade_days_are_reported_separately() -> None:
+    result = find_trapped(path([1.0, 1.0, None, None, None, 1.0]), 1, 5, RULES)
+    assert (result.trapped, result.no_trade_only_run) == (False, True)
+
+
+def test_run_must_be_inside_the_window() -> None:
+    assert find_trapped(path([1.0] * 10, lower=[0, 1, 2, 3]), 2, 9, RULES).trapped is False
+    assert find_trapped(path([1.0] * 10, lower=[8, 9]), 2, 8, RULES).trapped is False
+
+
+def test_trapped_that_depends_on_silence_after_the_last_row_is_flagged() -> None:
+    tail = path([1.0, 1.0, 1.0], lower=[2], market_days=20)
+    result = find_trapped(tail, 1, 15, RULES)
+    assert (result.trapped, result.depends_on_silent_tail) == (True, True)
+    both = path([1.0] * 5, lower=[2, 3, 4], market_days=20)
+    assert find_trapped(both, 1, 15, RULES).depends_on_silent_tail is False
+
+
+# --- Exit gap -------------------------------------------------------------------------------------
+
+
+def test_exit_gap_after_several_locked_days() -> None:
+    stock = path([100.0, 100.0, 90.0, 80.0, 70.0, 60.0], lower=[3, 4])
+    result = exit_gap(stock, 0, 5, RULES)
+    assert (result.status, result.decision_day, result.exit_day) == ("exited", 2, 5)
+    assert result.gap == pytest.approx(60 / 90 - 1)
+
+
+def test_exit_gap_is_null_without_a_decision_day() -> None:
+    result = exit_gap(path([100.0, 95.0, 90.01]), 0, 2, RULES)
+    assert (result.status, result.gap) == ("no_decision", None)
+
+
+def test_no_exit_when_locked_until_the_window_ends() -> None:
+    result = exit_gap(path([100.0, 90.0, 80.0, 70.0, 70.0], lower=[2, 3]), 0, 3, RULES)
+    assert (result.status, result.gap, result.days_remaining) == ("no_exit", None, 2)
+
+
+def test_decision_on_the_last_window_day_is_no_exit_with_zero_days_left() -> None:
+    result = exit_gap(path([100.0, 100.0, 80.0, 80.0]), 0, 2, RULES)
+    assert (result.status, result.days_remaining) == ("no_exit", 0)
+
+
+def test_exit_skips_no_trade_days() -> None:
+    assert exit_gap(path([100.0, 90.0, None, 70.0]), 0, 3, RULES).exit_day == 3
+
+
+# --- Stopped trading ------------------------------------------------------------------------------
+
+
+def test_stopped_needs_60_silent_days() -> None:
+    assert stop_status(path([1.0] * 5, market_days=65), 1, 60, RULES) == ("stopped", 60)
+    assert stop_status(path([1.0] * 5, market_days=64), 1, 60, RULES) == ("stop_unconfirmed", 59)
+
+
+def test_not_stopped_when_it_trades_to_the_end_or_stops_after_the_window() -> None:
+    assert stop_status(path([1.0] * 100), 1, 61, RULES) == ("trading", 0)
+    assert stop_status(path([1.0] * 100, market_days=300), 1, 61, RULES) == ("trading", 0)
+
+
+def test_long_break_with_a_later_trade_is_not_stopped() -> None:
+    assert stop_status(path([1.0, 1.0, *[None] * 80, 1.0]), 1, 61, RULES) == ("trading", 0)
+
+
+# --- Weekly trading -------------------------------------------------------------------------------
+
+
+def weekly(traded: list[int], length: int = 25, skip: tuple[int, ...] = ()) -> tuple[bool, bool]:
+    """Trade only on the given weekday numbers; `skip` lists market holidays by day number."""
+    dates = [day for number, day in enumerate(weekdays(length)) if number not in skip]
+    closes = [1.0 if number in traded else None for number in range(length) if number not in skip]
+    closes[0] = 1.0
+    result = find_weekly(path(closes, market_days=len(dates)), dates, 0, len(dates) - 1, RULES)
+    return result.weekly, result.weekly_or_silent
+
+
+def test_one_trade_a_week_for_three_weeks_is_weekly_trading() -> None:
+    assert weekly([0, 5, 10, *range(15, 25)])[0] is True
+
+
+def test_two_weeks_are_not_enough() -> None:
+    assert weekly([0, 5, *range(10, 25)])[0] is False
+
+
+def test_two_trades_in_a_week_break_the_run() -> None:
+    assert weekly([0, 5, 6, 10, *range(15, 25)])[0] is False
+
+
+def test_total_silence_is_not_weekly_trading() -> None:
+    # One trade, then nothing. Leaving this out would hide the worst cases.
+    assert weekly([0]) == (False, True)
+
+
+def test_short_holiday_week_is_skipped_and_does_not_break_the_run() -> None:
+    # Week 2 has one market day. Weeks 1, 3 and 4 have one trade each, so the run is three weeks.
+    assert weekly([0, 5, 10, 15, *range(20, 25)], skip=(6, 7, 8, 9))[0] is True
+    # Without the skipped week only two real weeks are left.
+    assert weekly([0, 5, 10, *range(15, 25)], skip=(6, 7, 8, 9))[0] is False
+
+
+# --- Exclusions -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "corporate", "price_break"),
+    [
+        ("unadjusted_demerger", True, False),
+        ("unclear_demerger", True, False),
+        ("rights", True, False),
+        ("merger", True, False),
+        ("price_break", False, True),
+        ("adjusted_demerger", False, False),
+        ("buyback", False, False),
+    ],
+)
+def test_what_excludes_a_jump(kind: str, corporate: bool, price_break: bool) -> None:
+    result = find_exclusions(100, 161, [StockEvent(120, kind)], RULES)
+    assert (result.corporate_action, result.price_break) == (corporate, price_break)
+    assert result.kinds == {kind}
+
+
+@pytest.mark.parametrize(("day", "inside"), [(70, False), (71, True), (161, True), (162, False)])
+def test_windows_for_exclusions(day: int, inside: bool) -> None:
+    # Jump on day 100: its return uses the price changes of days 71 to 100.
+    result = find_exclusions(100, 161, [StockEvent(day, "rights")], RULES)
+    assert result.corporate_action is inside
+
+
+# --- One jump from start to end -------------------------------------------------------------------
+
+
+def outcome(closes: Sequence[float | None], **extra: object) -> JumpOutcome:
+    stock = path(closes, **extra)  # type: ignore[arg-type]
+    dates = weekdays(stock.market_days)
+    return evaluate_jump(stock, 0, dates, [], RULES, window_days=WINDOW, crash_fall=0.40)
+
+
+def test_window_is_exactly_60_days_after_entry() -> None:
+    full = outcome([100.0] * 62)
+    assert (full.status, full.entry_day, full.window_end) == ("complete", 1, 61)
+    assert outcome([100.0] * 61).status == "incomplete"
+    assert outcome([100.0] * 61 + [50.0, 100.0]).crashed is True  # Day 61 is inside.
+    assert outcome([100.0] * 62 + [50.0]).crashed is False  # Day 62 is outside.
+
+
+def test_not_enterable_jump_is_kept() -> None:
+    result = outcome([100.0] * 80, upper=[1, 2, 3, 4, 5])
+    assert (result.status, result.crashed, result.entry_day) == ("not_enterable", None, None)
+
+
+def test_stock_that_stops_trading_is_kept_with_an_outcome() -> None:
+    result = outcome([100.0] * 10, market_days=200)
+    assert (result.status, result.stopped, result.crashed) == ("complete", "stopped", False)
+
+
+def test_crash_trapped_and_stopped_can_happen_together() -> None:
+    result = outcome([100.0, 100.0, 80.0, 60.0, 50.0], lower=[2, 3, 4], market_days=200)
+    assert (result.crashed, result.trapped, result.stopped) == (True, True, "stopped")
+
+
+def test_overlapping_windows_are_flagged() -> None:
+    assert overlapping([(2, 61), (62, 121), (121, 180), None, (170, 230)]) == [
+        False,
+        False,
+        True,
+        False,
+        True,
+    ]
+
+
+# --- Rates ----------------------------------------------------------------------------------------
+
+
+def test_incomplete_and_not_enterable_are_counted_but_not_in_rates() -> None:
+    crash = outcome([100.0, 100.0, 50.0] + [50.0] * 80)
+    calm = outcome([100.0] * 80)
+    short = outcome([100.0, 100.0, 50.0])
+    locked = outcome([100.0] * 80, upper=[1, 2, 3, 4, 5])
+    table = summarise([crash, calm, short, locked])
+    assert (table.jumps, table.incomplete, table.not_enterable, table.in_rates) == (4, 1, 1, 2)
+    assert table.crash_rate == pytest.approx(0.5)
+
+
+def test_stopped_stock_stays_in_the_denominator() -> None:
+    stopped = outcome([100.0] * 10, market_days=200)
+    calm = outcome([100.0] * 80)
+    table = summarise([stopped, calm])
+    assert (table.in_rates, table.stopped) == (2, 1)
+    assert table.crash_rate == 0
+    assert table.crash_rate_if_stopped_crash == pytest.approx(0.5)
+
+
+def test_rates_are_unknown_without_any_jump() -> None:
+    table = summarise([])
+    assert (table.crash_rate, table.trapped_rate) == (None, None)
+
+
+def with_event(kind: str) -> JumpOutcome:
+    stock = path([100.0] * 80)
+    event = [StockEvent(20, kind)]
+    return evaluate_jump(stock, 0, weekdays(80), event, RULES, window_days=WINDOW, crash_fall=0.40)
+
+
+def test_result_versions_put_excluded_jumps_back_one_kind_at_a_time() -> None:
+    kinds = ["rights", "price_break", "adjusted_demerger", "buyback"]
+    jumps = [with_event(kind) for kind in kinds]
+    assert summarise(jumps).in_rates == 2
+    assert summarise(jumps).excluded_corporate_action == 1
+    assert summarise(jumps).excluded_price_break == 1
+    assert summarise(jumps, version="with_corporate_actions").in_rates == 3
+    assert summarise(jumps, version="with_price_breaks").in_rates == 3
+    assert summarise(jumps, version="without_any_demerger").in_rates == 1
+
+
+def test_weekly_windows_leave_only_the_main_trapped_rate() -> None:
+    dates = weekdays(80)
+    closes: list[float | None] = [100.0 if n % 5 == 0 or n < 2 else None for n in range(80)]
+    stock = path(closes, lower=[5, 10, 15])
+    weekly_jump = evaluate_jump(stock, 0, dates, [], RULES, window_days=WINDOW, crash_fall=0.40)
+    calm = outcome([100.0] * 80)
+    table = summarise([weekly_jump, calm])
+    assert (weekly_jump.weekly, weekly_jump.trapped) == (True, True)
+    assert table.trapped_rate == 0
+    assert table.trapped_rate_with_weekly == pytest.approx(0.5)
+    assert table.in_rates == 2
+
+
+def test_jumps_at_the_end_of_a_period_are_dropped_and_counted() -> None:
+    calm = outcome([100.0] * 80)
+    table = summarise([calm, calm], usable=[True, False])
+    assert (table.jumps, table.dropped_period_end, table.in_rates) == (2, 1, 1)
+
+
+# --- Sensitivity ----------------------------------------------------------------------------------
+
+
+def test_seven_runs_that_change_one_value_at_a_time() -> None:
+    runs = sensitivity_runs(RULES)
+    assert len(runs) == 7
+    base = runs[0]
+    assert (base.excess_threshold, base.crash_fall, base.window_days) == (0.50, 0.40, 60)
+    for run in runs[1:]:
+        changed = [
+            run.excess_threshold != base.excess_threshold,
+            run.crash_fall != base.crash_fall,
+            run.window_days != base.window_days,
+        ]
+        assert sum(changed) == 1
+
+
+def test_crash_falls_mean_price_multiples_of_70_60_and_50_percent() -> None:
+    stock = path([100.0, 100.0, 65.0])
+    assert crash_day(stock, 0, 2, 0.30, RULES) == 2
+    assert crash_day(stock, 0, 2, 0.40, RULES) is None
+    assert crash_day(stock, 0, 2, 0.50, RULES) is None

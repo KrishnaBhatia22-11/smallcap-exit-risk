@@ -1,0 +1,92 @@
+"""Put all outcome rules together for one jump."""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from exitrisk.config import Definitions
+from exitrisk.outcomes.crash import crash_day
+from exitrisk.outcomes.entry import find_entry
+from exitrisk.outcomes.exclusions import Exclusions, StockEvent, find_exclusions
+from exitrisk.outcomes.exit_gap import ExitGap, exit_gap
+from exitrisk.outcomes.path import StockPath
+from exitrisk.outcomes.stopped import stop_status
+from exitrisk.outcomes.trapped import find_trapped
+from exitrisk.outcomes.weekly import find_weekly
+
+
+@dataclass(frozen=True)
+class JumpOutcome:
+    """Everything known about one jump. Outcomes are None unless the status is 'complete'."""
+
+    jump_day: int
+    status: str
+    exclusions: Exclusions
+    entry_day: int | None = None
+    window_end: int | None = None
+    crashed: bool | None = None
+    crash_day: int | None = None
+    trapped: bool | None = None
+    trapped_depends_on_silent_tail: bool | None = None
+    no_trade_only_run: bool | None = None
+    stopped: str | None = None
+    silent_days_at_end: int | None = None
+    exit: ExitGap | None = None
+    weekly: bool | None = None
+    weekly_or_silent: bool | None = None
+
+
+def evaluate_jump(
+    path: StockPath,
+    jump_day: int,
+    dates: Sequence[date],
+    events: Iterable[StockEvent],
+    rules: Definitions,
+    *,
+    window_days: int,
+    crash_fall: float,
+) -> JumpOutcome:
+    """Apply entry, window, crash, trapped, exit gap, stopped, weekly and exclusion rules."""
+    events = list(events)
+    status, entry = find_entry(path, jump_day, rules)
+    if entry is None:
+        last_try = jump_day + rules.entry.max_wait_days
+        return JumpOutcome(jump_day, status, find_exclusions(jump_day, last_try, events, rules))
+    start, end = entry + 1, entry + window_days
+    exclusions = find_exclusions(jump_day, end, events, rules)
+    if end > path.last_market_day:
+        return JumpOutcome(jump_day, "incomplete", exclusions, entry, end)
+    crashed_on = crash_day(path, entry, end, crash_fall, rules)
+    trapped = find_trapped(path, start, end, rules)
+    stopped, silent_days = stop_status(path, start, end, rules)
+    weekly = find_weekly(path, dates, start, end, rules)
+    return JumpOutcome(
+        jump_day=jump_day,
+        status="complete",
+        exclusions=exclusions,
+        entry_day=entry,
+        window_end=end,
+        crashed=crashed_on is not None,
+        crash_day=crashed_on,
+        trapped=trapped.trapped,
+        trapped_depends_on_silent_tail=trapped.depends_on_silent_tail,
+        no_trade_only_run=trapped.no_trade_only_run,
+        stopped=stopped,
+        silent_days_at_end=silent_days,
+        exit=exit_gap(path, entry, end, rules),
+        weekly=weekly.weekly,
+        weekly_or_silent=weekly.weekly_or_silent,
+    )
+
+
+def overlapping(windows: Sequence[tuple[int, int] | None]) -> list[bool]:
+    """Flag each of one stock's windows that starts before an earlier one has ended."""
+    flags: list[bool] = []
+    latest_end: int | None = None
+    for window in windows:
+        if window is None:
+            flags.append(False)
+            continue
+        flags.append(latest_end is not None and window[0] <= latest_end)
+        latest_end = window[1] if latest_end is None else max(latest_end, window[1])
+    return flags

@@ -1,0 +1,79 @@
+# Every number the study rules use. The rules are explained in docs/definitions.md.
+# A "day" always means a trading day unless the name says calendar days.
+version: 1.0.0-rc1
+
+security:
+  # Where to look in the ISIN, counting from 0.
+  prefix_start: 0
+  prefix_length: 3
+  issuer_length: 7        # First 7 characters: country, type letter and company code.
+  kind_start: 7
+  kind_length: 2
+  company_prefix: INE
+  company_kind: "01"      # Ordinary shares.
+  rights_entitlement_kind: "20"
+  fund_prefix: INF
+  dvr_prefix: IN9
+
+identity:
+  max_gap_calendar_days: 30
+
+small_stock:
+  min_history_days: 60
+  lookback_days: 60
+  min_traded_days: 45
+  min_raw_close: 5.0
+
+market_return:
+  list_lag_days: 1        # Day t uses the small-stock list of day t-1.
+
+jump:
+  return_days: 30
+  eligibility_lag_days: 30
+  excess_threshold: 0.50
+  wait_days: 61
+
+price_limit:
+  levels: [0.02, 0.05, 0.10, 0.20]
+  tolerance_rupees: 0.05
+  tolerance_fraction: 0.001
+  low_confidence_below_rupees: 10.0
+  unknown_on_ex_date_of: [split, bonus, demerger, rights]
+
+entry:
+  max_wait_days: 5
+
+outcome:
+  window_days: 60
+  crash_fall: 0.40        # 0.40 means a close at or below 0.60 times entry.
+  decision_fall: 0.10     # 0.10 means a close at or below 0.90 times entry.
+  trapped_run_days: 3
+  stop_confirm_days: 60
+
+weekly_trading:
+  max_traded_days_per_week: 1
+  weeks_in_a_row: 3
+  min_market_days_in_week: 2    # A week with fewer market days in the window is skipped.
+  min_weeks_with_a_trade: 2     # Total silence is not weekly trading.
+
+price_break:
+  ratio: 1.5
+
+corporate_actions:
+  exclude: [unadjusted_demerger, unclear_demerger, rights, merger]
+  flag_only: [adjusted_demerger, buyback]
+
+periods:
+  drop_last_days: 95
+  list:
+    - {name: train, start: 2012-01-01, end: 2019-12-31}
+    - {name: tune, start: 2020-01-01, end: 2021-12-31}
+    - {name: test, start: 2022-01-01, end: null}   # null means the end of the dataset.
+
+sensitivity:                # One value changes at a time.
+  excess_threshold: [0.40, 0.50, 0.75]
+  crash_fall: [0.30, 0.40, 0.50]
+  window_days: [30, 60, 90]
+
+numeric:
+  comparison_tolerance: 1.0e-9  # Stops computer rounding from deciding a borderline case.

@@ -1,7 +1,32 @@
 # Phase 1: approved decisions
 
-Approved on 2026-12-31. Nothing here is built yet. Where this file differs from
-`docs/phases/phase_01_brief.md`, this file wins.
+Approved on 2026-12-31. Where this file differs from `docs/phases/phase_01_brief.md`, this file
+wins. Inside this file, "Owner's answers of 2026-12-31" wins over the older text below it.
+
+## Owner's answers of 2026-12-31
+
+These answer the questions Phase 0 raised.
+
+1. **Companies only.** Ordinary company shares, identified by ISIN. Exclude funds, ETFs, rights
+   entitlements and DVRs from jumps and market return. Count them.
+2. **Corporate actions.** Exclude a jump from main rates if its return or outcome window contains an
+   UNADJUSTED demerger or a rights issue. Adjusted demergers stay in. Buybacks stay in, with a flag.
+   Also show results with excluded jumps put back, and without any demerger.
+3. **Unexplained price breaks.** The open is 1.5 times or more above, or 1/1.5 or less of, the last
+   adjusted close, with no adjusted action to explain it. Exclude jumps with one in either window,
+   count them, and also show results with them included.
+4. **Price limits.** On ex-dates of splits, bonuses, demergers and rights, the limit is "unknown".
+   Such a day is never upper-locked or lower-locked.
+5. **Weekly trading.** Flag an outcome window where the stock traded on at most one day a week for 3
+   or more weeks in a row. The main trapped rate leaves these windows out; also report it with them.
+   Define short holiday weeks precisely.
+6. **Final test period.** 2022 to the end of the dataset. Drop and count jumps in the last 95 trading
+   days, as in the other periods.
+7. **Stock identity.** One stock_id when the symbol changes under the same ISIN, or the ISIN changes
+   under the same symbol within 30 calendar days. Windows follow stock_id. Never link two different
+   companies that reused a symbol.
+8. **Study start.** The study uses 2012 onward. Early 2012 is a warm-up until a stock has enough
+   history. Record the first possible jump date.
 
 ## Jumps
 
@@ -43,11 +68,11 @@ Approved on 2026-12-31. Nothing here is built yet. Where this file differs from
 
 - Flag jumps whose return or outcome window contains a demerger, rights issue, buyback or merger.
   Exclude them from main rates, count them, and also show results with them included.
-  **Demerger part: TO BE CONFIRMED IN PHASE 1. See below.**
+  **Replaced by owner's answer 2 above, except for mergers, which it does not mention.**
 
-## To be confirmed in Phase 1
+## Evidence from Phase 0 behind the owner's answers
 
-The decisions above are unchanged. Phase 0 found evidence that some of them need another look. The
+This is kept as a record. The owner's answers above settle these points. The
 evidence is in `reports/phase0_data_profile.md`, for 2024 unless it says otherwise.
 
 ### 1. Demergers are mostly adjusted already
