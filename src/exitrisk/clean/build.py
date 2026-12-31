@@ -1,7 +1,7 @@
 """Build the clean dataset, one year at a time.
 
-It writes six kinds of file: the panel (one per year), calendar, stocks, actions, events and the
-identity links. It never works out a jump, a locked day or any outcome.
+It writes five kinds of file: the panel (one per year), calendar, stocks, actions and events.
+It never works out a jump, a locked day or any outcome.
 """
 
 from collections.abc import Iterator
@@ -12,9 +12,14 @@ import polars as pl
 
 from exitrisk.clean.actions import effective_days, limit_unknown_days
 from exitrisk.clean.breaks import price_steps
-from exitrisk.clean.calendar import fill_no_trade_days, stock_spans, trading_calendar
+from exitrisk.clean.calendar import fill_no_trade_days, trading_calendar
 from exitrisk.clean.corporate import action_status, add_demerger_decisions, match_actions
-from exitrisk.clean.identity import IdentityLinks, identity_segments, link_identities
+from exitrisk.clean.identity import (
+    IdentityLinks,
+    identity_segments,
+    join_segments,
+    link_identities,
+)
 from exitrisk.clean.security import security_type
 from exitrisk.clean.sessions import describe_sessions
 from exitrisk.config import Definitions
@@ -104,7 +109,7 @@ def first_look(config: DataConfig, rules: Definitions, raw_dir: Path) -> Overvie
                 pl.col("turnover").sum(),
             )
         )
-    all_segments = pl.concat(segments)
+    all_segments = join_segments(segments)
     links = link_identities(all_segments, rules)
     with_ids = all_segments.join(links.ids, on=["symbol", "isin"])
     days = describe_sessions(pl.concat(sessions), config.panel)
@@ -251,7 +256,6 @@ def make_events(
         actions.filter(
             pl.col("type").is_in(["demerger", "rights", "merger", "buyback"])
             & pl.col("stock_id").is_not_null()
-            & (pl.col("matched_by") != "isin_outside_history")
         )
         .with_columns(
             kind=pl.when(pl.col("type") == "demerger")
@@ -271,7 +275,7 @@ def make_events(
         kind=pl.lit("price_break"),
         ex_date=pl.lit(None, dtype=pl.Date),
     )
-    return pl.concat([from_actions, from_breaks]).unique().sort("stock_id", "date", "kind")
+    return pl.concat([from_actions, from_breaks]).unique().sort(EVENT_COLUMNS)
 
 
 def describe_stocks(config: DataConfig, raw_dir: Path, overview: Overview) -> pl.DataFrame:
@@ -362,7 +366,7 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions = action_status(
         pl.concat([*state.resolved, never]), pl.concat(state.changes), config.panel
     )
-    order = ["ex_date", "stock_id", "symbol", "type", "raw_subject"]
+    order = ["ex_date", "stock_id", "symbol", "type", "raw_subject", "isin"]
     actions = actions.sort(order, maintain_order=True, nulls_last=True)
     events = make_events(actions, pl.concat(state.breaks), overview.calendar)
     stocks = describe_stocks(config, raw_dir, overview).with_columns(security_type(rules.security))
@@ -370,6 +374,3 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions.write_parquet(out_dir / "actions.parquet")
     events.write_parquet(out_dir / "events.parquet")
     stocks.write_parquet(out_dir / "stocks.parquet")
-
-
-__all__ = ["build_panel", "first_look", "stock_spans", "top_lists"]

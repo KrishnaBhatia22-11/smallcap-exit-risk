@@ -8,12 +8,14 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from exitrisk.clean.build import build_panel
+from exitrisk.clean.build import build_panel, first_look, read_prices
 from exitrisk.clean.corporate import action_status, match_actions
+from exitrisk.clean.identity import identity_segments, link_identities
 from exitrisk.clean.sessions import describe_sessions
 from exitrisk.clean.verify import check_panel, manual_check_rows
 from exitrisk.config import load_definitions
 from exitrisk.ingest.download import DataConfig, load_data_config
+from exitrisk.reporting.quality import build_report, gather, write_manual_check
 from tests.helpers import weekdays
 
 RULES = load_definitions()
@@ -88,6 +90,7 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
             ("BON", BONUS, DAYS[100], "bonus", 1, 1, None, None, None),
             ("SPL", SPLIT_NEW, DAYS[120], "split", None, None, None, 10.0, 1.0),
             ("NEWNAME", RENAME, DAYS[150], "rights", 1, 2, None, None, None),
+            ("OTHER", REUSE_1, DAYS[55], "merger", None, None, None, None, None),
             ("NOBODY", "INE000X01011", DAYS[10], "dividend", None, None, 1.0, None, None),
         ],
         schema={
@@ -230,6 +233,7 @@ def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
     events = pl.read_parquet(built / "events.parquet")
     assert events.select("stock_id", "date", "kind").rows() == [
         (RENAME, DAYS[151], "rights"),
+        (REUSE_1, DAYS[55], "merger"),  # After the last trade on day 49, so it must be kept.
         (BROKEN, DAYS[80], "price_break"),
     ]
 
@@ -241,6 +245,7 @@ def test_actions_are_marked_and_unmatched_ones_are_kept(built: Path) -> None:
         "BON": ("isin", "adjusted"),
         "SPL": ("isin", "adjusted"),
         "NEWNAME": ("isin", "not_adjusted"),
+        "OTHER": ("isin_outside_history", "not_adjusted"),
         "NOBODY": ("unmatched", "unclear"),
     }
 
@@ -346,6 +351,12 @@ def test_action_is_adjusted_only_if_the_factor_moved_by_the_right_amount() -> No
     assert status("dividend", 0.98) == "unclear"  # The amount is unknown.
 
 
+def test_a_bonus_and_split_filed_as_one_action_use_both_ratios() -> None:
+    both = {"face_value_from": 10.0, "face_value_to": 1.0, "ratio_num": 1.0, "ratio_den": 1.0}
+    assert status("split", 0.05, **both) == "adjusted"  # type: ignore[arg-type]
+    assert status("split", 0.1, **both) == "unclear"  # type: ignore[arg-type]
+
+
 def test_rights_and_buybacks_are_never_called_adjusted() -> None:
     assert status("rights", 1.0) == "not_adjusted"
     assert status("buyback", 0.98) == "not_adjusted"
@@ -396,3 +407,36 @@ def test_sessions_without_companies_and_short_sessions_are_marked() -> None:
     assert marked.filter(pl.col("short_session"))["date"].to_list() == [days[10]]
     assert marked.filter(~pl.col("company_session"))["date"].to_list() == [days[20]]
     assert not marked["weekend"].any()
+
+
+# --- The quality report ---
+
+
+def test_report_counts_the_data_and_never_overwrites_the_owners_notes(
+    built: Path, raw_dir: Path, tmp_path: Path
+) -> None:
+    result = gather(CONFIG, RULES, raw_dir, built)
+    assert result.years["real trades"].sum() == len(source_rows())
+    assert result.breaks["stock_id"].to_list() == [BROKEN]
+    assert result.breaks["last_close"].to_list() == [10.0]
+    report = build_report(CONFIG, result, check_panel(CONFIG, raw_dir, built), raw_dir, "none")
+    assert "not measured: [X]" in report  # There is no raw file in the fake download.
+    assert "| 2012 |" in report
+    path = tmp_path / "check.csv"
+    rows = manual_check_rows(CONFIG, built)
+    assert write_manual_check(rows, path).startswith("wrote")
+    noted = path.read_text(encoding="utf-8").replace(",,", ",seen,", 1)
+    path.write_text(noted, encoding="utf-8", newline="\n")
+    assert write_manual_check(rows, path).startswith("kept")
+    assert path.read_text(encoding="utf-8") == noted
+    assert write_manual_check(rows.with_columns(symbol=pl.lit("X")), path).startswith("WARNING")
+
+
+def test_identities_do_not_depend_on_reading_the_data_year_by_year(raw_dir: Path) -> None:
+    whole = pl.concat([rows for _, rows in read_prices(CONFIG, raw_dir)])
+    expected = link_identities(identity_segments(whole), RULES)
+    overview = first_look(CONFIG, RULES, raw_dir)
+    assert overview.segments.height == identity_segments(whole).height
+    assert overview.links.ids.equals(expected.ids)
+    assert overview.links.linked.equals(expected.linked)
+    assert overview.links.doubtful.equals(expected.doubtful)

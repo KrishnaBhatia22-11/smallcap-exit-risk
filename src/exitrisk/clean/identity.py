@@ -56,6 +56,14 @@ def identity_segments(rows: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def join_segments(parts: list[pl.DataFrame]) -> pl.DataFrame:
+    """Join stretches that were cut only because the rows were read in parts, such as by year."""
+    ends = [
+        part.select("symbol", "isin", date=edge) for part in parts for edge in ("first", "last")
+    ]
+    return identity_segments(pl.concat(ends).unique())
+
+
 def describe_change(reason: str, old: Segment, new: Segment) -> tuple[object, ...]:
     """Write one identity change as a table row."""
     gap = (new.first - old.last).days
@@ -141,7 +149,7 @@ def link_identities(table: pl.DataFrame, rules: Definitions) -> IdentityLinks:
     doubtful += changed_together(segments, groups, limit)
     ids = [(item.symbol, item.isin, groups.find(item.isin)) for item in segments]
     return IdentityLinks(
-        ids=pl.DataFrame(ids, schema=ID_SCHEMA, orient="row").unique().sort("stock_id", "symbol"),
+        ids=pl.DataFrame(ids, schema=ID_SCHEMA, orient="row").unique().sort(list(ID_SCHEMA)),
         linked=pl.DataFrame(linked, schema=CHANGE_SCHEMA, orient="row"),
         doubtful=pl.DataFrame(doubtful, schema=CHANGE_SCHEMA, orient="row"),
     )

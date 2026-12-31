@@ -26,7 +26,8 @@ SOURCE_VALUES = [
     "adj_close",
 ]
 RAW_ONLY = ["open", "high", "low", "close", "last", "prev_close", "turnover", "trades", "series"]
-MANUAL_COLUMNS = ["date", "symbol", "open", "high", "low", "close", "volume"]
+COMPARED = ["open", "high", "low", "close", "volume"]
+MANUAL_COLUMNS = ["date", "symbol", *COMPARED]
 
 
 def read_panel(out_dir: Path, year: int) -> pl.DataFrame:
@@ -108,7 +109,7 @@ def manual_check_rows(config: DataConfig, out_dir: Path) -> pl.DataFrame:
         )
         numbers = source.sample(range(rows.height), each + (year in lucky))
         picked.append(rows[sorted(numbers)])
-    blank = [f"my_{name}" for name in (*MANUAL_COLUMNS[-len("ohlcv") :], "result", "notes")]
+    blank = [f"my_{name}" for name in (*COMPARED, "result", "notes")]
     return pl.concat(picked).with_columns(
         pl.lit(None, dtype=pl.String).alias(name) for name in blank
     )

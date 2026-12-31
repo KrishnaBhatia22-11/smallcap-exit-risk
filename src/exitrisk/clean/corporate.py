@@ -89,13 +89,17 @@ def add_demerger_decisions(actions: pl.DataFrame, factors: pl.DataFrame) -> pl.D
 
 
 def expected_change() -> pl.Expr:
-    """The adjustment an action should cause: 0.1 means old prices are multiplied by 0.1."""
+    """The adjustment an action should cause: 0.1 means old prices are multiplied by 0.1.
+
+    Some companies file a bonus and a split as one split row. Then both ratios count.
+    """
     kind = pl.col("type")
+    bonus = pl.col("ratio_den") / (pl.col("ratio_num") + pl.col("ratio_den"))
     return (
         pl.when(kind == "split")
-        .then(pl.col("face_value_to") / pl.col("face_value_from"))
+        .then(pl.col("face_value_to") / pl.col("face_value_from") * bonus.fill_null(1.0))
         .when(kind == "bonus")
-        .then(pl.col("ratio_den") / (pl.col("ratio_num") + pl.col("ratio_den")))
+        .then(bonus)
         .when(kind == "dividend")
         .then(1 - pl.col("cash_amount") / pl.col("last_raw_close"))
         .when(kind == "demerger")

@@ -62,6 +62,9 @@ class PanelSettings(BaseModel):
     short_session_share: float = Field(gt=0, lt=1)
     session_compare_days: int = Field(gt=0)
     largest_breaks: int = Field(gt=0)
+    tiny_price: float = Field(gt=0)
+    long_gap_days: int = Field(gt=0)
+    shared_dates: int = Field(gt=0)
     manual_check_rows: int = Field(gt=0)
     manual_check_seed: int
 
