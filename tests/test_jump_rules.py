@@ -8,8 +8,8 @@ import polars as pl
 import pytest
 
 from exitrisk.clean.calendar import fill_no_trade_days, trading_calendar
-from exitrisk.config import load_definitions
-from exitrisk.jumps.detect import excess_returns, find_jumps, jump_days
+from exitrisk.config import Definitions, load_definitions
+from exitrisk.jumps.detect import daily_measures, excess_returns, find_jumps, jump_days
 from exitrisk.jumps.limits import limit_flags
 from exitrisk.jumps.market import market_returns
 from exitrisk.jumps.periods import first_possible_jump_day, jump_period, period_table
@@ -107,54 +107,115 @@ def flat_panel(
     return panel.join(marks, on=["stock_id", "date"], how="left")
 
 
-def test_market_return_is_the_median() -> None:
-    panel = flat_panel(
-        {"A": [100.0, 101.0], "B": [100.0, 102.0], "C": [100.0, 190.0]},
-        {name: [True, True] for name in "ABC"},
+BACK = RULES.jump.return_days  # 30
+
+
+def month(first: float, last: float | None, middle: float | None = None) -> list[float | None]:
+    """31 closes: day t-30, 29 days in between, and day t."""
+    closes = [first, *([middle] * (BACK - 1)), last]
+    return [None if close is None else float(close) for close in closes]
+
+
+def on_the_last_day(
+    closes: dict[str, list[float | None]],
+    small_at_start: str,
+    small_at_end: str = "",
+    rules: Definitions = FEW,
+) -> dict[str, object]:
+    """The market return on day t. Every stock is small only on the days that are named."""
+    flags = {
+        name: [name in small_at_start.split(), *[False] * (BACK - 1), name in small_at_end.split()]
+        for name in closes
+    }
+    quiet = {"CLOCK": [1.0] * (BACK + 1)}  # Trades every day, so that every day exists.
+    panel = flat_panel({**closes, **quiet}, {**flags, "CLOCK": [False] * (BACK + 1)})
+    return market_returns(panel, rules).row(BACK, named=True)
+
+
+def test_market_return_is_the_median_of_30_day_returns() -> None:
+    closes = {"A": month(100, 96), "B": month(100, 102), "C": month(100, 190)}
+    found = on_the_last_day(closes, "A B C")
+    assert found["day"] == BACK
+    assert found["market_period_return"] == pytest.approx(0.02)
+    assert found["market_stocks"] == 3
+
+
+def test_market_return_of_an_even_number_of_stocks_is_the_middle_of_two() -> None:
+    closes = {
+        name: month(100, last) for name, last in zip("ABCD", (90, 100, 110, 300), strict=True)
+    }
+    assert on_the_last_day(closes, "A B C D")["market_period_return"] == pytest.approx(0.05)
+
+
+def test_market_return_does_not_link_daily_medians() -> None:
+    # Each day one stock rises 10% and two fall 1%. Every daily median is a fall of 1%, so the
+    # old rule gave a loss. But over 30 days each stock rose ten times and gained about 112%.
+    closes: dict[str, list[float | None]] = {}
+    for turn, name in enumerate("ABC"):
+        price, prices = 100.0, list[float | None]([100.0])
+        for day in range(BACK):
+            price *= 1.10 if day % 3 == turn else 0.99
+            prices.append(price)
+        closes[name] = prices
+    found = on_the_last_day(closes, "A B C")["market_period_return"]
+    assert found == pytest.approx(1.10**10 * 0.99**20 - 1)
+
+
+def test_market_return_uses_the_small_list_of_30_days_before() -> None:
+    closes = {"A": month(100, 110), "B": month(100, 150)}
+    # A was small on day t-30, and B only on day t.
+    found = on_the_last_day(closes, "A", small_at_end="B")
+    assert (found["market_period_return"], found["market_stocks"]) == (pytest.approx(0.10), 1)
+
+
+def test_market_return_looks_exactly_30_days_back() -> None:
+    days = BACK + 2
+    small = {"A": [True, *[False] * (days - 1)]}
+    panel = flat_panel({"A": [100.0, 100.0, *[90.0] * (days - 3), 120.0]}, small)
+    found = market_returns(panel, FEW)["market_period_return"].to_list()
+    # On day 30 the stock is compared with day 0. On day 31, day 1 was not a small day.
+    assert found == [None] * BACK + [pytest.approx(-0.10), None]
+
+
+def test_market_return_leaves_out_a_stock_that_did_not_trade_on_the_last_day() -> None:
+    closes = {"A": month(100, 110), "B": month(100, None, middle=300)}
+    found = on_the_last_day(closes, "A B")
+    assert (found["market_period_return"], found["market_stocks"]) == (pytest.approx(0.10), 1)
+
+
+def test_market_return_starts_from_the_last_close_if_there_was_no_trade_30_days_before() -> None:
+    names = {"A": [80.0, None, *[90.0] * (BACK - 1), 100.0]}
+    small = {"A": [False, True, *[False] * BACK]}
+    panel = flat_panel({**names, "CLOCK": [1.0] * (BACK + 2)}, {**small, "CLOCK": [False] * 32})
+    assert market_returns(panel, FEW)["market_period_return"][-1] == pytest.approx(0.25)
+
+
+def test_market_return_uses_adjusted_prices() -> None:
+    days = weekdays(BACK + 1)
+    rows = price_rows(days, [100.0] * BACK + [55.0], "A")
+    panel = fill_no_trade_days(rows, trading_calendar(rows)).with_columns(
+        small=pl.lit(True),
+        adj_close=pl.when(pl.col("day") < BACK).then(50.0).otherwise(55.0),
     )
-    assert market_returns(panel, FEW)["market_return"].to_list() == [None, pytest.approx(0.02)]
-
-
-def test_market_return_uses_yesterdays_small_list() -> None:
-    panel = flat_panel(
-        {"A": [100.0, 110.0], "B": [100.0, 150.0]},
-        {"A": [True, False], "B": [False, True]},  # Only A was small yesterday.
-    )
-    assert market_returns(panel, FEW)["market_return"].to_list()[1] == pytest.approx(0.10)
-
-
-def test_market_return_needs_a_trade_on_both_days() -> None:
-    panel = flat_panel(
-        {"A": [100.0, 100.0, 110.0], "B": [100.0, None, 300.0]},
-        {name: [True] * 3 for name in "AB"},
-    )
-    result = market_returns(panel, FEW)["market_return"].to_list()
-    assert result[1:] == [pytest.approx(0.0), pytest.approx(0.10)]
-
-
-def test_market_return_leaves_out_a_stock_that_did_not_trade_today() -> None:
-    panel = flat_panel(
-        {"A": [100.0, 110.0, 110.0], "B": [100.0, None, 100.0]},
-        {name: [True] * 3 for name in "AB"},
-    )
-    assert market_returns(panel, FEW)["market_return"].to_list()[1] == pytest.approx(0.10)
+    assert market_returns(panel, FEW)["market_period_return"][-1] == pytest.approx(0.10)
 
 
 def test_market_return_is_unknown_without_any_small_stock() -> None:
-    panel = flat_panel({"A": [100.0, 110.0]}, {"A": [False, False]})
-    assert market_returns(panel, FEW)["market_return"].to_list() == [None, None]
+    found = on_the_last_day({"A": month(100, 110)}, "")
+    assert (found["market_period_return"], found["market_stocks"]) == (None, 0)
 
 
 def test_market_return_needs_at_least_30_stocks() -> None:
-    def second_day(count: int) -> object:
-        names = [f"S{number}" for number in range(count)]
-        panel = flat_panel(
-            {name: [100.0, 101.0] for name in names}, {name: [True, True] for name in names}
-        )
-        return market_returns(panel, RULES).row(1, named=True)
+    def last_day(count: int) -> dict[str, object]:
+        closes = {f"S{number}": month(100, 101) for number in range(count)}
+        return on_the_last_day(closes, " ".join(closes), rules=RULES)
 
-    assert second_day(29) == {"day": 1, "market_return": None, "market_stocks": 29}
-    assert second_day(30) == {"day": 1, "market_return": pytest.approx(0.01), "market_stocks": 30}
+    assert last_day(29) == {"day": BACK, "market_period_return": None, "market_stocks": 29}
+    assert last_day(30) == {
+        "day": BACK,
+        "market_period_return": pytest.approx(0.01),
+        "market_stocks": 30,
+    }
 
 
 # --- Price limits and locked days -----------------------------------------------------------------
@@ -288,25 +349,23 @@ def test_no_jump_on_a_day_without_a_trade_or_without_eligibility() -> None:
     assert jumps([None, 0.9]) == [1]
 
 
-def test_excess_is_stock_return_minus_compounded_market_return() -> None:
-    lag = RULES.jump.return_days
-    days = weekdays(lag + 1)
-    rows = price_rows(days, [100.0] * lag + [170.0], "A")
-    panel = fill_no_trade_days(rows, trading_calendar(rows))
-    market = pl.DataFrame({"day": range(lag + 1), "market_return": [None] + [0.01] * lag})
-    result = excess_returns(panel, market, RULES)["excess_return"].to_list()
-    assert result[:-1] == [None] * lag
-    assert result[-1] == pytest.approx(0.70 - (1.01**lag - 1))
-
-
-def test_excess_is_unknown_when_one_market_day_is_unknown() -> None:
-    lag = RULES.jump.return_days
-    rows = price_rows(weekdays(lag + 1), [100.0] * lag + [170.0], "A")
+def excess_on_the_last_day(market_period_return: float | None) -> list[float | None]:
+    rows = price_rows(weekdays(BACK + 1), [100.0] * BACK + [170.0], "A")
     panel = fill_no_trade_days(rows, trading_calendar(rows))
     market = pl.DataFrame(
-        {"day": range(lag + 1), "market_return": [None, None] + [0.0] * (lag - 1)}
+        {"day": range(BACK + 1), "market_period_return": [0.5] * BACK + [market_period_return]},
+        schema_overrides={"market_period_return": pl.Float64},
     )
-    assert excess_returns(panel, market, RULES)["excess_return"].to_list()[-1] is None
+    found: list[float | None] = excess_returns(panel, market, RULES)["excess_return"].to_list()
+    return found
+
+
+def test_excess_is_stock_return_minus_the_market_return_of_the_same_day() -> None:
+    assert excess_on_the_last_day(0.10) == [None] * BACK + [pytest.approx(0.60)]
+
+
+def test_excess_is_unknown_when_the_market_return_is_unknown() -> None:
+    assert excess_on_the_last_day(None)[-1] is None
 
 
 def run_detection(
@@ -331,12 +390,15 @@ def test_eligibility_is_checked_30_days_before_the_jump() -> None:
 
 
 def test_wait_counts_trading_days_even_when_the_market_return_is_unknown() -> None:
-    # No valid top-500 list on day 100, so the excess return is unknown on days 101 to 130.
-    # Day 156 is still 61 trading days after day 95.
+    # No valid top-500 list on days 100 to 110, so nothing was small and the market return is
+    # unknown on days 130 to 140. Day 156 is still 61 trading days after day 95.
     days = weekdays(160)
     rows = market_of(days, A=[10.0] * 95 + [20.0] * 61 + [40.0] * 4)
-    found = run_detection(rows, days_without_list=[days[100]])
+    found = run_detection(rows, days_without_list=days[100:111])
     assert found == {("A", days[95]), ("A", days[156])}
+    unknown = daily_measures(study_panel(rows, days_without_list=days[100:111]), RULES)
+    empty = unknown.filter(pl.col("market_period_return").is_null())["day"].unique().sort()
+    assert empty.to_list() == [*range(89), *range(130, 141)]
 
 
 def test_first_possible_jump_day_needs_history_plus_the_return() -> None:

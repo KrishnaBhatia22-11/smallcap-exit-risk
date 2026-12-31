@@ -1,5 +1,7 @@
 """Put each jump in a time period and drop the days whose outcome would cross its end."""
 
+from datetime import date
+
 import polars as pl
 
 from exitrisk.config import Definitions
@@ -7,10 +9,7 @@ from exitrisk.config import Definitions
 
 def first_possible_jump_day(rules: Definitions) -> int:
     """The calendar number of the first day on which any stock can have a jump."""
-    first_small_day = rules.small_stock.min_history_days - 1
-    by_eligibility = first_small_day + rules.jump.eligibility_lag_days
-    by_market = first_small_day + rules.market_return.list_lag_days + rules.jump.return_days - 1
-    return max(by_eligibility, by_market)
+    return rules.small_stock.min_history_days - 1 + rules.jump.eligibility_lag_days
 
 
 def period_table(calendar: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
@@ -44,3 +43,14 @@ def jump_period(day: int, periods: pl.DataFrame) -> tuple[str | None, bool]:
         if first <= day <= last:
             return name, day <= last_usable
     return None, False
+
+
+def result_group(jump_date: date, raw_close: float, rules: Definitions) -> str:
+    """Say where the trapped, exit gap and pattern results of a jump belong. Known on day t.
+
+    `earlier` is before the main start date, at any price. After it, `main` is a raw close at or
+    above the lowest price for main results, and `cheap` is below it.
+    """
+    if jump_date < rules.periods.trapped_main_from:
+        return "earlier"
+    return "main" if raw_close >= rules.periods.trapped_main_min_raw_close else "cheap"

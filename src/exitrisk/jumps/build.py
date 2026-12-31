@@ -1,7 +1,8 @@
 """Run the locked jump rule on the clean dataset and save the result.
 
 The open part, train and tune, is worked out from a panel that ends with the last tune day. So
-nothing in it can depend on the test period. The test jumps go straight into a sealed file.
+nothing in it can depend on the test period. The test jumps go straight into a sealed file, and only
+`seal_test_jumps` may read the prices of the test period.
 
 Nothing here looks at a day after a jump: no entry, crash, trapped case, exit or stop.
 """
@@ -18,9 +19,9 @@ from exitrisk.jumps.comparison import find_matches
 from exitrisk.jumps.detect import daily_measures, jumps_in
 from exitrisk.jumps.limits import limit_flags
 from exitrisk.jumps.market import market_returns
-from exitrisk.jumps.periods import jump_period, period_table
+from exitrisk.jumps.periods import jump_period, period_table, result_group
 from exitrisk.jumps.problems import add_problems
-from exitrisk.jumps.seal import allowed_counts, write_sealed
+from exitrisk.jumps.seal import SealedError, allowed_counts, write_sealed
 
 TEST = "test"
 JUMPS, DROPPED, MATCHES, MARKET = "jumps", "dropped_jumps", "matches", "market_return"
@@ -61,12 +62,17 @@ class OpenResult:
     market: pl.DataFrame
 
 
-def load_companies(panel_dir: Path, last_date: date | None = None) -> pl.DataFrame:
-    """Read the company rows of the panel, up to and including `last_date`."""
-    rows = pl.scan_parquet(sorted(panel_dir.glob("panel_*.parquet"))).filter(pl.col("is_company"))
-    if last_date is not None:
-        rows = rows.filter(pl.col("date") <= last_date)
-    return rows.select(NEEDED).collect()
+def company_rows(panel_dir: Path) -> pl.LazyFrame:
+    """Every company row of the panel, not loaded yet. It also covers the sealed test period."""
+    rows = pl.scan_parquet(sorted(panel_dir.glob("panel_*.parquet")))
+    return rows.filter(pl.col("is_company")).select(NEEDED)
+
+
+def load_companies(panel_dir: Path, last_date: date, rules: Definitions) -> pl.DataFrame:
+    """Read the company rows up to and including `last_date`, which must be before the test."""
+    if last_date >= test_start(rules):
+        raise SealedError(f"{last_date} is in the test period, which is sealed")
+    return company_rows(panel_dir).filter(pl.col("date") <= last_date).collect()
 
 
 def measure(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
@@ -130,6 +136,10 @@ def describe(
         ),
         heavy_by_locked_days=locked_often,
     )
+    groups = [
+        result_group(day, close, rules) for day, close in rows["date", "last_raw_close"].iter_rows()
+    ]
+    rows = rows.with_columns(pl.Series("result_group", groups, dtype=pl.String))
     return add_problems(rows, events, rules).sort("day", "stock_id")
 
 
@@ -158,19 +168,29 @@ def open_part(
         jumps=usable.drop("usable"),
         dropped=every.filter(~pl.col("usable")).drop("usable"),
         matches=matches,
-        market=market.select("date", "day", "market_return", "market_stocks").sort("day"),
+        market=market.select("date", "day", "market_period_return", "market_stocks").sort("day"),
     )
 
 
-def sealed_part(
-    panel: pl.DataFrame, events: pl.DataFrame, calendar: pl.DataFrame, rules: Definitions
+def seal_test_jumps(
+    panel_dir: Path,
+    events: pl.DataFrame,
+    calendar: pl.DataFrame,
+    rules: Definitions,
+    path: Path,
+    metadata: dict[str, str],
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Work out all jumps with the full panel. Return the earlier ones and the test ones."""
-    table = measure(panel, rules)
+    """Write the jumps of the test period into the sealed file.
+
+    Returned are the earlier jumps, which are not secret, and the allowed counts. The test jumps
+    themselves never leave this function.
+    """
+    table = measure(company_rows(panel_dir).collect(), rules)
     found = jumps_in(table, rules, rules.jump.excess_threshold)
     every = describe(found, table, events, period_table(calendar, rules), rules)
     in_test = pl.col("period") == TEST
-    return every.filter(~in_test), every.filter(in_test)
+    write_sealed(every.filter(in_test), path, metadata)
+    return every.filter(~in_test), allowed_counts(every.filter(in_test & pl.col("usable")))
 
 
 def save(table: pl.DataFrame, folder: Path, name: str, metadata: dict[str, str]) -> None:
@@ -186,15 +206,11 @@ def build_jumps(
     calendar = pl.read_parquet(data_dir / "calendar.parquet").select("date", "day")
     events = pl.read_parquet(data_dir / "events.parquet")
     last_open = last_open_date(calendar, rules)
-    earlier, test = sealed_part(load_companies(data_dir / "panel"), events, calendar, rules)
-    write_sealed(test, folder / SEALED, metadata)
-    kept, dropped = pl.col("usable"), ~pl.col("usable")
-    counts = allowed_counts(test.filter(kept)).with_columns(
-        dropped_at_the_end=pl.lit(test.filter(dropped).height, dtype=pl.Int64)
+    earlier, counts = seal_test_jumps(
+        data_dir / "panel", events, calendar, rules, folder / SEALED, metadata
     )
-    del test
     result = open_part(
-        load_companies(data_dir / "panel", last_open),
+        load_companies(data_dir / "panel", last_open, rules),
         events.filter(pl.col("date") <= last_open),
         calendar,
         rules,

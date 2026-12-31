@@ -69,9 +69,8 @@ class SmallStockRules(Section):
 
 
 class MarketReturnRules(Section):
-    """Which day's small-stock list the market return uses, and how many stocks it needs."""
+    """How many stocks the market return needs. Its days are those of the jump rule."""
 
-    list_lag_days: Days
     min_stocks: Days
 
 
@@ -173,6 +172,7 @@ class PeriodRules(Section):
 
     drop_last_days: Days
     trapped_main_from: date
+    trapped_main_min_raw_close: Positive
     list: list[Period]
 
     @model_validator(mode="after")
@@ -232,6 +232,8 @@ class Definitions(Section):
         needed = self.entry.max_wait_days + max(self.sensitivity.window_days)
         if self.periods.drop_last_days < needed:
             raise ValueError(f"drop_last_days must be at least {needed}")
+        if self.jump.eligibility_lag_days != self.jump.return_days:
+            raise ValueError("eligibility_lag_days must be the first day of the jump's return")
         if self.activity.rise_days != self.jump.return_days:
             raise ValueError("activity rise_days must be the days of the jump's return")
         if self.activity.baseline_days > self.small_stock.min_history_days:

@@ -1,8 +1,11 @@
 # Definitions
 
-**These rules are LOCKED.** Version `1.0.0`, approved by the owner on 2026-12-31, tag `definitions-v1`. Any later
-change needs a new version, a reason in `docs/decisions.md` and the owner's approval. They were locked before any
-rule was run on real data.
+**Version `1.1.0-rc1`.** The owner approved two changes on 2026-12-31: the market return (rule 6) and cheap shares
+(rule 14). `rc` means release candidate: the owner has not locked this version yet. Any other change needs a new
+version, a reason in `docs/decisions.md` and the owner's approval.
+
+The first locked version, `1.0.0`, keeps its tag `definitions-v1`. It was locked before any rule was run on real
+data. The changes were made after the jumps had been counted, but before any outcome was calculated.
 
 Every number lives in `config/definitions.yaml`. The owner's answers are in `docs/open_decisions.md`.
 
@@ -22,7 +25,7 @@ Words used everywhere:
 | Security type | ISIN `INE` and `01` | `test_clean_rules.py`: `only_ordinary_shares` |
 | Stock identity | 30 calendar days | `test_clean_rules.py`: `new_symbol_under`, `new_isin_under`, `reused_symbol`, `already_traded_elsewhere`, `different_kind`, `company_code_is_seven`, `chain_of_split`, `new_symbol_and_isin`, `going_back_to_an_older_symbol`, `funds_of_one_fund_house`, `two_fitting_old`, `two_new_stocks`, `still_trades`, `last_trade_before_the_new_isin`, `never_changes_a_join`, `later_stray_row`, `deleting_the_future_never_changes_an_identity` |
 | Small stock | 60, 45 of 60, Rs 5, top 500 | `test_jump_rules.py`: `history_needs_60`, `needs_45`, `raw_close_must`, `no_trade_day_uses`, `top_list_member`, `fund_is_never` |
-| Market return | list of day t-1, at least 30 stocks | `test_jump_rules.py`: all tests with `market_return` in the name |
+| Market return | 30 days, list of day t-30, at least 30 stocks | `test_jump_rules.py`: all tests with `market_return` in the name |
 | Jump | 30 days, 0.50 | `test_jump_rules.py`: `clear_jump`, `no_jump_on_a_day`, `excess_is_stock`, `eligibility_is_checked`, `deleting_the_future` |
 | Next jump | 61 days and a fall below 0.50 | `test_jump_rules.py`: `one_long_rise`, `new_jump_after_61`, `needs_the_excess_to_fall`, `fall_on_a_no_trade`, `wait_counts` |
 | Price limit | 2, 5, 10, 20%; Rs 0.05 or 0.1%; dividend of 2% | `test_jump_rules.py`: `each_limit`, `tolerance_is`; `test_clean_rules.py`: `limit_is_unknown` |
@@ -30,7 +33,7 @@ Words used everywhere:
 | Entry | 5 days | `test_outcome_rules.py`: six `entry` tests |
 | Outcome window | 60 days | `test_outcome_rules.py`: `window_is_exactly_60` |
 | Crash | fall of 0.40 | `test_outcome_rules.py`: `crash_at_exactly`, `crash_outside`, `bonus_is_not_a_crash` |
-| Trapped | 3 days in a row; main results from 2014-07-01 | `test_outcome_rules.py`: `two_locked_days`, `locked_and_no_trade`, `only_no_trade_days`, `run_must_be_inside`, `depends_on_silence`, `trapped_days_start`, `low_confidence_locked`, `jump_date_decides`, `early_jumps_count`, `early_exit_gaps` |
+| Trapped | 3 days in a row; main results from 2014-07-01 and from Rs 10 | `test_outcome_rules.py`: `two_locked_days`, `locked_and_no_trade`, `only_no_trade_days`, `run_must_be_inside`, `depends_on_silence`, `trapped_days_start`, `low_confidence_locked`, `jump_date_decides`, `early_jumps_count`, `early_exit_gaps`, `cheap` |
 | Exit gap | fall of 0.10 | `test_outcome_rules.py`: all tests with `exit` in the name |
 | Stopped trading | 60 silent days; mass stop from 10 companies | `test_outcome_rules.py`: all tests with `stop` in the name, `came_back_under`; `test_clean_rules.py`: `stop_labels`, `mass_stop` |
 | Weekly trading | 1 day a week, 3 weeks | `test_outcome_rules.py`: all tests with `weekly` in the name, `short_holiday_week`, `total_silence` |
@@ -135,18 +138,23 @@ that one tick is a big move.
 
 ## 6. Small-stock market return
 
-**Rule.** The median one-day adjusted return on day t of all stocks that were small on day t-1 and
-traded on both days. It is unknown if there are fewer than 30 such stocks. An unknown day makes every
-30-day excess return that contains it unknown too.
+**Rule.** The market's 30-day return on day t is the median of the 30-trading-day adjusted returns,
+from day t-30 to day t, of all company stocks that were small on day t-30 and traded on day t. It is
+unknown if there are fewer than 30 such stocks.
 
 **Reason.** It shows what a typical small stock did, so a rise of the whole market is not called a
-jump. Using yesterday's list matters: today's list would drop stocks that fell below Rs 5 today and
-make the market look better than it was.
+jump. It uses the same stocks, the same days and the same return as the jump rule. Using the list of
+day t-30 matters: today's list would drop stocks that fell below Rs 5 since then and make the market
+look better than it was.
 
-**Example.** Three stocks return 1%, 2% and 90%. The median is 2%.
+**Example.** Over 30 days three stocks return -4%, 2% and 90%. The median is 2%.
 
-**Weakness.** Linking daily medians is not the same as the median 30-day return. Many quiet stocks can
-pull the median towards zero.
+**Changed in 1.1.0.** Before, we took the median one-day return of each day and linked 30 of them.
+That line drifts downward, because small stocks fall more often than they rise, and their rises are
+larger than their falls. The middle of one day misses the large rises. So jumps were too easy to reach. A small example is in `docs/phase3_explained.md`.
+
+**Weakness.** A stock that does not trade on day t is left out, also if it stopped trading in between.
+A stock that had no trade on day t-30 itself is measured from its last close before.
 
 ## 7. Jump
 
@@ -154,8 +162,8 @@ pull the median towards zero.
 
 - the stock traded on day t
 - it was small on day t-30
-- its adjusted return from day t-30 to day t, minus the market return linked over the same 30 days,
-  is 0.50 or more
+- its adjusted return from day t-30 to day t, minus the market's 30-day return on day t (rule 6), is
+  0.50 or more
 - it may have a new jump (rule 8)
 
 **Reason.** 0.50 above the market in about six weeks is a rise people notice. Being small is checked
@@ -254,12 +262,15 @@ at least one lower-locked day. Silent days after the stock's last row count as n
 that depend on them are flagged. Cases that depend on low-confidence locked days (raw close under
 Rs 10) are flagged too. Runs made only of no-trade days are reported separately.
 
-The main trapped results use jumps from 2014-07-01 onward. Earlier jumps are shown separately. The same
-goes for the exit gap (rule 15) and the pattern (rule 25). Crash results use every year.
+The main trapped results use jumps from 2014-07-01 onward whose raw close on day t is Rs 10 or more.
+Two groups are shown separately: cheaper jumps from 2014-07-01 onward, and all jumps before that date.
+The same goes for the exit gap (rule 15) and the pattern (rule 25). Crash results use every year and
+every price. A match must be in the same group as its jump, by its own raw close on day t.
 
 **Reason.** Several days without a chance to sell is the risk the study asks about. The one
 lower-locked day shows that sellers were waiting. In the earlier years many rows are missing from the
-data, so "no trade" is less certain there.
+data, so "no trade" is less certain there. For very cheap shares almost any one-price day looks locked,
+because one price step is close to a limit.
 
 **Example.** Lower-locked, no trade, no trade: trapped. Three no-trade days: not trapped, but counted
 in the separate group.
@@ -434,13 +445,13 @@ different from a quiet rise. It uses nothing after day t, so it may be a feature
 **Example.** The normal day is Rs 10 lakh and the middle day of the rise is Rs 30 lakh: heavy.
 
 **Weakness.** Good news also brings heavy trading. At low prices, upper-locked days can be accidents of
-rounding.
+rounding. So we count the jumps that are heavy only because of locked days under Rs 10.
 
 ## 25. Pump-and-dump-like pattern
 
 **Rule.** Pattern = jump + heavy activity + bad ending. A bad ending is a crash or being trapped. Main
-results start on 2014-07-01, because trapped does. The main share leaves weekly windows out, and a
-second one puts them back.
+results use the same jumps as the main trapped results (rule 14): from 2014-07-01 onward and from Rs 10.
+The main share leaves weekly windows out, and a second one puts them back.
 
 **Reason.** It describes the shape people worry about: a sharp, busy rise and then a fall or no way out.
 

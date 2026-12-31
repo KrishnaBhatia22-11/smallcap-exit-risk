@@ -76,10 +76,11 @@ jumps:
   frequent_stocks: 10
   extreme_days: 5
 
-  # Added after the first real run, for the extra questions in section 11 of the report.
-  price_bands: [5, 10, 20, 50, 100]
+  # Added after the first real run.
+  price_bands: [5, 10, 20]      # The bands the owner asked for before version 1.1.0.
   tiny_price: 0.50              # One price step of Rs 0.05 is 10% or more here.
   large_adjustment: 0.10        # Look at price adjustments above this size inside the 30 days.
+  previous_close_gap: 0.01      # The source's previous close is this far from our last raw close.
 
   future_samples: 200           # This many jumps, and this many ordinary stock-days.
   charts: 10
@@ -87,10 +88,19 @@ jumps:
   # The gate. A year counts if it has at least this many jumps.
   gate: {jumps: 300, stocks: 150, years: 5, jumps_in_a_year: 10}
 
-  # We distrust the list if a share is above its limit.
-  distrust: {problem: 0.10, one_day: 0.20, quiet: 0.10, busiest_months: 0.40, frequent_stocks: 0.10}
+  # We distrust the list if a share is above its limit. The report must show every warning sign that
+  # docs/expected_results.md names, and a test compares the two. The last one is new for 1.1.0.
+  distrust:
+    problem: 0.10
+    one_day: 0.20
+    quiet: 0.10
+    busiest_months: 0.40
+    frequent_stocks: 0.10
+    fake_limits: 0.3333         # At this share or above. The first report left this sign out.
+    own_rise: 0.20
 
-  # Our guesses, low and high. The reasons are in docs/expected_results.md.
+  # Our guesses, low and high. The reasons are in docs/expected_results.md. This first list was
+  # written before the first real run and is never changed.
   guesses:
     train_jumps: [1200, 4000]
     tune_jumps: [500, 2000]
@@ -101,3 +111,17 @@ jumps:
     matched_share: [0.80, 0.98]
     real_match_share: [0.50, 0.90]
     luck: [0.05, 0.25]
+
+  # Written after the first run and before the first run of rules version 1.1.0.
+  new_guesses:
+    open_jumps: [3600, 3670]
+    train_jumps: [2300, 2700]
+    tune_jumps: [900, 1300]
+    test_jumps: [1700, 2400]
+    open_stocks: [1150, 1330]
+    busiest_year: [2020, 2020]
+    own_rise_share: [0.04, 0.12]
+    heavy_share: [0.38, 0.48]
+    matched_share: [0.97, 1.0]
+    cheap_share: [0.04, 0.09]
+    busiest_months_share: [0.10, 0.18]

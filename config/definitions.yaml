@@ -1,6 +1,6 @@
 # Every number the study rules use. The rules are explained in docs/definitions.md.
 # A "day" always means a trading day unless the name says calendar days.
-version: 1.0.0
+version: 1.1.0-rc1
 
 security:
   # Where to look in the ISIN, counting from 0.
@@ -25,9 +25,8 @@ small_stock:
   min_traded_days: 45
   min_raw_close: 5.0
 
-market_return:
-  list_lag_days: 1        # Day t uses the small-stock list of day t-1.
-  min_stocks: 30          # With fewer stocks the day's return is unknown.
+market_return:            # The days and the list are those of the jump rule: from t-30 to t.
+  min_stocks: 30          # With fewer stocks the market's 30-day return is unknown.
 
 jump:
   return_days: 30
@@ -82,7 +81,9 @@ comparison:
 
 periods:
   drop_last_days: 95
-  trapped_main_from: 2014-07-01   # Trapped, exit gap and pattern results. Crashes use every year.
+  # Main trapped, exit gap and pattern results. Crashes use every year and every price.
+  trapped_main_from: 2014-07-01
+  trapped_main_min_raw_close: 10.0   # Raw close on the jump day.
   list:
     - {name: train, start: 2012-01-01, end: 2019-12-31}
     - {name: tune, start: 2020-01-01, end: 2021-12-31}

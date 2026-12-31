@@ -39,6 +39,8 @@ def test_numbers_are_the_approved_ones() -> None:
     assert rules.market_return.min_stocks == 30
     assert rules.outcome.mass_stop_companies == 10
     assert str(rules.periods.trapped_main_from) == "2014-07-01"
+    assert rules.periods.trapped_main_min_raw_close == 10
+    assert rules.version == "1.1.0-rc1"
     activity, comparison = rules.activity, rules.comparison
     assert (activity.baseline_days, activity.rise_days) == (60, 30)
     assert (activity.turnover_multiple, activity.upper_locked_days) == (3.0, 5)
@@ -88,6 +90,7 @@ def test_text_instead_of_a_number_is_refused(raw: dict[str, Any]) -> None:
         ("small_stock", "min_traded_days", 61, "min_traded_days"),
         ("activity", "turnover_multiple", 4.0, "report_multiples"),
         ("activity", "rise_days", 29, "rise_days"),
+        ("jump", "eligibility_lag_days", 29, "eligibility_lag_days"),
         ("activity", "baseline_days", 61, "baseline_days"),
     ],
 )

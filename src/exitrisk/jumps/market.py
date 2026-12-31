@@ -1,4 +1,4 @@
-"""The return of the typical small stock on each day."""
+"""The 30-day return of the typical small stock."""
 
 import polars as pl
 
@@ -6,23 +6,22 @@ from exitrisk.config import Definitions
 
 
 def market_returns(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
-    """Give the median one-day return per trading day, or null if too few qualify.
+    """Give the median return over the days of a jump, per trading day.
 
-    A stock counts on day t if it was small on the lagged list day and traded on t and t-1.
+    A stock counts on day t if it was small 30 trading days before and traded on day t. The result
+    is null if fewer than the needed number of stocks count.
     """
-    lag = rules.market_return.list_lag_days
+    back = rules.jump.return_days
     members = (
         panel.sort("stock_id", "date")
         .with_columns(
-            one_day_return=pl.col("adj_close") / pl.col("adj_close").shift(1).over("stock_id") - 1,
-            counts=pl.col("small").shift(lag).over("stock_id")
-            & pl.col("traded")
-            & pl.col("traded").shift(1).over("stock_id"),
+            own_return=pl.col("adj_close") / pl.col("adj_close").shift(back).over("stock_id") - 1,
+            was_small=pl.col("small").shift(rules.jump.eligibility_lag_days).over("stock_id"),
         )
-        .filter(pl.col("counts"))
+        .filter(pl.col("was_small") & pl.col("traded"))
         .group_by("day")
         .agg(
-            pl.col("one_day_return").median().alias("market_return"),
+            pl.col("own_return").median().alias("market_period_return"),
             pl.len().cast(pl.Int64).alias("market_stocks"),
         )
     )
@@ -31,5 +30,5 @@ def market_returns(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
     return (
         days.join(members, on="day", how="left", maintain_order="left")
         .with_columns(pl.col("market_stocks").fill_null(0))
-        .with_columns(market_return=pl.when(enough).then("market_return"))
+        .with_columns(market_period_return=pl.when(enough).then("market_period_return"))
     )

@@ -1,87 +1,17 @@
 """Checks that were added after the first real run."""
 
-from datetime import date
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-from exitrisk.checks.after_first_run import (
-    adjusted_inside,
-    direct_returns,
-    market_line,
-    price_bands,
-    sure_locked_jumps,
-)
+from exitrisk.checks.after_first_run import adjusted_inside, price_bands, sure_locked_jumps
 from exitrisk.checks.limits import daily_moves
 from exitrisk.ingest.download import load_data_config
-from exitrisk.jumps.build import OpenResult, load_companies, open_part
 from tests.helpers import RULES
-from tests.study_files import made_up_panel, write_dataset
 from tests.test_jump_checks import limit_days
 
 SETTINGS = load_data_config(Path("config/data.yaml")).jumps
-UNTIL = date(2021, 12, 31)
-
-
-@pytest.fixture(scope="module")
-def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    folder = tmp_path_factory.mktemp("later")
-    write_dataset(folder, made_up_panel(seed=11))
-    return folder
-
-
-@pytest.fixture(scope="module")
-def result(data: Path) -> OpenResult:
-    return open_part(
-        load_companies(data / "panel", UNTIL),
-        pl.read_parquet(data / "events.parquet"),
-        pl.read_parquet(data / "calendar.parquet"),
-        RULES,
-    )
-
-
-def one_day(returns: list[float], **columns: object) -> pl.DataFrame:
-    base = {"day": 40, "eligible": True, "traded": True, "market_period_return": -0.06}
-    return pl.DataFrame({"stock_return": returns}).with_columns(
-        **{name: pl.lit(value) for name, value in {**base, **columns}.items()}
-    )
-
-
-def test_the_direct_market_is_the_middle_of_stocks_that_could_jump() -> None:
-    enough = RULES.market_return.min_stocks
-    counted = one_day([0.01] * (enough - 1) + [0.9])
-    ignored = pl.concat([one_day([5.0] * 50, eligible=False), one_day([5.0] * 50, traded=False)])
-    row = direct_returns(pl.concat([counted, ignored]), RULES).row(0, named=True)
-    assert row["direct"] == pytest.approx(0.01)
-    assert row["linked"] == pytest.approx(-0.06)
-    assert row["stocks"] == enough
-    assert direct_returns(counted.head(enough - 1), RULES).is_empty()
-
-
-def test_the_market_line_counts_the_same_jumps_as_the_build(data: Path, result: OpenResult) -> None:
-    calendar = pl.read_parquet(data / "calendar.parquet").filter(pl.col("date") <= UNTIL)
-    line = market_line(result.table, calendar, RULES)
-    assert line.jumps == result.jumps.height
-    below = result.jumps.filter(pl.col("stock_return") < RULES.jump.excess_threshold - 1e-9)
-    assert line.own_rise_below == below.height
-    assert 0 < line.in_both <= min(line.jumps, line.jumps_direct)
-
-
-def test_a_line_equal_to_the_direct_market_changes_nothing(data: Path, result: OpenResult) -> None:
-    calendar = pl.read_parquet(data / "calendar.parquet").filter(pl.col("date") <= UNTIL)
-    direct = direct_returns(result.table, RULES).select("day", "direct")
-    same = (
-        result.table.join(direct, on="day", how="left")
-        .with_columns(market_period_return=pl.col("direct"))
-        .with_columns(excess_return=pl.col("stock_return") - pl.col("direct"))
-        .drop("direct")
-        .sort("stock_id", "date")
-    )
-    line = market_line(same, calendar, RULES)
-    assert line.linked == pytest.approx(line.direct)
-    assert line.linked_too_low == 0
-    assert line.jumps == line.jumps_direct == line.in_both
 
 
 def test_price_bands_put_every_day_in_one_band() -> None:
@@ -90,10 +20,10 @@ def test_price_bands_put_every_day_in_one_band() -> None:
     assert bands["one-price days"].sum() == 3
     assert bands["match a real limit"].sum() == 2
     edges = pl.concat(
-        [moves.head(1).with_columns(close=pl.lit(price)) for price in (4.99, 5.0, 100.0)]
+        [moves.head(1).with_columns(close=pl.lit(price)) for price in (4.99, 5.0, 10.0, 20.0)]
     )
     names = price_bands(edges, RULES, SETTINGS)["group"].to_list()
-    assert names == ["Rs 0 to 5", "Rs 5 to 10", "Rs 100 or more"]
+    assert names == ["Rs 0 to 5", "Rs 5 to 10", "Rs 10 to 20", "Rs 20 or more"]
 
 
 @pytest.mark.parametrize(("step_day", "inside"), [(10, False), (11, True), (40, True), (41, False)])
@@ -118,6 +48,30 @@ def test_adjustments_count_only_inside_the_return_window(step_day: int, inside: 
         assert unnamed["kind"].to_list() == ["no action in the data"]
 
 
+def test_an_adjustment_right_after_a_no_trade_day_is_seen_and_a_jump_counts_once() -> None:
+    table = pl.DataFrame({"day": list(range(1, 41))}).with_columns(
+        stock_id=pl.lit("A"),
+        date=pl.date(2015, 1, 1) + pl.duration(days="day"),
+        adj_close=pl.lit(100.0),
+        # Two splits, on days 20 and 30. The stock did not trade on day 19.
+        adj_factor_cumulative=pl.when(pl.col("day") == 19)
+        .then(None)
+        .when(pl.col("day") < 19)
+        .then(0.25)
+        .when(pl.col("day") < 30)
+        .then(0.5)
+        .otherwise(1.0),
+    )
+    jump = pl.DataFrame({"stock_id": ["A"], "day": [40], "has_problem": [True]})
+    none = pl.DataFrame(
+        schema={"stock_id": pl.String, "effective_date": pl.Date, "type": pl.String}
+    )
+    row = adjusted_inside(jump, table, none, RULES, 0.10).row(0, named=True)
+    assert (row["jumps"], row["already marked as a problem"]) == (1, 1)
+    late = adjusted_inside(jump, table.filter(pl.col("day") < 30), none, RULES, 0.10)
+    assert late["jumps"].to_list() == [1]
+
+
 def test_doubtful_locked_days_are_left_out() -> None:
     need = RULES.activity.upper_locked_days
     table = pl.DataFrame({"day": list(range(1, 41))}).with_columns(
@@ -127,6 +81,12 @@ def test_doubtful_locked_days_are_left_out() -> None:
         locked_low_confidence=pl.col("day") == 40,
     )
     jump = pl.DataFrame({"stock_id": ["A"], "day": [40], "heavy_by_locked_days": [True]})
-    assert sure_locked_jumps(jump, table, RULES) == (1, 0)
+    quiet = jump.with_columns(turnover_multiple=pl.lit(2.9))
+    assert sure_locked_jumps(quiet, table, RULES) == (1, 0, 1)
     clear = table.with_columns(locked_low_confidence=pl.lit(False))
-    assert sure_locked_jumps(jump, clear, RULES) == (1, 1)
+    assert sure_locked_jumps(quiet, clear, RULES) == (1, 1, 0)
+    # With enough turnover it is heavy anyway, and with unknown turnover it is not.
+    busy = jump.with_columns(turnover_multiple=pl.lit(3.0))
+    assert sure_locked_jumps(busy, table, RULES) == (1, 0, 0)
+    unknown = jump.with_columns(turnover_multiple=pl.lit(None, dtype=pl.Float64))
+    assert sure_locked_jumps(unknown, table, RULES) == (1, 0, 1)

@@ -75,7 +75,9 @@ def match_rates(
 ) -> pl.DataFrame:
     """Count one-price days that match a real limit, and that match a fake one.
 
-    A one-price day has the same high and low, and closed above or below the previous close.
+    A one-price day has the same high and low, and closed above or below the previous close. The
+    luck rate is the number of fake matches divided by the number of real ones. It is not the share
+    of wrong matches: a day that matches both may still have been at a real limit.
     """
     rounding = rules.numeric.comparison_tolerance
     one_price = moves.filter(
@@ -93,6 +95,7 @@ def match_rates(
             pl.len().cast(pl.Int64).alias("one-price days"),
             pl.col("real").sum().cast(pl.Int64).alias("match a real limit"),
             pl.col("fake").sum().cast(pl.Int64).alias("match a fake limit"),
+            (pl.col("real") & pl.col("fake")).sum().cast(pl.Int64).alias("match both"),
         )
         .with_columns(
             (pl.col("match a real limit") / pl.col("one-price days")).alias("real share"),

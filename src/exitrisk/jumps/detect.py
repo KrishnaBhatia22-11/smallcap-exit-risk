@@ -10,25 +10,13 @@ from exitrisk.jumps.small import small_stock_flags
 
 
 def excess_returns(panel: pl.DataFrame, market: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
-    """Add each stock's return over the jump period minus the compounded market return.
+    """Add each stock's return over the jump period minus the market return of the same period.
 
-    The result is null until the stock has enough days, or if any market day in the period is
-    unknown.
+    The result is null until the stock has enough days, or if the market return is unknown.
     """
     days = rules.jump.return_days
-    compounded = (
-        market.sort("day")
-        .with_columns(
-            market_period_return=pl.col("market_return")
-            .log1p()
-            .rolling_sum(days, min_samples=days)
-            .exp()
-            - 1
-        )
-        .select("day", "market_period_return")
-    )
     return (
-        panel.join(compounded, on="day", how="left")
+        panel.join(market.select("day", "market_period_return"), on="day", how="left")
         .sort("stock_id", "date")
         .with_columns(
             excess_return=pl.col("adj_close") / pl.col("adj_close").shift(days).over("stock_id")

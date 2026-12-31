@@ -111,6 +111,48 @@ apart more. So we still expect jumps to come in waves.
 
 If one of these is true, we say so. We do not change a rule because of it.
 
+## Phase 3 again, with rules version 1.1.0
+
+Written on 2026-12-31, **after the first run with version 1.0.0 and before the first run with version 1.1.0**.
+
+**What we had seen when we wrote this:** the first jump list, all counts of the first report, and one extra
+check that already used a market return like the new one. **What we had not seen:** any outcome. No entry,
+crash, trapped case, exit or stop has been calculated.
+
+**What was wrong.** The market line of version 1.0.0 ran too low. It linked the middle return of each day. On
+average that gave -6.1% per 30 days, while the middle 30-day return of the same kind of stocks was +0.3%. So
+1,618 of 5,025 jumps rose less than 50% themselves. It was found after the first run, when we asked why so many
+jumps had a stock return under 50%.
+
+**A correction.** The first report said that 0 of 5 warning signs went off. It left one out: fake limits match at
+least a third as often as real ones. That sign did go off, with 46.0%. So the right count is **1 of 6**. A
+reviewer found this, not us. A test now compares the report with the lists in this file.
+
+| question | guess | how sure | reason |
+|---|---|---|---|
+| Jumps in train and tune | 3,600 to 3,670 | high | **Not a real guess.** The extra check had counted 3,634 with nearly the same rule |
+| Jumps in train | 2,300 to 2,700 | medium | Train had two thirds of the old list |
+| Jumps in tune | 900 to 1,300 | medium | Small stocks rose in 2020 and 2021, so the new line should take away more there |
+| Jumps in test | 1,700 to 2,400 | medium | The old number times 0.72, the change in train and tune |
+| Different stocks in train and tune | 1,150 to 1,330 | medium | Fewer jumps, but most stocks have only a few |
+| Busiest year | 2020 | low | It was the busiest in the old list. 2014 is the second guess |
+| Jumps whose stock rose less than 50% itself | 4% to 12% | low | Only possible when the middle stock fell. March to May 2020 should give many |
+| Jumps with heavy activity, at 3 times | 38% to 48% | low | It was 35.8%. The jumps that leave rose less, so they were probably quieter |
+| Jumps with at least one match | 97% to 100% | high | It was 99.4%, and the matching rule is the same |
+| Jumps since July 2014 under Rs 10 | 4% to 9% | medium | It was about 6% for all years |
+| Jumps in the busiest 3 months | 10% to 18% | low | It was 10.0%. Jumps now need larger rises, and these come in waves |
+
+The luck rate of the price limits does not depend on the market rule. Before this version was run, it was
+measured by price, on train and tune only: under Rs 5 **84.2%**, Rs 5 to 10 **11.1%**, Rs 10 to 20 **7.2%**, Rs 20
+or more **3.2%**. Rs 10 to 20 is not above 10%, so the owner's limit of Rs 10 stays.
+
+## What would make us distrust the new jump list
+
+All reasons above still hold. Two are new:
+
+- More than 20% of the jumps rose less than 50% themselves.
+- The old rule, worked out again, does not give the list of the first run.
+
 ## Sensitivity runs
 
 All seven will be reported, whatever they show.

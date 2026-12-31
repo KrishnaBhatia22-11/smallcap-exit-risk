@@ -20,6 +20,7 @@ def add_doubts(
     known_move = pl.when(pl.col("traded") & pl.col("limit_known") & (pl.col("prev_close") > 0))
     noise = rules.numeric.comparison_tolerance
     largest = max(rules.price_limit.levels) + settings.beyond_margin + noise
+    before = pl.col("last_raw_close").shift(1).over("stock_id")
     measured = (
         table.sort("stock_id", "date")
         .with_columns(
@@ -27,6 +28,11 @@ def add_doubts(
             history=pl.int_range(1, pl.len() + 1).over("stock_id"),
             beyond=known_move.then(
                 (pl.col("close") / pl.col("prev_close") - 1).abs() > largest
+            ).fill_null(False),
+            other_close=(
+                pl.col("traded")
+                & (pl.col("prev_close") > 0)
+                & ((pl.col("prev_close") / before - 1).abs() > settings.previous_close_gap)
             ).fill_null(False),
         )
         .with_columns(
@@ -39,6 +45,10 @@ def add_doubts(
             .cast(pl.Int64)
             .rolling_sum(days, min_samples=days)
             .over("stock_id"),
+            other_closes=pl.col("other_close")
+            .cast(pl.Int64)
+            .rolling_sum(days, min_samples=days)
+            .over("stock_id"),
             days_after_first_possible=pl.col("history") - first_possible,
         )
         .select(
@@ -47,6 +57,7 @@ def add_doubts(
             "largest_step",
             "no_trade_days",
             "moves_beyond_limit",
+            "other_closes",
             "days_after_first_possible",
         )
     )
@@ -62,6 +73,7 @@ def add_doubts(
             quiet=pl.col("no_trade_days") >= settings.quiet_days,
             early=pl.col("days_after_first_possible") <= settings.early_days,
             beyond_limit=pl.col("moves_beyond_limit") > 0,
+            other_close=pl.col("other_closes") > 0,
         )
         .drop("largest_step")
     )
@@ -71,6 +83,8 @@ def groups(settings: JumpCheckSettings) -> dict[str, str]:
     """The groups to report: the column and its name in simple words."""
     return {
         "has_problem": "a price break, rights issue, unadjusted demerger or merger in the 30 days",
+        "is_flagged": "an adjusted demerger or a buyback in the 30 days",
+        "other_close": "the source's previous close is not the last close we have",
         "one_day": f"one day gave {settings.one_day_share:.0%} or more of the rise",
         "quiet": f"{settings.quiet_days} or more days without a trade in the 30 days",
         "beyond_limit": "a day moved more than 20% although its limit counts as known",

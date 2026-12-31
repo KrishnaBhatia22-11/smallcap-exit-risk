@@ -1,7 +1,8 @@
 """Find the jumps again, with other tools and other steps.
 
 This file must not import anything from the project. It reads the rule numbers from the YAML file
-itself, uses plain Python instead of polars, and follows docs/definitions.md, rules 5 to 8.
+itself, uses plain Python instead of polars, and follows docs/definitions.md, rules 5 to 8. The
+market return follows rule 6 of version 1.1.0.
 """
 
 from dataclasses import dataclass, field
@@ -84,39 +85,31 @@ def middle(values: list[float]) -> float:
 
 
 def market_by_day(
-    stocks: dict[str, History], small: dict[str, list[bool]], days: list[int], least: int
+    stocks: dict[str, History], small: dict[str, list[bool]], days: list[int], back: int, least: int
 ) -> tuple[dict[int, float | None], dict[int, int]]:
-    """The median one-day return of yesterday's small stocks that traded on both days."""
+    """Rule 6: the middle 30-day return of the stocks that were small on day t-30.
+
+    A stock counts on day t if it traded on day t. `returns[t]` collects its return since day t-30.
+    """
     returns: dict[int, list[float]] = {day: [] for day in days}
     for name, stock in stocks.items():
-        flags = small[name]
-        for i in range(1, len(stock.traded)):
-            if flags[i - 1] and stock.traded[i - 1] and stock.traded[i]:
-                change = stock.adjusted[i] / stock.adjusted[i - 1] - 1
-                returns[stock.first + i].append(change)
+        for start, was_small in enumerate(small[name][:-back]):
+            end = start + back
+            if was_small and stock.traded[end]:
+                growth = stock.adjusted[end] / stock.adjusted[start]
+                returns[stock.first + end].append(growth - 1)
     market = {day: middle(v) if len(v) >= least else None for day, v in returns.items()}
     return market, {day: len(values) for day, values in returns.items()}
 
 
-def linked(market: dict[int, float | None], last: int, length: int) -> float | None:
-    """Multiply the market returns of `length` days ending on day `last`."""
-    total = 1.0
-    for day in range(last - length + 1, last + 1):
-        value = market.get(day)
-        if value is None:
-            return None
-        total *= 1 + value
-    return total - 1
-
-
 def stock_jumps(
-    stock: History, small: list[bool], market30: dict[int, float | None], rule: dict[str, Any]
+    stock: History, small: list[bool], market: dict[int, float | None], rule: dict[str, Any]
 ) -> list[tuple[int, float]]:
     """List the jumps of one stock as day and excess return."""
     back, level = rule["return_days"], rule["excess_threshold"] - rule["tolerance"]
     known: list[tuple[int, float]] = []
     for i in range(back, len(stock.traded)):
-        typical = market30[stock.first + i]
+        typical = market[stock.first + i]
         if stock.traded[i] and typical is not None:
             known.append((i, stock.adjusted[i] / stock.adjusted[i - back] - 1 - typical))
     found: list[tuple[int, float]] = []
@@ -135,16 +128,17 @@ def stock_jumps(
 def recount(files: list[Path], rules_file: Path, until: date) -> Recount:
     """Find every jump up to `until`. Later rows are never read into memory."""
     rules = yaml.safe_load(rules_file.read_text(encoding="utf-8"))
+    if until >= next(p["start"] for p in rules["periods"]["list"] if p["name"] == "test"):
+        raise ValueError(f"{until} is in the test period, which is sealed")
     stocks, dates = read_histories(files, until)
     days = sorted(dates)
     small = {name: small_days(stock, rules["small_stock"]) for name, stock in stocks.items()}
     least = rules["market_return"]["min_stocks"]
-    market, used = market_by_day(stocks, small, days, least)
     rule = {**rules["jump"], "tolerance": rules["numeric"]["comparison_tolerance"]}
-    market30 = {day: linked(market, day, rule["return_days"]) for day in days}
+    market, used = market_by_day(stocks, small, days, rule["return_days"], least)
     jumps = {
         (name, day): excess
         for name, stock in stocks.items()
-        for day, excess in stock_jumps(stock, small[name], market30, rule)
+        for day, excess in stock_jumps(stock, small[name], market, rule)
     }
     return Recount(jumps=jumps, dates=dates, market=market, stocks_used=used)

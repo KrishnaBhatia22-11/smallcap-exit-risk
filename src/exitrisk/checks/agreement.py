@@ -44,7 +44,9 @@ def compare(jumps: pl.DataFrame, market: pl.DataFrame, second: Recount) -> Agree
     }
     both = ours.keys() & second.jumps.keys()
     market_gaps, unknown, counts = [0.0], 0, 0
-    for day, value, used in market.select("day", "market_return", "market_stocks").iter_rows():
+    for day, value, used in market.select(
+        "day", "market_period_return", "market_stocks"
+    ).iter_rows():
         other = second.market[day]
         counts += used != second.stocks_used[day]
         if value is None or other is None:

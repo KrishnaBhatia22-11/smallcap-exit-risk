@@ -32,6 +32,25 @@ def pick_jumps(jumps: pl.DataFrame, wanted: int, seed: int) -> pl.DataFrame:
     return train.filter(pl.col("place").is_in(picked)).drop("place")
 
 
+def market_path(table: pl.DataFrame, day: int, rules: Definitions) -> pl.DataFrame:
+    """What the typical small stock did from day t-30 to each day up to day t, starting at 100.
+
+    It follows the stocks that were small on day t-30. On day t it is the market return of the rule.
+    """
+    first = day - rules.jump.return_days
+    start = table.filter((pl.col("day") == first) & pl.col("small")).select(
+        "stock_id", start_close="adj_close"
+    )
+    return (
+        table.filter(pl.col("day").is_between(first, day))
+        .join(start, on="stock_id")
+        .filter(pl.col("traded") | (pl.col("day") == first))
+        .group_by("day")
+        .agg(market=(pl.col("adj_close") / pl.col("start_close")).median() * 100)
+        .sort("day")
+    )
+
+
 def chart_rows(table: pl.DataFrame, stock_id: str, day: int, rules: Definitions) -> pl.DataFrame:
     """The 31 rows from day t-30 to day t, as numbers that start at 100.
 
@@ -43,16 +62,16 @@ def chart_rows(table: pl.DataFrame, stock_id: str, day: int, rules: Definitions)
     ).sort("day")
     if rows["day"].to_list() != list(range(first, day + 1)):
         raise ValueError(f"{stock_id} does not have every day before day {day}")
-    in_window = pl.when(pl.col("day") > first).then(pl.col("market_return")).otherwise(0.0)
+    rows = rows.join(market_path(table, day, rules), on="day", how="left", maintain_order="left")
     factor = pl.col("adj_factor_cumulative").forward_fill()
     return rows.select(
         "date",
         "traded",
         "upper_locked",
         "lower_locked",
+        "market",
         days_before=pl.col("day") - day,
         price=pl.col("adj_close") / pl.col("adj_close").first() * 100,
-        market=in_window.log1p().cum_sum().exp() * 100,
         volume=pl.col("volume") * (factor.last() / factor).fill_null(1.0),
     )
 
@@ -90,17 +109,15 @@ def draw(rows: pl.DataFrame, title: str, footer: str, path: Path) -> None:
 def write_charts(
     picked: pl.DataFrame,
     table: pl.DataFrame,
-    market: pl.DataFrame,
     folder: Path,
     rules: Definitions,
     commit: str,
 ) -> list[str]:
     """Draw one chart per picked jump and return the file names."""
     folder.mkdir(parents=True, exist_ok=True)
-    with_market = table.join(market.select("day", "market_return"), on="day", how="left")
     names = []
     for row in picked.iter_rows(named=True):
-        rows = chart_rows(with_market, row["stock_id"], row["day"], rules)
+        rows = chart_rows(table, row["stock_id"], row["day"], rules)
         name = f"{row['date']}_{row['symbol'].replace('&', 'and')}.png"
         title = (
             f"{row['symbol']}, jump day {row['date']}: stock {row['stock_return']:+.0%}, "

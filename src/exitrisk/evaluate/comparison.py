@@ -7,7 +7,8 @@ from statistics import mean
 from exitrisk.evaluate.rates import left_out_reason
 from exitrisk.outcomes.jump import JumpOutcome
 
-OUTCOMES = ("crash", "trapped", "trapped_earlier")
+OUTCOMES = ("crash", "trapped", "trapped_cheap", "trapped_earlier")
+GROUP_OF = {"trapped": "main", "trapped_cheap": "cheap", "trapped_earlier": "earlier"}
 
 
 @dataclass(frozen=True)
@@ -32,14 +33,14 @@ class ComparisonTable:
 def result_of(item: JumpOutcome, usable: bool, version: str, outcome: str) -> bool | None:
     """Say whether the outcome happened, or None if this window is not in the rate.
 
-    The same rule serves jumps and matches. A trapped rate leaves weekly windows out and covers
-    either the main years or the years before.
+    The same rule serves jumps and matches. A trapped rate leaves weekly windows out and covers one
+    group: the main jumps, the cheap ones or the earlier ones. A match must be in the same group.
     """
     if left_out_reason(item, usable, version) is not None:
         return None
     if outcome == "crash":
         return bool(item.crashed)
-    if item.weekly or item.trapped_in_main != (outcome == "trapped"):
+    if item.weekly or item.result_group != GROUP_OF[outcome]:
         return None
     return bool(item.trapped)
 

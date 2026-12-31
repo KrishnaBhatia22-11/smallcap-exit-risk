@@ -13,11 +13,14 @@ def problem_kinds(rules: Definitions) -> list[str]:
 
 
 def add_problems(jumps: pl.DataFrame, events: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
-    """Add one true/false column per kind of event, and `has_problem`.
+    """Add one true/false column per kind of event, `has_problem` and `is_flagged`.
 
-    The return compares day t with day t-30, so the window is day t-29 to day t.
+    A `has_` event keeps a jump out of the main rates. A `flag_` event, such as an adjusted
+    demerger, does not: the jump stays in and is only marked. The return compares day t with day
+    t-30, so the window is day t-29 to day t.
     """
-    kinds = problem_kinds(rules)
+    problems = {f"has_{kind}": kind for kind in problem_kinds(rules)}
+    flags = {f"flag_{kind}": kind for kind in rules.corporate_actions.flag_only}
     keys = ["stock_id", "day"]
     seen = (
         jumps.select(keys)
@@ -27,11 +30,15 @@ def add_problems(jumps: pl.DataFrame, events: pl.DataFrame, rules: Definitions) 
             pl.col("event_day") <= pl.col("day"),
         )
         .group_by(keys)
-        .agg((pl.col("kind") == kind).any().alias(f"has_{kind}") for kind in kinds)
+        .agg(
+            (pl.col("kind") == kind).any().alias(name)
+            for name, kind in {**problems, **flags}.items()
+        )
     )
-    names = [f"has_{kind}" for kind in kinds]
     return (
         jumps.join(seen, on=keys, how="left", maintain_order="left")
-        .with_columns(pl.col(names).fill_null(False))
-        .with_columns(has_problem=pl.any_horizontal(names))
+        .with_columns(pl.col([*problems, *flags]).fill_null(False))
+        .with_columns(
+            has_problem=pl.any_horizontal(list(problems)), is_flagged=pl.any_horizontal(list(flags))
+        )
     )

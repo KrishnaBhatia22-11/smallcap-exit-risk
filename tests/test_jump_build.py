@@ -18,11 +18,12 @@ from exitrisk.jumps.build import (
     TEST_COUNTS,
     OpenResult,
     build_jumps,
+    company_rows,
     describe,
     load_companies,
     measure,
     open_part,
-    sealed_part,
+    seal_test_jumps,
 )
 from exitrisk.jumps.comparison import find_matches
 from exitrisk.jumps.detect import jumps_in
@@ -85,6 +86,23 @@ def test_problems_agree_with_the_exclusion_rule_up_to_the_jump_day(
     marked = add_problems(one_jump(100), events_on(kind, event_day), RULES)
     rule = find_exclusions(100, 100, [StockEvent(event_day, kind)], RULES)
     assert marked["has_problem"].item() is (rule.corporate_action or rule.price_break)
+    # Every kind is either a problem or a flag, so none can pass unseen.
+    inside = event_day > 70
+    assert marked["has_problem"].item() or marked["is_flagged"].item() or not inside
+
+
+@pytest.mark.parametrize("kind", ["adjusted_demerger", "buyback"])
+@pytest.mark.parametrize(
+    ("event_day", "inside"), [(70, False), (71, True), (100, True), (101, False)]
+)
+def test_an_adjusted_demerger_is_flagged_and_stays_in(
+    kind: EventKind, event_day: int, inside: bool
+) -> None:
+    marked = add_problems(one_jump(100), events_on(kind, event_day), RULES).row(0, named=True)
+    assert (marked["is_flagged"], marked[f"flag_{kind}"]) == (inside, inside)
+    assert marked["has_problem"] is False
+    other = {"adjusted_demerger": "buyback", "buyback": "adjusted_demerger"}[kind]
+    assert marked[f"flag_{other}"] is False
 
 
 def test_an_event_of_another_stock_is_not_a_problem() -> None:
@@ -147,7 +165,7 @@ def test_the_files_hold_train_and_tune_and_only_counts_of_test(
         assert rows.height, name
         assert rows["date"].max() < date(2022, 1, 1), name  # type: ignore[operator]
     counts = pl.read_parquet(folder / f"{TEST_COUNTS}.parquet")
-    assert counts.columns == ["year", "jumps", "stocks", "dropped_at_the_end"]
+    assert counts.columns == ["year", "jumps", "stocks"]
     assert set(result.jumps["period"]) == {"train", "tune"}
     assert pl.read_parquet_metadata(folder / f"{JUMPS}.parquet")["code_commit"] == "abc"
 
@@ -156,13 +174,103 @@ def test_the_sealed_file_holds_every_test_jump(data: Path, result: OpenResult) -
     sealed = read_sealed(
         data / "jumps" / SEALED, data / "log.md", unseal=True, reason="made-up data"
     )
-    table = measure(load_companies(data / "panel"), RULES)
+    table = measure(company_rows(data / "panel").collect(), RULES)
     found = jumps_in(table, RULES, 0.5).filter(pl.col("date") >= date(2022, 1, 1))
     assert sealed.height == found.height > 0
     assert set(sealed["day"]) == set(found["day"])
     counts = pl.read_parquet(data / "jumps" / f"{TEST_COUNTS}.parquet")
-    assert counts.drop("dropped_at_the_end").equals(allowed_counts(sealed.filter("usable")))
-    assert counts["dropped_at_the_end"][0] == sealed.filter(~pl.col("usable")).height
+    usable = sealed.filter("usable")
+    assert 0 < usable.height < sealed.height
+    for year, jumps, stocks in counts.iter_rows():
+        rows = usable.filter(pl.col("date").dt.year() == year)
+        assert (jumps, stocks) == (rows.height, len(set(rows["stock_id"])))
+    assert counts["jumps"].sum() == usable.height
+
+
+def test_the_allowed_counts_tell_jumps_and_stocks_apart() -> None:
+    days = [date(2022, 3, 1), date(2022, 9, 1), date(2022, 9, 1), date(2023, 1, 2)]
+    jumps = pl.DataFrame({"stock_id": ["A", "A", "B", "A"], "date": days})
+    counts = allowed_counts(jumps)
+    assert counts.to_dict(as_series=False) == {
+        "year": [2022, 2023],
+        "jumps": [3, 1],
+        "stocks": [2, 1],
+    }
+
+
+@pytest.mark.parametrize("day", [date(2022, 1, 1), date(2022, 6, 1), date(2030, 1, 1)])
+def test_prices_of_the_test_period_cannot_be_loaded(data: Path, day: date) -> None:
+    with pytest.raises(SealedError, match="sealed"):
+        load_companies(data / "panel", day, RULES)
+
+
+def names_used(path: Path, function: str | None = None) -> set[str]:
+    """Every name used in a file, or in one function of it."""
+    tree: ast.AST = ast.parse(path.read_text(encoding="utf-8"))
+    if function is not None:
+        tree = next(
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == function
+        )
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+
+
+def test_only_the_sealing_step_reads_prices_of_the_test_period() -> None:
+    home = Path("src/exitrisk/jumps/build.py")
+    functions = [
+        node.name
+        for node in ast.walk(ast.parse(home.read_text(encoding="utf-8")))
+        if isinstance(node, ast.FunctionDef)
+    ]
+    users = {name for name in functions if "company_rows" in names_used(home, name)}
+    assert users == {"load_companies", "seal_test_jumps"}
+    for path in Path("src/exitrisk").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        if path.as_posix() != home.as_posix():
+            assert "company_rows" not in text, path
+            assert "seal_test_jumps" not in text, path
+        # The clean dataset is built and checked elsewhere. The command gives the second method
+        # only files of the open years, and the second method refuses a later day.
+        if path.parent.name in ("jumps", "checks", "features") and path != home:
+            assert "panel_*" not in text, path
+
+
+def test_the_test_jumps_never_leave_the_sealing_step(data: Path, tmp_path: Path) -> None:
+    earlier, counts = seal_test_jumps(
+        data / "panel",
+        pl.read_parquet(data / "events.parquet"),
+        pl.read_parquet(data / "calendar.parquet"),
+        RULES,
+        tmp_path / SEALED,
+        META,
+    )
+    assert set(earlier["period"]) == {"train", "tune"}
+    assert earlier["date"].max() < date(2022, 1, 1)  # type: ignore[operator]
+    assert counts.columns == ["year", "jumps", "stocks"]
+
+
+def test_each_jump_knows_its_group_for_trapped_results(result: OpenResult) -> None:
+    assert set(result.jumps["result_group"]) == {"main"}
+    calendar = result.market.select("date", "day")
+    found = result.every_jump.select("stock_id", "date", "day", "excess_return").head(1)
+    for close, group in ((9.99, "cheap"), (10.0, "main")):
+        table = result.table.with_columns(last_raw_close=pl.lit(close))
+        row = describe(found, table, events_on("rights", 1), period_table(calendar, RULES), RULES)
+        assert row["result_group"].item() == group
+
+
+@pytest.mark.parametrize(
+    ("day", "group"), [(date(2014, 6, 30), "earlier"), (date(2014, 7, 1), "main")]
+)
+def test_the_jump_day_decides_the_group_and_not_the_first_day_of_the_rise(
+    result: OpenResult, day: date, group: str
+) -> None:
+    found = result.every_jump.select("stock_id", "date", "day", "excess_return").head(1)
+    table = result.table.with_columns(date=pl.lit(day), start_date=pl.lit(date(2014, 5, 20)))
+    periods = period_table(result.market.select("date", "day"), RULES)
+    row = describe(found, table, events_on("rights", 1), periods, RULES)
+    assert row["result_group"].item() == group
 
 
 def test_jumps_near_a_period_end_are_dropped_and_counted(data: Path, result: OpenResult) -> None:
@@ -196,7 +304,7 @@ def test_each_value_of_a_jump_is_right(result: OpenResult) -> None:
 
 
 def test_later_prices_cannot_change_an_earlier_jump(data: Path, result: OpenResult) -> None:
-    panel = load_companies(data / "panel", date(2021, 12, 31))
+    panel = load_companies(data / "panel", date(2021, 12, 31), RULES)
     events = pl.read_parquet(data / "events.parquet")
     calendar = pl.read_parquet(data / "calendar.parquet")
     middle = result.every_jump["day"].median()
@@ -216,13 +324,14 @@ def test_the_open_part_refuses_a_panel_with_test_days(data: Path) -> None:
     calendar = pl.read_parquet(data / "calendar.parquet")
     events = pl.read_parquet(data / "events.parquet")
     with pytest.raises(ValueError, match="test period"):
-        open_part(load_companies(data / "panel", date(2022, 1, 5)), events, calendar, RULES)
+        panel = company_rows(data / "panel").filter(pl.col("date") <= date(2022, 1, 5))
+        open_part(panel.collect(), events, calendar, RULES)
 
 
 def test_funds_never_get_into_the_jump_table(tmp_path: Path) -> None:
     panel = made_up_panel(wild=3).with_columns(is_company=pl.col("stock_id") != "RISER00")
     write_dataset(tmp_path, panel)
-    assert "RISER00" not in set(load_companies(tmp_path / "panel")["stock_id"])
+    assert "RISER00" not in set(company_rows(tmp_path / "panel").collect()["stock_id"])
 
 
 def test_a_jump_keeps_the_period_of_its_day() -> None:
@@ -273,19 +382,19 @@ def test_describe_gives_unknown_activity_as_unknown(result: OpenResult) -> None:
 
 def test_the_made_up_market_moves(result: OpenResult) -> None:
     # With a market of 0, no test could see a mistake in the market line.
-    moves = result.market["market_return"].drop_nulls()
+    moves = result.market["market_period_return"].drop_nulls()
     assert (moves != 0).mean() > 0.5  # type: ignore[operator]
     assert result.jumps["market_period_return"].abs().max() > 0.01  # type: ignore[operator]
 
 
 def test_the_last_wanted_day_is_read_and_no_later_one(data: Path) -> None:
     last = date(2021, 12, 31)
-    assert load_companies(data / "panel", last)["date"].max() == last
+    assert load_companies(data / "panel", last, RULES)["date"].max() == last
 
 
 def test_the_open_part_refuses_the_first_test_day_itself(data: Path) -> None:
     calendar = pl.read_parquet(data / "calendar.parquet")
-    panel = load_companies(data / "panel", date(2021, 12, 31))
+    panel = load_companies(data / "panel", date(2021, 12, 31), RULES)
     last = pl.col("date") == panel["date"].max()
     panel = panel.with_columns(date=pl.when(last).then(date(2022, 1, 1)).otherwise("date"))
     with pytest.raises(ValueError, match="test period"):
@@ -305,7 +414,7 @@ def test_dropped_jumps_still_rule_a_stock_out_as_a_match(
 
     monkeypatch.setattr(build, "find_matches", watch)
     open_part(
-        load_companies(data / "panel", date(2021, 12, 31)),
+        load_companies(data / "panel", date(2021, 12, 31), RULES),
         pl.read_parquet(data / "events.parquet"),
         pl.read_parquet(data / "calendar.parquet"),
         RULES,
@@ -318,10 +427,10 @@ def test_the_build_stops_if_the_test_period_changes_an_earlier_jump(
     data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def changed(*parts: object) -> tuple[pl.DataFrame, pl.DataFrame]:
-        earlier, test = sealed_part(*parts)  # type: ignore[arg-type]
-        return earlier.with_columns(excess_return=pl.col("excess_return") + 0.01), test
+        earlier, counts = seal_test_jumps(*parts)  # type: ignore[arg-type]
+        return earlier.with_columns(excess_return=pl.col("excess_return") + 0.01), counts
 
-    monkeypatch.setattr(build, "sealed_part", changed)
+    monkeypatch.setattr(build, "seal_test_jumps", changed)
     with pytest.raises(RuntimeError, match="cut off"):
         build_jumps(data, tmp_path / "jumps", RULES, META)
     assert not (tmp_path / "jumps" / f"{JUMPS}.parquet").exists()

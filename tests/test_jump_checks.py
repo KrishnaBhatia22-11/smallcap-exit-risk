@@ -1,7 +1,7 @@
 import ast
 import json
 import random
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -12,13 +12,16 @@ from exitrisk.checks import charts, future, provenance
 from exitrisk.checks.agreement import compare
 from exitrisk.checks.evidence import (
     by_month,
+    by_result_group,
     by_year,
     market_by_year,
     market_extremes,
     match_quality,
+    matches_in_group,
     spread,
+    usable_days,
 )
-from exitrisk.checks.false_jumps import add_doubts, group_counts, reasons
+from exitrisk.checks.false_jumps import add_doubts, group_counts, groups, reasons
 from exitrisk.checks.future import cut_after, differences, future_test, sample_days
 from exitrisk.checks.limits import (
     all_groups,
@@ -29,10 +32,11 @@ from exitrisk.checks.limits import (
     verdict,
 )
 from exitrisk.checks.provenance import UncommittedCodeError, committed_version, first_run
-from exitrisk.checks.second_method import Recount, recount
+from exitrisk.checks.second_method import History, Recount, market_by_day, recount
 from exitrisk.config import DEFINITIONS_PATH, Definitions
 from exitrisk.ingest.download import load_data_config
 from exitrisk.jumps.build import NEEDED, OpenResult, load_companies, open_part
+from exitrisk.jumps.periods import period_table
 from tests.helpers import RULES, weekdays
 from tests.study_files import made_up_panel, write_dataset
 
@@ -50,7 +54,7 @@ def data(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(scope="module")
 def result(data: Path) -> OpenResult:
     return open_part(
-        load_companies(data / "panel", UNTIL),
+        load_companies(data / "panel", UNTIL, RULES),
         pl.read_parquet(data / "events.parquet"),
         pl.read_parquet(data / "calendar.parquet"),
         RULES,
@@ -96,7 +100,7 @@ def test_both_methods_agree_when_prices_jump_wildly(tmp_path: Path, seed: int) -
     )
     write_dataset(tmp_path, panel)
     ours = open_part(
-        load_companies(tmp_path / "panel", UNTIL),
+        load_companies(tmp_path / "panel", UNTIL, RULES),
         pl.read_parquet(tmp_path / "events.parquet"),
         pl.read_parquet(tmp_path / "calendar.parquet"),
         RULES,
@@ -113,6 +117,31 @@ def test_the_second_method_never_reads_past_its_last_day(data: Path) -> None:
     assert max(found.dates.values()) == until
 
 
+@pytest.mark.parametrize("until", [date(2022, 1, 1), date(2022, 1, 3), date(2023, 1, 2)])
+def test_the_second_method_refuses_the_test_period(data: Path, until: date) -> None:
+    with pytest.raises(ValueError, match="sealed"):
+        recount(list((data / "panel").glob("*.parquet")), DEFINITIONS_PATH, until)
+
+
+def test_the_second_method_takes_the_middle_of_30_day_returns() -> None:
+    names = [f"S{n}" for n in range(5)]
+    ends = {"S0": 90.0, "S1": 105.0, "S2": 300.0, "S3": 107.0, "S4": 500.0}
+    stocks = {
+        name: History(
+            first=7,
+            traded=[True] * 30 + [name != "S4"],  # S4 does not trade on the last day.
+            adjusted=[100.0, *[50.0] * 29, ends[name]],
+        )
+        for name in names
+    }
+    small = {name: [name != "S3", *[True] * 30] for name in names}  # S3 was not small on day t-30.
+    market, used = market_by_day(stocks, small, list(range(7, 38)), 30, 3)
+    assert market[37] == pytest.approx(0.05)
+    assert used[37] == 3
+    assert market[36] is None
+    assert market_by_day(stocks, small, list(range(7, 38)), 30, 4)[0][37] is None
+
+
 def test_the_comparison_sees_every_kind_of_difference(result: OpenResult, second: Recount) -> None:
     jumps, market = result.every_jump, result.market
     assert compare(jumps[1:], market, second).only_theirs
@@ -121,9 +150,9 @@ def test_the_comparison_sees_every_kind_of_difference(result: OpenResult, second
     assert compare(moved, market, second).wrong_dates == jumps.height
     wrong = [
         (jumps.with_columns(pl.col("excess_return") + 1e-6), market),
-        (jumps, market.with_columns(pl.col("market_return") + 1e-6)),
+        (jumps, market.with_columns(pl.col("market_period_return") + 1e-6)),
         (jumps, market.with_columns(pl.col("market_stocks") + 1)),
-        (jumps, market.with_columns(market_return=pl.lit(None, dtype=pl.Float64))),
+        (jumps, market.with_columns(market_period_return=pl.lit(None, dtype=pl.Float64))),
         (moved, market),
         (jumps[1:], market),
     ]
@@ -159,7 +188,7 @@ def test_the_future_test_catches_a_rule_that_looks_ahead(
     monkeypatch.setattr(future, "measure", cheat)
     events = pl.read_parquet(data / "events.parquet")
     calendar = pl.read_parquet(data / "calendar.parquet")
-    wrong = open_part(load_companies(data / "panel", UNTIL), events, calendar, RULES)
+    wrong = open_part(load_companies(data / "panel", UNTIL, RULES), events, calendar, RULES)
     assert future_test(wrong.table.select(NEEDED), events, wrong, RULES, 5, 1).changed
 
 
@@ -240,6 +269,15 @@ def test_real_and_fake_matches_are_counted_apart() -> None:
     assert row["one-price days"] == 5  # A day without a move is not counted.
     assert (row["match a real limit"], row["match a fake limit"]) == (3, 1)
     assert row["luck"] == pytest.approx(1 / 3)
+    assert row["match both"] == 0
+    # At Rs 1 one step of Rs 0.05 is 5%, and it also lies near 3% and 7%.
+    penny = limit_days([0.05]).with_columns(
+        pl.lit(1.0).alias("prev_close"), *(pl.lit(1.05).alias(n) for n in ("high", "low", "close"))
+    )
+    row = match_rates(daily_moves(penny, RULES), RULES, SETTINGS.fake_levels, "every").row(
+        0, named=True
+    )
+    assert (row["match a real limit"], row["match a fake limit"], row["match both"]) == (1, 1, 1)
     wide = daily_moves(limit_days([0.05, 0.07], one_price=False), RULES)
     assert match_rates(wide, RULES, SETTINGS.fake_levels, "every").is_empty()
 
@@ -341,6 +379,7 @@ def doubt_table(prices: list[float], **columns: object) -> pl.DataFrame:
         "adj_close": prices,
         "close": prices,
         "prev_close": [prices[0], *prices[:-1]],
+        "last_raw_close": prices,
     }
     return pl.DataFrame({**rows, **columns})
 
@@ -400,8 +439,24 @@ def test_low_price_and_moves_beyond_the_limit() -> None:
     assert doubts(wild, limit_known=[False] * 31)["beyond_limit"] is False
 
 
+@pytest.mark.parametrize(
+    ("day", "ratio", "expected"),
+    [(5, 2.0, True), (30, 0.5, True), (1, 2.0, True), (0, 2.0, False), (5, 1.009, False)],
+)
+def test_another_previous_close_is_seen_inside_the_window(
+    day: int, ratio: float, expected: bool
+) -> None:
+    prices = [100 * 1.02**n for n in range(31)]
+    before = [prices[0], *prices[:-1]]
+    before[day] *= ratio
+    assert doubts(prices, prev_close=before)["other_close"] is expected
+    quiet = [n != day for n in range(31)]
+    assert doubts(prices, prev_close=before, traded=quiet)["other_close"] is False
+
+
 def test_groups_count_jumps_stocks_and_clean_ones() -> None:
-    marks = ["has_problem", "one_day", "quiet", "beyond_limit", "low_price", "early"]
+    marks = list(groups(SETTINGS))
+    assert {"has_problem", "is_flagged", "other_close", "one_day", "quiet"} <= set(marks)
     rows = pl.DataFrame(
         {"stock_id": ["A", "A", "B"], **{name: [False, False, False] for name in marks}}
     ).with_columns(quiet=pl.Series([True, True, False]), early=pl.Series([True, False, False]))
@@ -457,22 +512,56 @@ def test_match_quality_counts_each_jump_once(result: OpenResult) -> None:
     assert found.candidates_per_jump > 5
 
 
-def test_market_tables_compound_and_sort() -> None:
+def test_market_tables_average_and_sort() -> None:
     market = pl.DataFrame(
         {
-            "date": weekdays(4),
-            "day": [0, 1, 2, 3],
-            "market_return": [None, 0.10, -0.10, 0.20],
-            "market_stocks": [0, 30, 50, 40],
+            "date": weekdays(6),
+            "day": [0, 1, 2, 3, 4, 5],
+            "market_period_return": [None, 0.10, -0.10, 0.20, 0.19, -0.05],
+            "market_stocks": [0, 30, 50, 40, 40, 40],
         }
     )
     year = market_by_year(market).row(0, named=True)
-    assert (year["trading days"], year["unknown days"]) == (4, 1)
+    assert (year["trading days"], year["unknown days"]) == (6, 1)
     assert (year["fewest stocks"], year["most stocks"]) == (0, 50)
-    assert year["return of the year"] == pytest.approx(1.1 * 0.9 * 1.2 - 1)
-    up, down = market_extremes(market, 2)
-    assert up["market_return"].to_list() == [0.20, 0.10]
-    assert down["market_return"].to_list() == [-0.10, 0.10]
+    assert year["average 30-day return"] == pytest.approx(0.34 / 5)
+    up, down = market_extremes(market, 2, 1)
+    assert up["market_period_return"].to_list() == [0.20, 0.19]
+    assert down["market_period_return"].to_list() == [-0.10, -0.05]
+    # Two days beside each other show nearly the same 30 days, so only one of them is listed.
+    up, down = market_extremes(market, 2, 2)
+    assert up["market_period_return"].to_list() == [0.20, 0.10]
+    assert down["market_period_return"].to_list() == [-0.10, -0.05]
+
+
+def test_result_groups_and_their_matches_are_counted() -> None:
+    jumps = pl.DataFrame(
+        {
+            "stock_id": ["A", "B", "C", "D"],
+            "day": [5, 5, 6, 7],
+            "result_group": ["main", "main", "cheap", "earlier"],
+            "has_problem": [True, False, False, False],
+        }
+    )
+    counts = {row[0]: row[1:] for row in by_result_group(jumps).iter_rows()}
+    assert counts == {"main": (2, 2, 1), "cheap": (1, 1, 1), "earlier": (1, 1, 1)}
+    matches = pl.DataFrame(
+        {"stock_id": ["A", "A", "B", "C"], "day": [5, 5, 5, 6], "match_id": ["X", "Y", "Y", "X"]}
+    )
+    table = pl.DataFrame(
+        {"stock_id": ["X", "Y", "X"], "day": [5, 5, 6], "last_raw_close": [10.0, 9.99, 1.0]}
+    )
+    assert matches_in_group(jumps, matches, table, RULES) == (2, 1, 3, 1)
+
+
+def test_usable_days_leave_out_the_warm_up_and_the_dropped_days() -> None:
+    dates = [day for day in weekdays(700, date(2018, 6, 1)) if day < date(2021, 1, 1)]
+    calendar = pl.DataFrame({"date": dates, "day": list(range(len(dates)))})
+    found = dict(usable_days(calendar, period_table(calendar, RULES), RULES).iter_rows())
+    in_year = {year: sum(day.year == year for day in dates) for year in (2018, 2019, 2020)}
+    assert found[2018] == in_year[2018] - 89
+    assert found[2019] == in_year[2019] - 95
+    assert found[2020] == in_year[2020] - 95
 
 
 # --- Charts and the owner's list ---
@@ -497,8 +586,7 @@ def test_charts_use_train_jumps_spread_over_the_years() -> None:
 
 def test_a_chart_ends_on_the_jump_day_and_starts_at_100(result: OpenResult) -> None:
     jump = result.jumps.row(0, named=True)
-    table = result.table.join(result.market.select("day", "market_return"), on="day")
-    rows = charts.chart_rows(table, jump["stock_id"], jump["day"], RULES)
+    rows = charts.chart_rows(result.table, jump["stock_id"], jump["day"], RULES)
     assert rows["days_before"].to_list() == list(range(-30, 1))
     assert rows["date"][-1] == jump["date"]
     assert rows["price"][0] == pytest.approx(100, abs=1e-9)
@@ -511,12 +599,9 @@ def test_a_chart_ends_on_the_jump_day_and_starts_at_100(result: OpenResult) -> N
 
 def test_a_split_does_not_look_like_more_trading(result: OpenResult) -> None:
     jump = result.jumps.row(0, named=True)
-    stock = result.table.filter(pl.col("stock_id") == jump["stock_id"]).join(
-        result.market.select("day", "market_return"), on="day"
-    )
     split = jump["day"] - 10
     old = pl.col("day") < split
-    table = stock.with_columns(
+    table = result.table.with_columns(
         adj_factor_cumulative=pl.when(old).then(0.5).otherwise(1.0),
         volume=pl.when(old).then(100).otherwise(200),
     )
@@ -525,9 +610,22 @@ def test_a_split_does_not_look_like_more_trading(result: OpenResult) -> None:
 
 
 def test_a_chart_needs_every_day_before_the_jump(result: OpenResult) -> None:
-    table = result.table.with_columns(market_return=pl.lit(0.0))
     with pytest.raises(ValueError, match="every day"):
-        charts.chart_rows(table, "RISER00", 10, RULES)
+        charts.chart_rows(result.table, "RISER00", 10, RULES)
+
+
+def test_the_market_line_of_a_chart_follows_the_stocks_that_were_small_at_the_start() -> None:
+    rows = [("A", 0, 100.0, True, True), ("A", 1, 110.0, True, False), ("A", 30, 120.0, True, True)]
+    rows += [("B", 0, 10.0, True, True), ("B", 1, 13.0, True, True), ("B", 30, 14.0, True, False)]
+    rows += [("C", 0, 1.0, True, False), ("C", 1, 9.0, True, True), ("C", 30, 9.0, True, True)]
+    rows += [("D", 0, 5.0, False, True), ("D", 1, 50.0, False, True), ("D", 30, 6.5, True, True)]
+    rows += [(name, 31, 999.0, True, True) for name in "ABC"]  # The day after must not be used.
+    table = pl.DataFrame(
+        rows, schema=["stock_id", "day", "adj_close", "traded", "small"], orient="row"
+    )
+    path = dict(charts.market_path(table, 30, RULES).iter_rows())
+    # Day 1: +10% and +30%; D did not trade. Day 30: +20%, +40% and +30%. C was not small.
+    assert path == {0: 100.0, 1: pytest.approx(120), 30: pytest.approx(130)}
 
 
 # --- Where an output comes from ---
@@ -545,9 +643,13 @@ def test_a_real_run_needs_committed_code(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_the_first_run_is_remembered_for_ever(tmp_path: Path) -> None:
     path = tmp_path / "first.json"
-    assert first_run(path, "one") == "one"
-    assert first_run(path, "two") == "one"
-    assert json.loads(path.read_text(encoding="utf-8")) == {"first_real_run_with_commit": "one"}
+    first = first_run(path, "one", "1.1.0")
+    assert first["commit"] == "one"
+    assert datetime.fromisoformat(first["started_utc"]).tzinfo is not None
+    assert first_run(path, "two", "1.1.0") == first
+    assert first_run(path, "three", "1.2.0")["commit"] == "three"
+    assert first_run(path, "four", "1.1.0") == first
+    assert set(json.loads(path.read_text(encoding="utf-8"))) == {"1.1.0", "1.2.0"}
 
 
 def test_no_ordinary_day_is_ever_a_jump_day(result: OpenResult) -> None:
@@ -568,7 +670,7 @@ def test_both_methods_count_one_long_rise_once(tmp_path: Path) -> None:
     )
     write_dataset(tmp_path, panel)
     ours = open_part(
-        load_companies(tmp_path / "panel", UNTIL),
+        load_companies(tmp_path / "panel", UNTIL, RULES),
         pl.read_parquet(tmp_path / "events.parquet"),
         pl.read_parquet(tmp_path / "calendar.parquet"),
         RULES,

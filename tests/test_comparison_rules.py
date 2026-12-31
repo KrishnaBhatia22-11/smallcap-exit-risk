@@ -248,6 +248,21 @@ def test_trapped_comparison_starts_in_july_2014_and_leaves_weekly_windows_out() 
     assert (early.compared_jumps, early.rate_of_compared_jumps) == (1, 1)
 
 
+def test_cheap_jumps_are_compared_with_cheap_matches_only() -> None:
+    cheap_trapped = outcome([100.0] * 80, lower=[5, 6, 7], raw_close=9.0)
+    cheap_calm = outcome([100.0] * 80, raw_close=9.0)
+    jumps, groups = [TRAPPED, cheap_trapped], [[CALM, cheap_trapped], [cheap_calm, TRAPPED]]
+    for name in ("trapped", "trapped_cheap"):
+        table = compare(jumps, groups, name)
+        assert (table.compared_jumps, table.matches_used, table.matches_left_out) == (1, 1, 1)
+        assert (table.rate_of_compared_jumps, table.rate_of_matches) == (1, 0)
+    only_main = compare([TRAPPED], [[CALM]], "trapped_cheap")
+    assert (only_main.jumps_in_rates, only_main.compared_jumps) == (0, 0)
+    # Crashes use every price.
+    crashes = compare(jumps, groups, "crash")
+    assert (crashes.compared_jumps, crashes.matches_used) == (2, 4)
+
+
 def test_an_unknown_outcome_name_is_an_error() -> None:
     with pytest.raises(ValueError, match="outcome"):
         compare([CRASH], [[CALM]], "crashed")

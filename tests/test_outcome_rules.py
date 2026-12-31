@@ -294,7 +294,7 @@ def test_window_and_crash_settings_are_really_used() -> None:
 
     def crashed(window: int, fall: float) -> bool | None:
         return evaluate_jump(
-            stock, 0, dates, [], RULES, window_days=window, crash_fall=fall
+            stock, 0, dates, [], RULES, raw_close=100.0, window_days=window, crash_fall=fall
         ).crashed
 
     assert (crashed(60, 0.30), crashed(60, 0.40)) == (True, False)
@@ -305,7 +305,14 @@ def test_exclusions_cover_the_whole_time_from_the_return_to_the_window_end() -> 
     def excluded(day: int) -> bool:
         stock, event = path([100.0] * 120), [StockEvent(day, "rights")]
         return evaluate_jump(
-            stock, 40, weekdays(120), event, RULES, window_days=WINDOW, crash_fall=0.40
+            stock,
+            40,
+            weekdays(120),
+            event,
+            RULES,
+            raw_close=100.0,
+            window_days=WINDOW,
+            crash_fall=0.40,
         ).exclusions.corporate_action
 
     assert [excluded(day) for day in (10, 11, 40, 41, 101, 102)] == [
@@ -373,7 +380,9 @@ def test_rates_are_unknown_without_any_jump() -> None:
 def with_event(kind: EventKind) -> JumpOutcome:
     stock = path([100.0] * 80)
     event = [StockEvent(20, kind)]
-    return evaluate_jump(stock, 0, weekdays(80), event, RULES, window_days=WINDOW, crash_fall=0.40)
+    return evaluate_jump(
+        stock, 0, weekdays(80), event, RULES, raw_close=100.0, window_days=WINDOW, crash_fall=0.40
+    )
 
 
 def test_result_versions_put_excluded_jumps_back_one_kind_at_a_time() -> None:
@@ -391,7 +400,14 @@ def test_result_versions_put_excluded_jumps_back_one_kind_at_a_time() -> None:
 def test_jump_with_two_reasons_is_put_back_only_when_both_are_allowed() -> None:
     events = [StockEvent(20, "rights"), StockEvent(20, "price_break")]
     both = evaluate_jump(
-        path([100.0] * 80), 0, weekdays(80), events, RULES, window_days=WINDOW, crash_fall=0.40
+        path([100.0] * 80),
+        0,
+        weekdays(80),
+        events,
+        RULES,
+        raw_close=100.0,
+        window_days=WINDOW,
+        crash_fall=0.40,
     )
     assert summarise([both]).in_rates == 0
     assert summarise([both], version="with_corporate_actions").in_rates == 0
@@ -443,7 +459,9 @@ def test_weekly_windows_leave_only_the_main_trapped_rate() -> None:
     dates = weekdays(80)
     closes: list[float | None] = [100.0 if n % 5 == 0 or n < 2 else None for n in range(80)]
     stock = path(closes, lower=[5, 10, 15])
-    weekly_jump = evaluate_jump(stock, 0, dates, [], RULES, window_days=WINDOW, crash_fall=0.40)
+    weekly_jump = evaluate_jump(
+        stock, 0, dates, [], RULES, raw_close=100.0, window_days=WINDOW, crash_fall=0.40
+    )
     calm = outcome([100.0] * 80)
     table = summarise([weekly_jump, calm])
     assert (weekly_jump.weekly, weekly_jump.trapped) == (True, True)
@@ -514,6 +532,64 @@ def test_early_jumps_count_for_crashes_but_not_for_main_trapped_results() -> Non
     assert table.trapped_rate == table.trapped_rate_with_weekly == pytest.approx(1 / 3)
     assert (table.trapped_earlier_jumps, table.trapped_earlier) == (2, 1)
     assert table.trapped_rate_earlier == pytest.approx(1 / 2)
+
+
+@pytest.mark.parametrize(
+    ("day", "raw_close", "group"),
+    [
+        (date(2014, 7, 1), 10.0, "main"),
+        (date(2014, 7, 1), 9.99, "cheap"),
+        (date(2024, 1, 1), 4.0, "cheap"),
+        (date(2014, 6, 30), 500.0, "earlier"),
+        (date(2014, 6, 30), 9.0, "earlier"),
+    ],
+)
+def test_the_date_and_the_raw_close_decide_where_trapped_results_belong(
+    day: date, raw_close: float, group: str
+) -> None:
+    item = outcome([100.0] * 80, start=day, raw_close=raw_close)
+    assert item.result_group == group
+    assert item.trapped_in_main is (group == "main")
+    unfinished = outcome([100.0] * 10, start=day, raw_close=raw_close)
+    locked = outcome([100.0] * 80, start=day, raw_close=raw_close, upper=[1, 2, 3, 4, 5])
+    waiting = outcome([100.0], start=day, raw_close=raw_close)
+    found = [(part.status, part.result_group) for part in (unfinished, locked, waiting)]
+    assert found == [("incomplete", group), ("not_enterable", group), ("incomplete", group)]
+
+
+def test_cheap_jumps_count_for_crashes_but_not_for_main_trapped_results() -> None:
+    cheap_trap = outcome([100.0] * 80, raw_close=9.0, lower=[5, 6, 7], low_confidence=[5, 6, 7])
+    cheap_crash = outcome([100.0, 100.0, 50.0] + [50.0] * 80, raw_close=9.0)
+    cheap_weekly = outcome(EVERY_FIFTH, raw_close=9.0, lower=[5, 10, 15])
+    tail = outcome([100.0, 100.0, 95.0], raw_close=9.0, lower=[2], market_days=200)
+    trap, calm = outcome([100.0] * 80, lower=[5, 6, 7]), outcome([100.0] * 80)
+    old = outcome([100.0] * 80, start=date(2013, 1, 1), raw_close=9.0, lower=[5, 6, 7])
+    table = summarise([cheap_trap, cheap_crash, cheap_weekly, tail, trap, calm, old])
+    assert table.in_rates == 7
+    assert table.crash_rate == pytest.approx(1 / 7)
+    assert (table.trapped_main_jumps, table.trapped, table.trapped_rate) == (2, 1, 0.5)
+    assert (table.trapped_earlier_jumps, table.trapped_earlier) == (1, 1)
+    assert (table.trapped_cheap_jumps, table.trapped_cheap) == (4, 3)
+    assert table.trapped_rate_cheap == pytest.approx(2 / 3)
+    assert table.trapped_rate_cheap_with_weekly == pytest.approx(3 / 4)
+    assert table.trapped_from_low_confidence == 0
+    assert table.trapped_from_low_confidence_cheap == 1
+    assert table.trapped_from_silent_tail_cheap == 1
+    assert table.weekly_windows_cheap == 1
+    assert table.no_trade_only_runs_cheap >= 1
+
+
+def test_exit_gaps_of_cheap_jumps_are_kept_apart() -> None:
+    def sold_at(price: float, raw_close: float) -> JumpOutcome:
+        return outcome([100.0, 100.0, 80.0, *[price] * 80], raw_close=raw_close)
+
+    stuck = [100.0, 100.0] + [90.0] * 61
+    locked = outcome(stuck, raw_close=5.0, lower=list(range(3, 62)))
+    table = summarise([sold_at(40, 9.99), locked, sold_at(72, 10.0)])
+    assert (table.exited, table.no_exit) == (1, 0)
+    assert (table.exited_cheap, table.no_exit_cheap) == (1, 1)
+    assert table.median_exit_gap == pytest.approx(-0.10)
+    assert table.median_exit_gap_cheap == pytest.approx(-0.50)
 
 
 EVERY_FIFTH = [100.0 if n % 5 == 0 or n < 2 else None for n in range(80)]

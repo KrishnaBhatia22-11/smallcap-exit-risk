@@ -1,7 +1,9 @@
 """Run the whole command on made-up data, and read what it writes."""
 
 import csv
+import re
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,7 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
+from exitrisk.checks.second_method import Recount, recount
 from exitrisk.cli import app
 from exitrisk.config import Definitions
 from exitrisk.ingest.download import JumpCheckSettings, load_data_config
@@ -44,6 +47,13 @@ def ran(tmp_path_factory: pytest.TempPathFactory) -> Path:
         return write_report(found, result, rules, checks)
 
     patch.setattr(command, "build_report", watch)
+    count_again = recount
+
+    def watch_files(files: list[Path], rules_file: Path, until: date) -> Recount:
+        SEEN["files"] = sorted(file.name for file in files)
+        return count_again(files, rules_file, until)
+
+    patch.setattr(command, "recount", watch_files)
     for name in ("REPORT", "CHARTS", "MANUAL", "FIRST_RUN"):
         patch.setattr(command, name, folder / getattr(command, name).name)
     done = CliRunner().invoke(app, ["jumps", "--data-dir", str(folder / "data")])
@@ -67,6 +77,8 @@ def test_the_report_has_every_part_and_no_unfilled_name(ran: Path) -> None:
         "second method",
         "future test",
         "Price limits",
+        "Old rule against new rule",
+        "By price",
         "added after",
     ):
         assert part in text
@@ -88,6 +100,11 @@ def test_nothing_about_the_test_period_is_shown_except_counts(ran: Path) -> None
     assert "2023-" not in text
     # 2022-01-01 is the start of the test period and may be named. No jump day may.
     assert not [str(day) for day in sealed["date"].unique() if str(day) in text]
+
+
+def test_the_second_method_gets_no_file_of_the_test_period(ran: Path) -> None:
+    assert (ran / "data" / "panel" / "panel_2022.parquet").exists()
+    assert SEEN["files"] == [f"panel_{year}.parquet" for year in (2019, 2020, 2021)]
 
 
 def test_the_second_build_is_deleted(ran: Path) -> None:
@@ -148,12 +165,127 @@ def test_a_missing_or_failed_check_closes_the_gate(ran: Path) -> None:
         assert sum(ok for _, ok in good) - sum(ok for _, ok in lines) == 1, change
 
 
+SIGN_NAMES = {
+    "problem": "price break",
+    "one_day": "one single day",
+    "quiet": "days without a trade",
+    "busiest_months": "busiest",
+    "frequent_stocks": "busiest",
+    "fake_limits": "Fake limits",
+    "own_rise": "themselves",
+}
+
+
+def signs(found: command.Findings, **limits: float) -> list[command.Sign]:
+    settings = SEEN["settings"]
+    changed = settings.model_copy(update={"distrust": {**settings.distrust, **limits}})
+    return command.warning_signs(found, SEEN["rules"], changed)
+
+
 def test_a_warning_goes_off_only_above_its_limit(ran: Path) -> None:
-    found, settings = SEEN["found"], SEEN["settings"]
-    share = found.spread.busiest_share
-    for limit, word in ((share - 0.01, "WARNING"), (share, "fine"), (share + 0.01, "fine")):
-        changed = settings.model_copy(update={"distrust": {"busiest_months": limit}})
-        assert command.distrust_table(found, changed)["result"].to_list() == [word]
+    found, doubted = SEEN["found"], SEEN["found"].doubted
+    shares = {
+        "problem": command.share_of(doubted, "has_problem"),
+        "one_day": command.share_of(doubted, "one_day"),
+        "quiet": command.share_of(doubted, "quiet"),
+        "busiest_months": found.spread.busiest_share,
+        "frequent_stocks": found.spread.frequent_share,
+        "fake_limits": found.limits.luck,
+        "own_rise": command.own_rise_share(found, SEEN["rules"]),
+    }
+    assert set(shares) == set(SEEN["settings"].distrust)
+    for name, share in shares.items():
+        calm = [sign.went_off for sign in signs(found, **{name: share + 1e-9})]
+        loud = [sign.went_off for sign in signs(found, **{name: share - 1e-9})]
+        changed = [
+            at for at, pair in enumerate(zip(calm, loud, strict=True)) if pair == (False, True)
+        ]
+        assert len(changed) == 1, name
+        assert SIGN_NAMES[name] in signs(found)[changed[0]].line
+        exact = signs(found, **{name: share})[changed[0]].went_off
+        assert exact is (name == "fake_limits"), name  # "At least a third" includes a third.
+
+
+def test_checks_that_fail_are_warning_signs_too(ran: Path) -> None:
+    found = SEEN["found"]
+    base = [sign.went_off for sign in signs(found)]
+    changes = {
+        "second method": {"second": replace(found.second, only_ours=[("A", 1)])},
+        "cut off": {"future": replace(found.future, changed=[("A", 1)])},
+        "old rule": {"versions": replace(found.versions, same_as_first_run=True)},
+    }
+    for text, change in changes.items():
+        now = signs(replace(found, **change))
+        different = [
+            sign for sign, before in zip(now, base, strict=True) if sign.went_off != before
+        ]
+        assert len(different) == 1
+        assert text in different[0].line
+    enough = replace(found, spread=replace(found.spread, jumps=300, stocks=150))
+    few = replace(found, spread=replace(found.spread, jumps=299, stocks=149))
+    lines = "fewer than 300"
+    assert [s.went_off for s in signs(enough) if lines in s.line] == [False, False]
+    assert [s.went_off for s in signs(few) if lines in s.line] == [True, True]
+
+
+def written_in_advance() -> set[str]:
+    """Every line under the two headings about distrust in docs/expected_results.md."""
+    text = Path("docs/expected_results.md").read_text(encoding="utf-8")
+    parts = re.split(r"^## ", text, flags=re.MULTILINE)
+    lists = [part for part in parts if part.startswith("What would make us distrust")]
+    assert len(lists) == 2
+    lines = "".join(part.split("\n", 1)[1] for part in lists)
+    items = re.findall(r"^- (.+(?:\n  .+)*)", lines, flags=re.MULTILINE)
+    return {" ".join(item.split()) for item in items}
+
+
+def test_no_warning_sign_that_was_written_in_advance_is_missing(ran: Path) -> None:
+    # The first report left one out: the fake price limits. That sign had gone off.
+    wanted = written_in_advance()
+    assert len(wanted) == 10
+    assert {sign.line for sign in signs(SEEN["found"])} == wanted
+    report = (ran / "phase3_jumps.md").read_text(encoding="utf-8")
+    for line in wanted:
+        assert f"| {line} |" in report
+    off = sum(sign.went_off for sign in signs(SEEN["found"]))
+    assert f"{off} of {len(signs(SEEN['found']))} went off" in report
+
+
+@pytest.mark.parametrize(("passes", "code"), [(True, 0), (False, 1)])
+def test_the_command_ends_well_only_if_the_gate_is_passed(
+    ran: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, passes: bool, code: int
+) -> None:
+    monkeypatch.setattr(command, "committed_version", lambda: "c" * 40)
+    monkeypatch.setattr(command, "build_jumps", lambda *_: SEEN["result"])
+    monkeypatch.setattr(command, "investigate", lambda *_: SEEN["found"])
+    monkeypatch.setattr(command, "gate_lines", lambda *_: [("one", True), ("two", passes)])
+    for name in ("REPORT", "MANUAL", "FIRST_RUN"):
+        monkeypatch.setattr(command, name, tmp_path / getattr(command, name).name)
+    done = CliRunner().invoke(app, ["jumps", "--data-dir", str(tmp_path)])
+    assert done.exit_code == code, done.output
+    assert ("NOT passed" in done.output) is not passes
+    text = (tmp_path / "phase3_jumps.md").read_text(encoding="utf-8")
+    assert ("Automatic checks: all passed" in text) is passes
+
+
+def test_a_guess_without_a_result_is_an_error(ran: Path) -> None:
+    with pytest.raises(ValueError, match="nonsense"):
+        command.guess_table(SEEN["found"], SEEN["rules"], {"nonsense": (0, 1)})
+
+
+def test_the_first_guesses_are_the_ones_of_the_first_run() -> None:
+    first = load_data_config(command.CONFIG_PATH).jumps.guesses
+    assert first == {
+        "train_jumps": (1200, 4000),
+        "tune_jumps": (500, 2000),
+        "test_jumps": (1200, 5000),
+        "open_stocks": (800, 1700),
+        "busiest_year": (2021, 2021),
+        "heavy_share": (0.40, 0.75),
+        "matched_share": (0.80, 0.98),
+        "real_match_share": (0.50, 0.90),
+        "luck": (0.05, 0.25),
+    }
 
 
 def test_the_sensitivity_count_at_the_real_threshold_is_the_jump_list(ran: Path) -> None:
@@ -170,8 +302,6 @@ def test_a_guess_is_judged_from_both_sides(ran: Path, low: int, high: int, word:
     found, settings = SEEN["found"], SEEN["settings"]
     count = found.spread.stocks
     guesses = {**settings.guesses, "open_stocks": (count + low, count + high)}
-    text = command.guess_table(
-        found, SEEN["rules"], settings.model_copy(update={"guesses": guesses})
-    )
+    text = command.guess_table(found, SEEN["rules"], guesses)
     line = next(line for line in text.splitlines() if "different stocks" in line)
     assert line.rstrip(" |").endswith(f"| {word}")

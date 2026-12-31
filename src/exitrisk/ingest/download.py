@@ -105,11 +105,13 @@ class JumpCheckSettings(BaseModel):
     price_bands: list[float]
     tiny_price: float = Field(gt=0)
     large_adjustment: float = Field(gt=0, lt=1)
+    previous_close_gap: float = Field(gt=0, lt=1)
     future_samples: int = Field(gt=0)
     charts: int = Field(gt=0)
     gate: GateSettings
     distrust: dict[str, float]
     guesses: dict[str, tuple[float, float]]
+    new_guesses: dict[str, tuple[float, float]]
 
 
 class DataConfig(BaseModel):

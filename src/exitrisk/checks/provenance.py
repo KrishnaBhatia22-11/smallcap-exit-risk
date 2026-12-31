@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 CODE = ["src", "config", "pyproject.toml", "uv.lock"]
@@ -25,10 +26,13 @@ def committed_version() -> str:
     return git("rev-parse", "HEAD")
 
 
-def first_run(path: Path, commit: str) -> str:
-    """Remember the commit of the first real run for ever, and return it."""
-    if not path.exists():
-        text = json.dumps({"first_real_run_with_commit": commit}, indent=2)
-        path.write_text(text + "\n", encoding="utf-8", newline="\n")
-    first: str = json.loads(path.read_text(encoding="utf-8"))["first_real_run_with_commit"]
-    return first
+def first_run(path: Path, commit: str, version: str) -> dict[str, str]:
+    """Remember commit and time of the first real run of each rules version, and return this one."""
+    runs: dict[str, dict[str, str]] = {}
+    if path.exists():
+        runs = json.loads(path.read_text(encoding="utf-8"))
+    if version not in runs:
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        runs[version] = {"commit": commit, "started_utc": now}
+        path.write_text(json.dumps(runs, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return runs[version]

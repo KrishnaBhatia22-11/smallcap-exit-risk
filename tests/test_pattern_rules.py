@@ -153,8 +153,21 @@ def test_pattern_results_start_in_july_2014_and_earlier_jumps_are_separate() -> 
         1,
         0,
     )
-    early = pattern_table(jumps, activity, earlier=True)
+    early = pattern_table(jumps, activity, group="earlier")
     assert (early.jumps_in_group, early.pattern) == (1, 1)
+
+
+def test_cheap_jumps_have_their_own_pattern_share() -> None:
+    cheap = outcome([100.0, 100.0, 50.0] + [50.0] * 80, raw_close=9.99)
+    jumps, activity = [cheap, CALM], [True, True]
+    main, low = pattern_table(jumps, activity), pattern_table(jumps, activity, group="cheap")
+    assert (main.group, main.jumps_in_group, main.pattern) == ("main", 1, 0)
+    assert (low.group, low.jumps_in_group, low.pattern) == ("cheap", 1, 1)
+
+
+def test_an_unknown_group_name_is_an_error() -> None:
+    with pytest.raises(ValueError, match="group"):
+        pattern_table([CALM], [True], group="cheaper")
 
 
 def test_unknown_activity_is_counted_and_left_out() -> None:

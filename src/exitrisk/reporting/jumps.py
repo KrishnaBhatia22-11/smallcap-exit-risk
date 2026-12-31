@@ -14,24 +14,21 @@ from typing import Annotated
 import polars as pl
 import typer
 
-from exitrisk.checks.after_first_run import (
-    MarketLine,
-    adjusted_inside,
-    market_line,
-    price_bands,
-    sure_locked_jumps,
-)
+from exitrisk.checks.after_first_run import adjusted_inside, price_bands, sure_locked_jumps
 from exitrisk.checks.agreement import Agreement, compare
 from exitrisk.checks.charts import pick_jumps, write_charts
 from exitrisk.checks.evidence import (
     MatchQuality,
     Spread,
     by_month,
+    by_result_group,
     by_year,
     market_by_year,
     market_extremes,
     match_quality,
+    matches_in_group,
     spread,
+    usable_days,
 )
 from exitrisk.checks.false_jumps import add_doubts, group_counts, groups, reasons
 from exitrisk.checks.future import FutureTest, future_test
@@ -43,6 +40,7 @@ from exitrisk.checks.limits import (
     daily_moves,
     verdict,
 )
+from exitrisk.checks.old_rules import OldAgainstNew, compare_versions
 from exitrisk.checks.provenance import committed_version, first_run
 from exitrisk.checks.second_method import recount
 from exitrisk.config import DEFINITIONS_PATH, Definitions, load_definitions
@@ -63,7 +61,8 @@ CONFIG_PATH = Path("config/data.yaml")
 REPORT = Path("reports/phase3_jumps.md")
 CHARTS = Path("reports/phase3_charts")
 MANUAL = Path("reports/phase3_manual_check.csv")
-FIRST_RUN = Path("reports/phase3_first_run.json")
+FIRST_RUN = Path("reports/phase3_first_runs.json")
+OLD_COUNTS = Path("reports/phase3_rules_1.0.0/counts.csv")
 FORBIDDEN = ("exitrisk.outcomes", "exitrisk.evaluate")
 PERCENT = ("share", "luck", "return", "move", "excess")
 
@@ -72,7 +71,7 @@ PERCENT = ("share", "luck", "return", "move", "excess")
 class Findings:
     """Every number the report needs."""
 
-    first_commit: str
+    first: dict[str, str]
     commit: str
     counts: pl.DataFrame
     test: pl.DataFrame
@@ -90,10 +89,13 @@ class Findings:
     spread: Spread
     sensitivity: pl.DataFrame
     quality: MatchQuality
-    line: MarketLine
+    versions: OldAgainstNew
+    days: pl.DataFrame
+    groups: pl.DataFrame
+    group_matches: tuple[int, int, int, int]
     bands: pl.DataFrame
     adjusted: pl.DataFrame
-    locked: tuple[int, int]
+    locked: tuple[int, int, int]
     charts: list[str]
     sampled: pl.DataFrame
 
@@ -200,32 +202,109 @@ def gate_lines(found: Findings, settings: JumpCheckSettings) -> list[tuple[str, 
     ]
 
 
-def distrust_table(found: Findings, settings: JumpCheckSettings) -> pl.DataFrame:
-    """Compare the shares with the limits that were written down before the first run."""
-    share = {name: share_of(found.doubted, name) for name in ("has_problem", "one_day", "quiet")}
-    measured = {
-        "problem": ("a problem inside the 30 days", share["has_problem"]),
-        "one_day": ("one day gave most of the rise", share["one_day"]),
-        "quiet": ("many days without a trade", share["quiet"]),
-        "busiest_months": (
-            f"in the busiest {settings.busiest_months} months",
-            found.spread.busiest_share,
+@dataclass(frozen=True)
+class Sign:
+    """One condition that was written down in advance as a reason to distrust the list.
+
+    `line` is the exact line of docs/expected_results.md. A test makes sure that none is missing.
+    """
+
+    line: str
+    found: str
+    went_off: bool
+
+
+def warning_signs(found: Findings, rules: Definitions, settings: JumpCheckSettings) -> list[Sign]:
+    """Every reason for distrust in docs/expected_results.md, with what was measured."""
+    limit, spread_, gate, second = settings.distrust, found.spread, settings.gate, found.second
+    problem, one_day, quiet = (
+        share_of(found.doubted, name) for name in ("has_problem", "one_day", "quiet")
+    )
+    own, luck = own_rise_share(found, rules), found.limits.luck
+    future = found.future
+    only_one = len(second.only_ours) + len(second.only_theirs)
+    months = (
+        "The busiest 3 months hold more than 40% of the jumps, or the 10 most frequent stocks more "
+        "than 10%."
+    )
+    enough = (
+        "There are fewer than 300 train and tune jumps, or they come from fewer than 150 stocks."
+    )
+    return [
+        Sign(
+            "The second method finds other jumps, and we cannot explain why.",
+            f"{only_one:,} other jumps",
+            not second.agrees(1e-9),
         ),
-        "frequent_stocks": (
-            f"from the {settings.frequent_stocks} most frequent stocks",
-            found.spread.frequent_share,
+        Sign(
+            "Any answer changes when later days are cut off.",
+            "[X]" if future is None else f"{len(future.changed):,} answers changed",
+            future is None or bool(future.changed),
         ),
-    }
-    return pl.DataFrame(
-        [
+        Sign(
+            "More than 10% of the jumps have a price break, a rights issue, an unadjusted demerger "
+            "or a merger inside their 30 days.",
+            percent(problem),
+            problem > limit["problem"],
+        ),
+        Sign(
+            "For more than 20% of the jumps, one single day gave 80% or more of the rise.",
+            percent(one_day),
+            one_day > limit["one_day"],
+        ),
+        Sign(
+            "More than 10% of the jumps come after 10 or more days without a trade.",
+            percent(quiet),
+            quiet > limit["quiet"],
+        ),
+        Sign(
+            months,
+            f"{percent(spread_.busiest_share)} in the {settings.busiest_months} months",
+            spread_.busiest_share > limit["busiest_months"],
+        ),
+        Sign(
+            months,
+            f"{percent(spread_.frequent_share)} from the {settings.frequent_stocks} stocks",
+            spread_.frequent_share > limit["frequent_stocks"],
+        ),
+        Sign(
+            "Fake limits match at least a third as often as real ones. Then locked days would be "
+            "mostly noise.",
+            percent(luck),
+            luck >= limit["fake_limits"],
+        ),
+        Sign(enough, f"{spread_.jumps:,} jumps", spread_.jumps < gate.jumps),
+        Sign(enough, f"{spread_.stocks:,} stocks", spread_.stocks < gate.stocks),
+        Sign(
+            "More than 20% of the jumps rose less than 50% themselves.",
+            percent(own),
+            own > limit["own_rise"],
+        ),
+        Sign(
+            "The old rule, worked out again, does not give the list of the first run.",
+            "the same yearly counts" if found.versions.same_as_first_run else "other counts",
+            not found.versions.same_as_first_run,
+        ),
+    ]
+
+
+def own_rise_share(found: Findings, rules: Definitions) -> float:
+    """The share of jumps whose stock itself rose less than the threshold."""
+    level = rules.jump.excess_threshold - rules.numeric.comparison_tolerance
+    low = found.doubted.filter(pl.col("stock_return") < level)
+    return low.height / max(found.doubted.height, 1)
+
+
+def distrust_table(signs: list[Sign]) -> str:
+    """Show every warning sign, and whether it went off."""
+    return to_markdown(
+        pl.DataFrame(
             {
-                "warning sign": measured[name][0],
-                "share of jumps": measured[name][1],
-                "largest share allowed": limit,
-                "result": "WARNING" if measured[name][1] > limit else "fine",
+                "warning sign, as written in advance": [sign.line for sign in signs],
+                "found": [sign.found for sign in signs],
+                "result": ["**WARNING**" if sign.went_off else "fine" for sign in signs],
             }
-            for name, limit in settings.distrust.items()
-        ]
+        )
     )
 
 
@@ -236,8 +315,12 @@ def as_text(value: float, kind: str) -> str:
     return f"{value:.0f}" if kind == "year" else f"{value:,.0f}"
 
 
-def guess_table(found: Findings, rules: Definitions, settings: JumpCheckSettings) -> str:
+def guess_table(
+    found: Findings, rules: Definitions, guesses: dict[str, tuple[float, float]]
+) -> str:
     """Put the guesses next to the results."""
+    after_start = found.groups.filter(pl.col("group") != "earlier")
+    cheap = int(after_start.filter(pl.col("group") == "cheap")["jumps"].sum())
     per_period = dict(found.doubted.group_by("period").len().iter_rows())
     matched = 1 - int(found.quality.counts.filter(pl.col("matches") == "0")["jumps"].sum()) / max(
         found.spread.jumps, 1
@@ -269,11 +352,36 @@ def guess_table(found: Findings, rules: Definitions, settings: JumpCheckSettings
             everything["real share"],
             "share",
         ),
-        ("luck", "limit matches that are only luck", found.limits.luck, "share"),
+        ("luck", "luck rate of the price limits", found.limits.luck, "share"),
+        ("open_jumps", "jumps in train and tune", found.spread.jumps, "count"),
+        (
+            "own_rise_share",
+            f"jumps whose stock rose less than {rules.jump.excess_threshold:.0%} itself",
+            own_rise_share(found, rules),
+            "share",
+        ),
+        (
+            "cheap_share",
+            f"jumps since {rules.periods.trapped_main_from} under "
+            f"Rs {rules.periods.trapped_main_min_raw_close:g}",
+            cheap / max(int(after_start["jumps"].sum()), 1),
+            "share",
+        ),
+        (
+            "busiest_months_share",
+            "jumps in the busiest months",
+            found.spread.busiest_share,
+            "share",
+        ),
     ]
+    unknown = guesses.keys() - {name for name, *_ in results}
+    if unknown:
+        raise ValueError(f"no result for the guesses {sorted(unknown)}")
     rows = []
     for name, text, value, kind in results:
-        low, high = settings.guesses[name]
+        if name not in guesses:
+            continue
+        low, high = guesses[name]
         guess = (
             as_text(low, kind) if low == high else f"{as_text(low, kind)} to {as_text(high, kind)}"
         )
@@ -286,55 +394,88 @@ def guess_table(found: Findings, rules: Definitions, settings: JumpCheckSettings
 
 def summary(found: Findings, rules: Definitions, settings: JumpCheckSettings) -> str:
     """The first page, in simple words."""
-    s, second, future = found.spread, found.second, found.future
-    warnings = distrust_table(found, settings).filter(pl.col("result") == "WARNING")
+    s, second, future, v = found.spread, found.second, found.future, found.versions
+    signs = warning_signs(found, rules, settings)
+    off = [sign.line for sign in signs if sign.went_off]
     passed = all(ok for _, ok in gate_lines(found, settings))
     clean = found.doubted.filter(~pl.any_horizontal(list(groups(settings)))).height
+    lowest = rules.periods.trapped_main_min_raw_close
+    main = found.rates.filter(pl.col("group") == f"Rs {lowest:g} or more")
+    main_luck = percent(main["luck"][0]) if main.height else "[X]"
+    old_jumps = v.totals["old jumps"][-1]
     tested = (
         "**Not run: [X].**"
         if future is None
         else f"We cut the data after {future.cuts:,} days and worked out {future.jump_days:,} "
-        f"jumps and "
-        f"{future.ordinary_days:,} ordinary stock-days again. {len(future.changed):,} answers "
-        f"changed."
+        f"jumps and {future.ordinary_days:,} ordinary stock-days again. {len(future.changed):,} "
+        f"answers changed."
     )
     return "\n".join(
         [
             f"**Automatic checks: {'all passed' if passed else 'NOT all passed'}.** The owner "
-            f"still has "
-            "to look at the charts and to do the price check.",
+            "still has to look at the charts and to finish the price check.",
             "",
-            f"1. The locked rule finds **{s.jumps:,} jumps from {s.stocks:,} different stocks** "
-            f"in train "
-            f"and tune, 2012 to 2021. The test period holds {int(found.test['jumps'].sum()):,} "
-            f"more. "
-            "They are sealed, and only their number is shown.",
-            f"2. **A second program**, written separately, finds {second.theirs:,} jumps. Only in "
-            f"the "
-            f"first list: {len(second.only_ours):,}. Only in the second: "
-            f"{len(second.only_theirs):,}.",
-            f"3. **No look into the future.** {tested}",
-            f"4. **Worked-out price limits: {found.limits.word}.** Fake limits match "
-            f"{percent(found.limits.luck)} as often as real ones. In the worst group, "
-            f"{found.limits.worst_group}, it is {percent(found.limits.worst_luck)}.",
-            f"5. **Doubtful jumps.** {s.jumps - s.after_problems:,} jumps have a problem inside "
-            f"their 30 "
-            f"days and will stay out of the main rates. {clean:,} jumps carry no doubt mark at "
-            f"all.",
-            f"6. **Not as much evidence as it looks.** The busiest {settings.busiest_months} "
-            f"months hold "
-            f"{percent(s.busiest_share)} of the jumps. 100 jumps in one hot month are not 100 "
-            f"separate "
-            "pieces of evidence: one wave of the market moved them together.",
-            f"7. **Warning signs set in advance: {warnings.height} of {len(settings.distrust)} "
-            f"went off.**"
-            + (
-                ""
-                if not warnings.height
-                else " " + "; ".join(warnings["warning sign"].to_list()) + "."
-            ),
+            f"1. The rules, version {rules.version}, find **{s.jumps:,} jumps from {s.stocks:,} "
+            f"different stocks** in train and tune, 2012 to 2021. The test period holds "
+            f"{int(found.test['jumps'].sum()):,} more. They are sealed, and only their number is "
+            "shown.",
+            f"2. **The market rule was changed after the first run.** Version 1.0.0 found "
+            f"{old_jumps:,} jumps, because its market line ran too low: {percent(v.old_market)} "
+            f"per 30 days on average, against {percent(v.new_market)} now. {v.stayed:,} jumps are "
+            f"on the same stock and day in both lists.",
+            f"3. **A second program**, written separately, finds {second.theirs:,} jumps, with the "
+            f"dropped ones. Our list has {second.ours:,}. Only in ours: {len(second.only_ours):,}. "
+            f"Only in the second: {len(second.only_theirs):,}.",
+            f"4. **No look into the future.** {tested}",
+            f"5. **Worked-out price limits: {found.limits.word}** for all prices together. For "
+            f"every 100 one-price days that match a real limit, "
+            f"{found.limits.luck * 100:.0f} match a fake one. From Rs {lowest:g} up the rate is "
+            f"{main_luck}. So main trapped results will use jumps from Rs {lowest:g} up.",
+            f"6. **Doubtful jumps.** {s.jumps - s.after_problems:,} jumps have a problem inside "
+            f"their 30 days and will stay out of the main rates. {clean:,} jumps carry no doubt "
+            "mark. That does not prove that they are right.",
+            f"7. **Not as much evidence as it looks.** The jumps lie in {s.months_with_jumps:,} "
+            f"different months, and the busiest {settings.busiest_months} hold "
+            f"{percent(s.busiest_share)} of them. Jumps of one month can share one cause, so they "
+            "may not be separate pieces of evidence.",
+            f"8. **Warning signs written in advance: {len(off)} of {len(signs)} went off.** "
+            + " ".join(off),
             "",
             "We found out nothing about what happened after a jump. That is Phase 4.",
+        ]
+    )
+
+
+def versions_section(found: Findings, rules: Definitions) -> str:
+    """Version 1.0.0 next to the current version."""
+    v = found.versions
+    level = f"{rules.jump.excess_threshold:.0%}"
+    turned = v.totals.transpose(include_header=True, header_name="count", column_names="period")
+    return "\n\n".join(
+        [
+            "Only the market return changed. Before, the middle one-day return of each day was "
+            "linked over 30 days. Now it is the middle 30-day return itself.",
+            f"- average market return over 30 days: old **{percent(v.old_market)}**, new "
+            f"**{percent(v.new_market)}**, on the same {v.days:,} days. The old line was the lower "
+            f"one on {percent(v.old_lower)} of these days\n"
+            f"- same stock and same day in both lists: **{v.stayed:,}** jumps stayed, {v.left:,} "
+            f"left and {v.joined:,} joined\n"
+            f"- of the {v.left:,} that left, {v.left_below:,} beat the new market return by less "
+            f"than {level} on that day. The others were still above it, but the new rule was "
+            "waiting after an earlier jump of that stock\n"
+            f"- the old rule, worked out again, gives the yearly counts of the first run: "
+            f"**{'yes' if v.same_as_first_run else 'NO'}**",
+            to_markdown(turned),
+            "Train and tune by year:",
+            table(v.years),
+            "Test period, counts only:",
+            table(v.test),
+            "A jump that left one day can be a jump on another day. We do not count how often, "
+            "because looking for a later jump would use prices after a jump day.",
+            "The report, charts and check file of the first run are unchanged in "
+            "`reports/phase3_rules_1.0.0/`. **That report has a mistake:** it says that 0 of 5 "
+            "warning signs went off. It left one out, the fake price limits, and that one did go "
+            "off. The right count is 1 of 6.",
         ]
     )
 
@@ -342,7 +483,6 @@ def summary(found: Findings, rules: Definitions, settings: JumpCheckSettings) ->
 def counts_section(found: Findings, rules: Definitions) -> str:
     """Jumps by period and year. The test period shows counts only."""
     dropped = found.counts
-    test_dropped = int(found.test["dropped_at_the_end"][0]) if found.test.height else 0
     drop = rules.periods.drop_last_days
     dropped_text = ", ".join(f"{name} {number:,}" for name, number in dropped.iter_rows())
     heavy = [heavy_name(multiple) for multiple in rules.activity.report_multiples]
@@ -363,18 +503,23 @@ def counts_section(found: Findings, rules: Definitions) -> str:
             ]
         ]
     )
+    all_locked, sure, only = found.locked
+    lowest = rules.price_limit.low_confidence_below_rupees
     return "\n\n".join(
         [
-            table(by_year(found.doubted)),
-            "Test period, counts only:",
+            table(by_year(found.doubted).join(found.days, on="year", how="left")),
+            "Years with fewer days are part-years, so their counts cannot be compared with the "
+            f"others. 2012 starts with a warm-up. In the last year of a period the last {drop} "
+            "trading days are dropped, because the outcome of a jump there could reach into the "
+            f"next period. Dropped: {dropped_text}. They still start the 61-day wait.",
+            "Test period, counts only. Its last year is a part-year too:",
             table(found.test.select("year", "jumps", "stocks")),
-            f"Jumps in the last {drop} trading days of a period are dropped, because their "
-            f"outcome could "
-            f"reach into the next period. Dropped: {dropped_text}, test {test_dropped:,}. They "
-            f"still "
-            "start the 61-day wait.",
             "Heavy activity in train and tune:",
             table(kinds),
+            f"Of the {all_locked:,} jumps with enough upper-locked days, {sure:,} still have "
+            f"enough if days under Rs {lowest:g} are left out. **{only:,} jumps count as heavy "
+            f"only because of locked days under Rs {lowest:g}**, at "
+            f"{rules.activity.turnover_multiple:g} times.",
         ]
     )
 
@@ -459,6 +604,8 @@ def limits_section(found: Findings, settings: JumpCheckSettings) -> str:
         )
         .sort(["days", "cause"], descending=[True, False])
     )
+    unknown = found.beyond.filter(pl.col("cause") == "not explained")
+    tiny = unknown.filter(pl.col("prev_close") <= settings.tiny_price).height
     strange = (
         found.beyond.filter(pl.col("cause") == "not explained")
         .sort(pl.col("move").abs(), descending=True)
@@ -479,9 +626,13 @@ def limits_section(found: Findings, settings: JumpCheckSettings) -> str:
             "The same for fake limits. These should be near 1:",
             table(found.fake_bunch),
             "**Real against fake.** A one-price day has the same high and low, and closed away "
-            "from the "
-            "previous close. `luck` is the number of fake matches divided by the number of real "
-            "ones.",
+            "from the previous close. The luck rate, `luck`, is the number of days that match a "
+            "fake limit divided by the number that match a real one. It is **not** the share of "
+            "wrong matches: `match both` shows that many days match a real and a fake limit, and "
+            "there nobody can tell the two apart.",
+            "**By price:**",
+            table(found.bands),
+            "**All groups:**",
             table(found.rates),
             f"**Moves beyond 20%.** {found.beyond.height:,} of {found.known_days:,} trades with a "
             f"known "
@@ -489,34 +640,47 @@ def limits_section(found: Findings, settings: JumpCheckSettings) -> str:
             "applied "
             "there. The first cause that fits is shown:",
             table(causes),
+            f"Of the moves without an explanation, {tiny:,} started from "
+            f"Rs {settings.tiny_price:.2f} or less, where one price step of Rs 0.05 is 10% or "
+            "more.",
             "The largest moves without an explanation:",
             table(strange),
         ]
     )
 
 
-def market_section(result: OpenResult, settings: JumpCheckSettings) -> str:
+def market_section(
+    result: OpenResult, found: Findings, rules: Definitions, settings: JumpCheckSettings
+) -> str:
     """The return of the typical small stock."""
-    up, down = market_extremes(result.market, settings.extreme_days)
-    crash = result.market.filter(pl.col("date").dt.strftime("%Y-%m") == "2020-03")
-    march = crash.select(pl.col("market_return").log1p().sum().exp() - 1).item()
-    worst = crash.sort("market_return").head(1)
+    days = rules.jump.return_days
+    up, down = market_extremes(result.market, settings.extreme_days, days)
+    march = result.market.filter(
+        pl.col("date").dt.strftime("%Y-%m") == "2020-03",
+        pl.col("market_period_return").is_not_null(),
+    ).sort("day")
     text = "March 2020 is not in the data: [X]."
-    if crash.height:
+    if march.height:
+        worst, last = march.sort("market_period_return").head(1), march.tail(1)
         text = (
-            f"**March 2020.** The typical small stock lost {percent(-march)} in the month. The "
-            f"worst day "
-            f"was {worst['date'][0]} with {percent(worst['market_return'][0])}. Falls of the whole "
-            "market are what we expect in the month the pandemic closed the country."
+            f"**March 2020.** Over the {days} trading days up to {worst['date'][0]} the middle "
+            f"small stock returned {percent(worst['market_period_return'][0])}, the lowest value "
+            f"of the month. On {last['date'][0]} it was {percent(last['market_period_return'][0])}."
+            " A large fall is what we expect in the month the pandemic closed the country."
         )
+    v = found.versions
     return "\n\n".join(
         [
+            f"The value of a day is the middle return of its last {days} trading days.",
             table(market_by_year(result.market)),
-            "The unknown days at the start of 2012 are the warm-up: no stock has 60 days of "
-            "history yet.",
-            "Five biggest rises:",
+            "The unknown days in 2012 are the warm-up: a stock needs 60 days of history, and then "
+            f"{days} days of return.",
+            f"The average over all known days is {percent(v.new_market)}. With the old rule it was "
+            f"{percent(v.old_market)}.",
+            f"Biggest rises. Listed days are at least {days} trading days apart, because days "
+            "beside each other share most of their return:",
             table(up),
-            "Five biggest falls:",
+            "Biggest falls:",
             table(down),
             text,
         ]
@@ -527,23 +691,21 @@ def false_section(found: Findings, settings: JumpCheckSettings) -> str:
     """Groups of doubtful jumps, with examples from train and tune."""
     meaning = {
         "has_problem": "The rise may be a missing adjustment and not a gain. These jumps stay out "
-        "of the "
-        "main rates. If we kept them, false rises could be followed by anything, and the rates "
-        "would "
-        "mean less.",
-        "one_day": "One big day is often news, a relisting or a data error, and not a slow "
-        "build-up. "
-        "Nobody could buy during such a rise.",
-        "quiet": "The price is old. The jump may show weeks of news in one trade, and selling is "
-        "hard "
-        "anyway. These jumps can raise the share of holders who cannot sell.",
+        "of the main rates, because a false rise would make the rates mean less.",
+        "is_flagged": "The size of a demerger adjustment is an estimate, so the rise may be a "
+        "little wrong. The rules keep these jumps in and only mark them.",
+        "other_close": "The source shows another previous close than the last price we have. That "
+        "points to a change of the shares that no notice explains.",
+        "one_day": "One big day can be news, a relisting or a data error, and not a slow "
+        "build-up. If it is an error, the jump is false.",
+        "quiet": "The price is old. The jump may show weeks of news in one trade. If such stocks "
+        "trade rarely afterwards too, they could raise the share of holders who cannot sell.",
         "beyond_limit": "A move that a 20% limit does not allow. It can be a real relisting or a "
         "missing "
         "adjustment.",
         "low_price": "One price step is a big move, and locked days can be accidents of rounding.",
-        "early": "The stock is new here. Early rises after a listing are special, and in 2012 "
-        "every "
-        "stock is new because the data starts there.",
+        "early": "The stock is new here. Rises soon after a listing may differ from others, and in "
+        "2012 every stock is new because the data starts there.",
     }
     columns = ["symbol", "start_date", "date", "stock_return", "excess_return", "one_day_share"]
     shown = [*columns, "no_trade_days", "last_raw_close"]
@@ -592,6 +754,7 @@ def evidence_section(found: Findings, rules: Definitions, settings: JumpCheckSet
     months = ", ".join(f"{month} ({number:,})" for month, number in s.busiest)
     stocks = ", ".join(f"{name} ({number:,})" for name, number in s.frequent)
     start = rules.periods.trapped_main_from
+    lowest = rules.periods.trapped_main_min_raw_close
     top = by_month(found.doubted).head(12)
     return "\n\n".join(
         [
@@ -606,14 +769,15 @@ def evidence_section(found: Findings, rules: Definitions, settings: JumpCheckSet
             f"- from {start} on, when the main trapped results start: {s.since_trapped_start:,} "
             f"jumps, "
             f"{s.since_trapped_start_clean:,} without a problem",
-            "**100 jumps in one hot month are not 100 separate pieces of evidence.** They share "
-            "the same "
-            "news and the same buyers. If the market then falls, they fall together. So the real "
-            f"amount of evidence lies closer to the number of separate months "
-            f"({s.months_with_jumps:,}) "
-            "than to the number of jumps. Phase 4 must show how much its rates change when whole "
-            "months "
-            "are left out.",
+            "**100 jumps in one hot month are not 100 separate pieces of evidence.** They can "
+            "share the same news and the same mood of the market. So the real evidence is "
+            f"smaller than the number of jumps, and it cannot be read from this table. The "
+            f"{s.months_with_jumps:,} separate months are a more careful number to think with. "
+            "Phase 4 must show how much its rates change when whole months are left out.",
+            f"**Where trapped results will belong.** `main`: from {start} on and a raw close of "
+            f"Rs {lowest:g} or more on the jump day. `cheap`: the same years, under Rs {lowest:g}. "
+            "`earlier`: before that date, at any price. Crash results use all three.",
+            table(found.groups),
             "The 12 busiest months:",
             table(top),
             "Counts at other thresholds. These are counts only, and no reason to change the rule:",
@@ -625,6 +789,7 @@ def evidence_section(found: Findings, rules: Definitions, settings: JumpCheckSet
 def match_section(found: Findings, rules: Definitions) -> str:
     """The comparison group."""
     q = found.quality
+    with_match, still, pairs, kept = found.group_matches
     shares = q.counts.with_columns(share=pl.col("jumps") / max(found.spread.jumps, 1))
     return "\n\n".join(
         [
@@ -638,65 +803,24 @@ def match_section(found: Findings, rules: Definitions) -> str:
             table(q.ratios),
             "Jumps without any match:",
             table(q.without),
+            f"**Matches for the main trapped results.** A match counts there only if its own raw "
+            f"close on the jump day is Rs {rules.periods.trapped_main_min_raw_close:g} or more. "
+            f"Of {with_match:,} main jumps with a match, {still:,} keep at least one, and "
+            f"{kept:,} of {pairs:,} matches count.",
             "Two alike values do not make two alike stocks. The rule does not look at the kind of "
             "business, the size of the company or earlier rises.",
         ]
     )
 
 
-def later_section(found: Findings, rules: Definitions, settings: JumpCheckSettings) -> str:
-    """Questions that nobody planned. They came up when the first results were read."""
-    line, level = found.line, rules.jump.excess_threshold
-    unknown = found.beyond.filter(pl.col("cause") == "not explained")
-    tiny = unknown.filter(pl.col("prev_close") <= settings.tiny_price).height
-    all_locked, sure = found.locked
+def later_section(found: Findings, settings: JumpCheckSettings) -> str:
+    """A check that nobody planned. It came up when the first results were read."""
     return "\n\n".join(
         [
-            "These checks were not planned. They came up when the first results were read. They "
-            "change no rule and no jump.",
-            f"**A. The market line runs too low.** The rule links the middle return of each day. "
-            f"Over {rules.jump.return_days} days this gives {percent(line.linked)} on average. The "
-            f"middle {rules.jump.return_days}-day return of the same kind of stocks was "
-            f"{percent(line.direct)}. The linked line was the lower one on "
-            f"{percent(line.linked_too_low)} of {line.days:,} days. Why: on most days a few stocks "
-            "rise a lot and many fall a little. The middle stock of each day misses the big rises, "
-            "and linking adds up that miss. So the yearly returns in section 5 are not what an "
-            "owner of small stocks earned.",
-            to_markdown(
-                pl.DataFrame(
-                    {
-                        "question": [
-                            "jumps with the locked rule",
-                            "of these, the stock itself rose less than " + percent(level, 0),
-                            "jumps if the middle 30-day return were used",
-                            "same stock and same day in both",
-                        ],
-                        "train and tune jumps": [
-                            f"{line.jumps:,}",
-                            f"{line.own_rise_below:,}",
-                            f"{line.jumps_direct:,}",
-                            f"{line.in_both:,}",
-                        ],
-                    }
-                )
-            ),
-            "The rule is unchanged. It is locked, and a change is the owner's decision. See "
-            "`docs/open_decisions.md`.",
-            "**B. Where the lucky limit matches come from.** The same test as in section 4, split "
-            "finer by price. This split was chosen after the first run, so it does not change the "
-            "verdict.",
-            table(found.bands),
-            f"Of the {unknown.height:,} moves beyond 20% without an explanation, {tiny:,} started "
-            f"from Rs {settings.tiny_price:.2f} or less, where one price step of Rs 0.05 is 10% or "
-            "more.",
-            f"**C. Jumps that count as heavy because of locked days.** {all_locked:,} jumps have "
-            f"{rules.activity.upper_locked_days} or more upper-locked days. {sure:,} still have "
-            f"them if days under Rs {rules.price_limit.low_confidence_below_rupees:g} are left "
-            "out.",
-            f"**D. Large adjustments inside the 30 days.** A wrong adjustment for a split would "
+            "This check was not planned before the first run. A wrong adjustment for a split would "
             f"look like a jump. These jumps have an adjustment above "
-            f"{settings.large_adjustment:.0%}. The last column is the largest one-day move left "
-            "after the adjustment. Near 20% or less is normal.",
+            f"{settings.large_adjustment:.0%} inside their 30 days. The last column is the largest "
+            "one-day move left after the adjustment. Near 20% or less is normal.",
             table(found.adjusted),
         ]
     )
@@ -715,18 +839,26 @@ def build_report(
     parts = [
         "# Phase 3: can we trust the list of jumps?",
         f"Made by `uv run exitrisk jumps` with rules version {rules.version}. Code commit "
-        f"`{found.commit}`. The first run on real data used commit `{found.first_commit}`, so the "
-        f"method "
-        "was in Git before any jump was seen.",
+        f"`{found.commit}`. The first run with this version used commit "
+        f"`{found.first['commit']}` and started at {found.first['started_utc']}. The rules were "
+        "changed after the first jump counts had been seen, and before any outcome was calculated.",
         "## Summary",
         summary(found, rules, settings),
         "## Our guesses against the results",
-        guess_table(found, rules, settings),
+        "**Guesses for this version**, written before its first run. The first one is not a real "
+        "guess: an extra check of the first run had already counted 3,634.",
+        guess_table(found, rules, settings.new_guesses),
+        "**The first guesses**, written before any jump had been counted. They were made for "
+        "version 1.0.0:",
+        guess_table(found, rules, settings.guesses),
         "## Gate",
         gate,
         "## Warning signs",
-        "The limits were written down before the first run.",
-        table(distrust_table(found, settings)),
+        "The last two were written before the first run of this version, and all others before the "
+        "very first run.",
+        distrust_table(warning_signs(found, rules, settings)),
+        "## Old rule against new rule",
+        versions_section(found, rules),
         "## 1. Jumps by period and year",
         counts_section(found, rules),
         "## 2. The second method",
@@ -736,7 +868,7 @@ def build_report(
         "## 4. Price limits",
         limits_section(found, settings),
         "## 5. Market return",
-        market_section(result, settings),
+        market_section(result, found, rules, settings),
         "## 6. Hunt for false jumps",
         false_section(found, settings),
         "## 7. Are there really enough?",
@@ -751,8 +883,8 @@ def build_report(
         "They are "
         "**not checked yet**: that is the owner's job, in `phase3_manual_check.csv`.",
         charts,
-        "## 11. Questions added after the first run",
-        later_section(found, rules, settings),
+        "## 11. A question added after the first run",
+        later_section(found, settings),
     ]
     return "\n\n".join(parts) + "\n"
 
@@ -793,7 +925,7 @@ def investigate(
     rates = all_groups(moves, rules, settings)
     doubted = add_doubts(result.jumps, result.table, rules, settings)
     picked = pick_jumps(doubted, settings.charts, settings.seed)
-    names = write_charts(picked, result.table, result.market, CHARTS, rules, commit)
+    names = write_charts(picked, result.table, CHARTS, rules, commit)
     typer.echo(f"drew {len(names)} charts")
     future = None
     if with_future:
@@ -801,11 +933,13 @@ def investigate(
         future = future_test(
             panel, events, result, rules, settings.future_samples, settings.seed, typer.echo
         )
+    periods = period_table(open_calendar, rules)
+    test = pl.read_parquet(folder / f"{TEST_COUNTS}.parquet")
     return Findings(
-        first_commit=first_run(FIRST_RUN, commit),
+        first=first_run(FIRST_RUN, commit, rules.version),
         commit=commit,
         counts=result.dropped.group_by("period").len("dropped").sort("period", descending=False),
-        test=pl.read_parquet(folder / f"{TEST_COUNTS}.parquet"),
+        test=test,
         doubted=doubted,
         second=second,
         future=future,
@@ -820,7 +954,12 @@ def investigate(
         spread=spread(doubted, rules, settings),
         sensitivity=sensitivity_counts(result, open_calendar, rules),
         quality=match_quality(result.jumps, result.every_jump, result.matches, result.table, rules),
-        line=market_line(result.table, open_calendar, rules),
+        versions=compare_versions(
+            result.table, result.jumps, periods, test, pl.read_csv(OLD_COUNTS), rules
+        ),
+        days=usable_days(open_calendar, periods, rules),
+        groups=by_result_group(result.jumps),
+        group_matches=matches_in_group(result.jumps, result.matches, result.table, rules),
         bands=price_bands(moves, rules, settings),
         adjusted=adjusted_inside(
             result.jumps, result.table, actions, rules, settings.large_adjustment
@@ -843,7 +982,7 @@ def jumps(
     commit = committed_version()
     settings, rules = load_data_config(CONFIG_PATH).jumps, load_definitions()
     folder = data_dir / "jumps"
-    first_run(FIRST_RUN, commit)
+    first_run(FIRST_RUN, commit, rules.version)
     metadata = {"code_commit": commit, "rules_version": rules.version}
     result = build_jumps(data_dir, folder, rules, metadata)
     typer.echo(f"found {result.jumps.height:,} train and tune jumps; the test period is sealed")

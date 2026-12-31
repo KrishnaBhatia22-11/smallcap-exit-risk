@@ -7,6 +7,7 @@ import polars as pl
 from exitrisk.config import Definitions
 from exitrisk.ingest.download import JumpCheckSettings
 from exitrisk.jumps.comparison import candidates, with_match_values
+from exitrisk.jumps.periods import first_possible_jump_day, jump_period
 
 
 @dataclass(frozen=True)
@@ -164,29 +165,91 @@ def match_quality(
     )
 
 
+def by_result_group(jumps: pl.DataFrame) -> pl.DataFrame:
+    """Count the jumps of each group of trapped results: main, cheap and earlier."""
+    return (
+        jumps.group_by(group="result_group")
+        .agg(
+            pl.len().cast(pl.Int64).alias("jumps"),
+            pl.col("stock_id").n_unique().cast(pl.Int64).alias("stocks"),
+            (~pl.col("has_problem")).sum().cast(pl.Int64).alias("jumps without a problem"),
+        )
+        .sort("jumps", descending=True)
+    )
+
+
+def matches_in_group(
+    jumps: pl.DataFrame, matches: pl.DataFrame, table: pl.DataFrame, rules: Definitions
+) -> tuple[int, int, int, int]:
+    """Look at the matches of main jumps, by the match's own raw close on the jump day.
+
+    Given are the main jumps with a match, those that keep one in the main group, their matches, and
+    the matches that are in the main group too.
+    """
+    keys = ["stock_id", "day"]
+    main = jumps.filter(pl.col("result_group") == "main").select(keys)
+    close = table.select("day", match_id="stock_id", its_close="last_raw_close")
+    pairs = (
+        matches.join(main, on=keys, how="semi")
+        .join(close, on=["match_id", "day"], how="left")
+        .with_columns(same=pl.col("its_close") >= rules.periods.trapped_main_min_raw_close)
+    )
+    kept = pairs.filter("same")
+    return (
+        pairs.select(keys).unique().height,
+        kept.select(keys).unique().height,
+        pairs.height,
+        kept.height,
+    )
+
+
+def usable_days(calendar: pl.DataFrame, periods: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
+    """Count per year the trading days on which a jump could be found and kept."""
+    first = first_possible_jump_day(rules)
+    kept = [day >= first and jump_period(day, periods)[1] for day in calendar["day"].to_list()]
+    return (
+        calendar.with_columns(kept=pl.Series(kept, dtype=pl.Boolean))
+        .group_by(year=pl.col("date").dt.year())
+        .agg(pl.col("kept").sum().cast(pl.Int64).alias("days on which a jump could count"))
+        .sort("year")
+    )
+
+
 def market_by_year(market: pl.DataFrame) -> pl.DataFrame:
-    """Stocks used in the market return, per year."""
+    """Stocks used in the market return, and the average 30-day return, per year."""
     used = pl.col("market_stocks")
     return (
         market.group_by(year=pl.col("date").dt.year())
         .agg(
             pl.len().cast(pl.Int64).alias("trading days"),
-            pl.col("market_return").is_null().sum().cast(pl.Int64).alias("unknown days"),
+            pl.col("market_period_return").is_null().sum().cast(pl.Int64).alias("unknown days"),
             used.min().alias("fewest stocks"),
             used.median().alias("usual stocks"),
             used.max().alias("most stocks"),
-            (pl.col("market_return").log1p().sum().exp() - 1).alias("return of the year"),
+            pl.col("market_period_return").mean().alias("average 30-day return"),
         )
         .sort("year")
     )
 
 
-def market_extremes(market: pl.DataFrame, days: int) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """The biggest rises and the biggest falls."""
-    known = market.filter(pl.col("market_return").is_not_null()).select(
-        "date", "market_return", "market_stocks"
+def market_extremes(
+    market: pl.DataFrame, wanted: int, apart: int
+) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """The biggest 30-day rises and falls.
+
+    Days beside each other share most of their 30 days. So each listed day is at least `apart`
+    trading days away from the others in its list.
+    """
+    known = market.filter(pl.col("market_period_return").is_not_null()).select(
+        "date", "day", "market_period_return", "market_stocks"
     )
-    return (
-        known.sort("market_return", descending=True).head(days),
-        known.sort("market_return").head(days),
-    )
+
+    def pick(largest_first: bool) -> pl.DataFrame:
+        picked: list[int] = []
+        ordered = known.sort(["market_period_return", "day"], descending=[largest_first, False])
+        for day in ordered["day"].to_list():
+            if len(picked) < wanted and all(abs(day - other) >= apart for other in picked):
+                picked.append(day)
+        return ordered.filter(pl.col("day").is_in(picked)).drop("day")
+
+    return pick(True), pick(False)
