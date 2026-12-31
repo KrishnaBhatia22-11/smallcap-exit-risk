@@ -1,0 +1,11 @@
+symbol,start_date,jump_date,stock_return,market_return,excess_return,reason_to_doubt,my_result,my_notes
+BGLOBAL,2012-08-21,2012-10-03,0.6228,0.0645,0.5583,raw close under Rs 10,,
+KOLTEPATIL,2012-09-05,2012-10-18,0.6054,0.0969,0.5085,none found by the checks,,
+HITECHPLAS,2013-07-25,2013-09-10,0.5596,-0.0436,0.6032,10 or more days without a trade in the 30 days,,
+GINNIFILA,2013-09-30,2013-11-13,0.661,0.069,0.592,raw close under Rs 10,,
+ITDCEM,2014-04-15,2014-05-30,0.6974,0.1827,0.5147,none found by the checks,,
+ALCHEM,2015-11-09,2015-12-23,0.7732,0.1076,0.6655,none found by the checks,,
+ENERGYDEV,2016-06-27,2016-08-09,0.5656,0.0473,0.5183,none found by the checks,,
+MOTOGENFIN,2017-10-27,2017-12-08,0.7175,0.0398,0.6776,none found by the checks,,
+FLEXITUFF,2018-10-03,2018-11-16,0.5182,0.0074,0.5108,none found by the checks,,
+HOTELEELA,2018-11-21,2019-01-04,0.54,-0.0118,0.5518,none found by the checks,,
