@@ -1,17 +1,17 @@
 # Phase 3: can we trust the list of jumps?
 
-Made by `uv run exitrisk jumps` with rules version 1.1.0-rc2. Code commit `a7d067e00f311dde96a566c0919221a14531d6a1`. The first run with this version used commit `a7d067e00f311dde96a566c0919221a14531d6a1` and started at 2026-12-31T16:58:41+00:00. The rules were changed after the first jump counts had been seen, and before any outcome was calculated.
+Made by `uv run exitrisk jumps` with rules version 1.1.0. Code commit `c37ab2e1b971646a229046e7fdadb827b03d577b`. The first run with this version used commit `c37ab2e1b971646a229046e7fdadb827b03d577b` and started at 2026-12-31T18:09:29+00:00. The rules were changed after the first jump counts had been seen, and before any outcome was calculated.
 
 ## Summary
 
 **Automatic checks: all passed.** The owner still has to look at the charts.
 
-1. The rules, version 1.1.0-rc2, find **3,497 jumps from 1,241 different stocks** in train and tune, 2012 to 2021. The test period holds 1,988 more. They are sealed, and only their number is shown.
+1. The rules, version 1.1.0, find **3,497 jumps from 1,241 different stocks** in train and tune, 2012 to 2021. The test period holds 1,988 more. They are sealed, and only their number is shown.
 2. **The jump rule was changed twice after jumps had been counted, and before any outcome was known.** Version 1.0.0 found 5,025 jumps, because its market line ran too low: -6.1% per 30 days on average, against 0.3% now. Version 1.1.0-rc1 found 3,634, but 418 of them rose less than 50% themselves. Now a stock must also rise that much itself. 3,197 jumps of 1.1.0-rc1 stayed on the same day, 437 left and 300 joined.
 3. **A second program**, written separately, finds 3,868 jumps, with the dropped ones. Our list has 3,868. Only in ours: 0. Only in the second: 0.
 4. **No look into the future.** We cut the data after 360 days and worked out 200 jumps and 200 ordinary stock-days again. 0 answers changed.
 5. **Worked-out price limits: weak** for all prices together. For every 100 one-price days that match a real limit, 46 match a fake one. From Rs 10 up the rate is 4.5%. So main trapped results use jumps from Rs 10 up, and we never show one trapped rate for all prices together.
-6. **Doubtful jumps.** 9 jumps have a problem inside their 30 days and will stay out of the main rates. 5 of them have a doubtful day or a demerger there. 121 jumps are seen late: the stock was already in a jump the day before. 3,149 jumps carry no doubt mark. That does not prove that they are right.
+6. **Doubtful jumps.** 9 jumps have a problem inside their 30 days and will stay out of the main rates. 5 of them have a doubtful day or a demerger there. 121 jumps are seen late: the stock was already in a jump on its last traded day before. 3,149 jumps carry no doubt mark. That does not prove that they are right.
 7. **Not as much evidence as it looks.** The jumps lie in 107 different months, and the busiest 3 hold 8.1% of them. Jumps of one month can share one cause, so they may not be separate pieces of evidence.
 8. **Warning signs written in advance: 1 of 13 went off.** Fake limits match at least a third as often as real ones. Then locked days would be mostly noise.
 
@@ -99,11 +99,13 @@ The last three were written before the first run of 1.1.0-rc2, the two before th
 | The list of version 1.1.0-rc1, worked out again, does not give the list of its first run. | the same list | fine |
 | More than 5% of the jumps have a doubtful day or a demerger inside their 30 days. | 0.1% | fine |
 
+The line about a price break, a rights issue, an unadjusted demerger or a merger was written when an adjusted demerger did not count as a problem. It counts now, so the share holds adjusted ones too.
+
 ## The three versions side by side
 
 - **1.0.0** linked the middle one-day return of each day over 30 days. This market line gave -6.1% per 30 days on average
 - **1.1.0-rc1** takes the middle 30-day return itself: 0.3% on the same 2,390 days. The first line was the lower one on 100.0% of them
-- **1.1.0-rc2** has the same market line, and a stock must also rise 50% itself
+- **1.1.0** has the same market line, and a stock must also rise 50% itself
 
 Is each old list, worked out again, exactly the list of its first run? 1.0.0: **yes**, 1.1.0-rc1: **yes**.
 
@@ -115,22 +117,22 @@ Is each old list, worked out again, exactly the list of its first run? 1.0.0: **
 | 1.1.0-rc1 jumps | 2,518 | 1,116 | 3,634 |
 | 1.1.0-rc1 stocks | 1,025 | 721 | 1,256 |
 | 1.1.0-rc1: own rise under 50% | 313 | 105 | 418 |
-| 1.1.0-rc2 jumps | 2,414 | 1,083 | 3,497 |
-| 1.1.0-rc2 stocks | 1,007 | 709 | 1,241 |
-| 1.1.0-rc2: own rise under 50% | 0 | 0 | 0 |
+| 1.1.0 jumps | 2,414 | 1,083 | 3,497 |
+| 1.1.0 stocks | 1,007 | 709 | 1,241 |
+| 1.1.0: own rise under 50% | 0 | 0 | 0 |
 
 What changed on the same stock and the same day:
 
 | from | to | stayed | left | joined |
 |---|---|---|---|---|
 | 1.0.0 | 1.1.0-rc1 | 1,496 | 3,529 | 2,138 |
-| 1.1.0-rc1 | 1.1.0-rc2 | 3,197 | 437 | 300 |
+| 1.1.0-rc1 | 1.1.0 | 3,197 | 437 | 300 |
 
-418 jumps of 1.1.0-rc1 rose less than 50% themselves. All of them left. A jump can also leave or join because an earlier jump of the same stock did, since that moves the 61-day wait. A jump that left one day can be a jump on another day. We do not count how often, because looking for a later jump would use prices after a jump day.
+418 jumps of 1.1.0-rc1 rose less than 50% themselves. All of them left. A jump can also leave or join because an earlier jump of the same stock did, since that moves the 61-day wait. It can also join because now either return can end a rise, so the next jump can come sooner. A jump that left one day can be a jump on another day. We do not count how often, because looking for a later jump would use prices after a jump day.
 
 Train and tune by year:
 
-| period | year | 1.0.0 jumps | 1.0.0 stocks | 1.1.0-rc1 jumps | 1.1.0-rc1 stocks | 1.1.0-rc2 jumps | 1.1.0-rc2 stocks |
+| period | year | 1.0.0 jumps | 1.0.0 stocks | 1.1.0-rc1 jumps | 1.1.0-rc1 stocks | 1.1.0 jumps | 1.1.0 stocks |
 |---|---|---|---|---|---|---|---|
 | train | 2012 | 209 | 193 | 170 | 158 | 164 | 153 |
 | train | 2013 | 261 | 235 | 200 | 184 | 182 | 170 |
@@ -145,7 +147,7 @@ Train and tune by year:
 
 Test period, counts only:
 
-| year | 1.0.0 jumps | 1.0.0 stocks | 1.1.0-rc1 jumps | 1.1.0-rc1 stocks | 1.1.0-rc2 jumps | 1.1.0-rc2 stocks |
+| year | 1.0.0 jumps | 1.0.0 stocks | 1.1.0-rc1 jumps | 1.1.0-rc1 stocks | 1.1.0 jumps | 1.1.0 stocks |
 |---|---|---|---|---|---|---|
 | 2022 | 698 | 553 | 524 | 442 | 494 | 423 |
 | 2023 | 652 | 535 | 460 | 398 | 455 | 394 |
@@ -157,7 +159,7 @@ The reports, charts and check files of the older versions are unchanged in `repo
 
 ## Doubtful days and demergers
 
-`config/doubtful_days_v1.csv` lists 134 days from 2012 to 2026 on which a price check found that our adjustment or our list of actions is probably wrong. Each one counts as a price break now. Every demerger keeps a jump out of the main results too, also one that the publisher adjusted. No price was changed, and no jump left the list.
+`config/doubtful_days_v1.csv` lists 134 days from 2012 to 2026 on which a price check found that our adjustment or our list of actions is wrong or may be wrong. Most of the evidence is weak, and that is enough here. Each one counts as a price break now. Every demerger keeps a jump out of the main results too, also one that the publisher adjusted. No price was changed, and no jump left the list.
 
 | kind of day | days in train and tune | jumps with one in their 30 days | only reason to leave them out |
 |---|---|---|---|
@@ -391,7 +393,7 @@ Biggest falls:
 | a day moved more than 20% although its limit counts as known | 0 | 0.0% | 0 |
 | raw close under Rs 10 | 166 | 4.7% | 133 |
 | within 60 trading days of the first possible day | 111 | 3.2% | 111 |
-| seen late: already in a jump the day before, but not yet allowed to have one | 121 | 3.5% | 113 |
+| seen late: already in a jump on its last traded day before, but not allowed to have one | 121 | 3.5% | 113 |
 | in none of these groups | 3,149 | 90.0% | 1,152 |
 
 One jump can be in several groups. No jump was removed.
@@ -462,7 +464,7 @@ One jump can be in several groups. No jump was removed.
 | ROML | 2020-12-31 | 2021-02-12 | 186.0% | 184.4% | 4.6% | 0 | 137.85 |
 | HOTELRUGBY | 2012-03-27 | 2012-05-10 | 157.0% | 159.4% | 5.2% | 0 | 15.55 |
 
-**Seen late: already in a jump the day before, but not yet allowed to have one.** The rise had passed the line earlier, but 30 days before that the stock did not count as small: it was too cheap, too new or too much traded. So the jump day is only the day on which our rule woke up, and a buyer on that day comes late. Rule 7 names this weakness, and rule 26 says that every main result is shown with and without these jumps.
+**Seen late: already in a jump on its last traded day before, but not allowed to have one.** The rise had passed the line earlier, but 30 days before that the stock did not count as small: it was too cheap, too new, traded on too few days or was too much traded. So the jump day is only the day on which our rule woke up, and a buyer on that day comes late. Rule 7 names this weakness, and rule 26 says that every main result is shown with and without these jumps.
 
 | symbol | start_date | date | stock_return | excess_return | one_day_share | no_trade_days | last_raw_close |
 |---|---|---|---|---|---|---|---|
@@ -488,23 +490,23 @@ Problems inside the 30 days, by kind. A jump can have more than one:
 | symbol | date | stock_return | excess_return | marks |
 |---|---|---|---|---|
 | SIGIND | 2018-08-29 | 852.0% | 847.5% | a price break, doubtful day, demerger, rights issue or merger in the 30 days; the source's previous close is not the last close we have; one day gave 80% or more of the rise; 10 or more days without a trade in the 30 days |
-| ORCHPHARMA | 2021-03-12 | 331.7% | 323.3% | within 60 trading days of the first possible day; seen late: already in a jump the day before, but not yet allowed to have one |
-| ELECTROSL | 2018-09-21 | 303.0% | 311.4% | seen late: already in a jump the day before, but not yet allowed to have one |
-| BIRLATYRE | 2020-06-24 | 317.0% | 290.8% | within 60 trading days of the first possible day; seen late: already in a jump the day before, but not yet allowed to have one |
-| MAGNUM | 2017-07-14 | 288.7% | 285.2% | seen late: already in a jump the day before, but not yet allowed to have one |
-| RUCHINFRA | 2020-06-25 | 303.0% | 278.9% | seen late: already in a jump the day before, but not yet allowed to have one |
+| ORCHPHARMA | 2021-03-12 | 331.7% | 323.3% | within 60 trading days of the first possible day; seen late: already in a jump on its last traded day before, but not allowed to have one |
+| ELECTROSL | 2018-09-21 | 303.0% | 311.4% | seen late: already in a jump on its last traded day before, but not allowed to have one |
+| BIRLATYRE | 2020-06-24 | 317.0% | 290.8% | within 60 trading days of the first possible day; seen late: already in a jump on its last traded day before, but not allowed to have one |
+| MAGNUM | 2017-07-14 | 288.7% | 285.2% | seen late: already in a jump on its last traded day before, but not allowed to have one |
+| RUCHINFRA | 2020-06-25 | 303.0% | 278.9% | seen late: already in a jump on its last traded day before, but not allowed to have one |
 | UNIPLY | 2015-06-26 | 236.7% | 239.7% | none found by the checks |
-| RASOYPR | 2012-10-26 | 242.3% | 236.8% | seen late: already in a jump the day before, but not yet allowed to have one |
+| RASOYPR | 2012-10-26 | 242.3% | 236.8% | seen late: already in a jump on its last traded day before, but not allowed to have one |
 | KIRIINDUS | 2013-11-20 | 242.4% | 235.3% | none found by the checks |
 | SKMEGGPROD | 2014-11-07 | 232.4% | 232.1% | none found by the checks |
 | DIGISPICE | 2021-03-02 | 226.1% | 223.0% | none found by the checks |
-| LAMBODHARA | 2015-06-16 | 208.1% | 217.5% | within 60 trading days of the first possible day; seen late: already in a jump the day before, but not yet allowed to have one |
+| LAMBODHARA | 2015-06-16 | 208.1% | 217.5% | within 60 trading days of the first possible day; seen late: already in a jump on its last traded day before, but not allowed to have one |
 | UNIPLY | 2015-03-27 | 200.9% | 212.6% | none found by the checks |
-| OPTOCIRCUI | 2020-06-30 | 236.6% | 209.8% | seen late: already in a jump the day before, but not yet allowed to have one |
-| ROML | 2021-02-12 | 186.0% | 184.4% | within 60 trading days of the first possible day; seen late: already in a jump the day before, but not yet allowed to have one |
+| OPTOCIRCUI | 2020-06-30 | 236.6% | 209.8% | seen late: already in a jump on its last traded day before, but not allowed to have one |
+| ROML | 2021-02-12 | 186.0% | 184.4% | within 60 trading days of the first possible day; seen late: already in a jump on its last traded day before, but not allowed to have one |
 | GROBTEA | 2018-01-02 | 191.0% | 180.5% | none found by the checks |
-| SORILINFRA | 2018-09-17 | 166.6% | 168.2% | seen late: already in a jump the day before, but not yet allowed to have one |
-| CTE | 2015-01-09 | 166.9% | 168.0% | seen late: already in a jump the day before, but not yet allowed to have one |
+| SORILINFRA | 2018-09-17 | 166.6% | 168.2% | seen late: already in a jump on its last traded day before, but not allowed to have one |
+| CTE | 2015-01-09 | 166.9% | 168.0% | seen late: already in a jump on its last traded day before, but not allowed to have one |
 | BALAXI | 2020-09-03 | 177.6% | 166.6% | none found by the checks |
 | GOODLUCK | 2021-08-05 | 169.1% | 160.0% | none found by the checks |
 
