@@ -79,7 +79,7 @@ There are no study results: jump rate [X], crash rate [X], trapped rate [X].
 | company price breaks | 2,031, of which 1,974 follow a price of Rs 0.50 or less |
 | companies silent for more than 60 days at the end | 563 |
 | companies cut in two | 70 |
-| build time and memory | about 10 seconds and 2.4 GB at most |
+| build time and memory | about 10 seconds and 2.4 to 2.5 GB at most |
 
 | year | trading days | rows | real trades | added rows | stocks |
 |---|---|---|---|---|---|
@@ -137,6 +137,7 @@ Other checks that were run:
 | recount of every row with pyarrow and plain Python, no project code | same rows, stocks, days and breaks; 0 differences |
 | five builds in a row | identical files |
 | build with 2 threads and with 16 | identical files |
+| fresh clone, with every file downloaded again | data files byte-identical, all checks pass |
 | 11 deliberate mistakes put into a copy of the code | all 11 caught by the tests |
 
 ## Problems and fixes
@@ -171,7 +172,7 @@ The reviewer also confirmed the carried prices, event days and price breaks with
 - The reason why a stock stopped trading is not in the data.
 - Price limits are not in the data.
 - No price has been compared with another source yet. That is the manual check.
-- The build works year by year, but memory still reaches 2.4 GB. With 2 threads instead of 16 it needs
+- The build works year by year, but memory still reaches 2.4 to 2.5 GB. With 2 threads instead of 16 it needs
   about 1.2 GB.
 - The GitHub workflow has never run, because nothing has been pushed.
 
