@@ -501,7 +501,10 @@ def test_a_chart_ends_on_the_jump_day_and_starts_at_100(result: OpenResult) -> N
     rows = charts.chart_rows(table, jump["stock_id"], jump["day"], RULES)
     assert rows["days_before"].to_list() == list(range(-30, 1))
     assert rows["date"][-1] == jump["date"]
-    assert rows["price"][0] == rows["market"][0] == 100
+    assert rows["price"][0] == pytest.approx(100, abs=1e-9)
+    assert rows["market"][0] == pytest.approx(100, abs=1e-9)
+    assert rows["price"][-1] == pytest.approx(100 * (1 + jump["stock_return"]))
+    assert rows["market"][-1] == pytest.approx(100 * (1 + jump["market_period_return"]))
     assert rows["price"][-1] / 100 - 1 == pytest.approx(jump["stock_return"])
     assert rows["market"][-1] / 100 - 1 == pytest.approx(jump["market_period_return"])
 
@@ -545,3 +548,32 @@ def test_the_first_run_is_remembered_for_ever(tmp_path: Path) -> None:
     assert first_run(path, "one") == "one"
     assert first_run(path, "two") == "one"
     assert json.loads(path.read_text(encoding="utf-8")) == {"first_real_run_with_commit": "one"}
+
+
+def test_no_ordinary_day_is_ever_a_jump_day(result: OpenResult) -> None:
+    everything = sample_days(result, 10**9, seed=1)
+    ordinary = everything.filter(~pl.col("is_jump"))
+    assert ordinary.height > 1000
+    assert ordinary.join(result.every_jump, on=["stock_id", "day"], how="semi").is_empty()
+
+
+def test_both_methods_count_one_long_rise_once(tmp_path: Path) -> None:
+    # The excess stays above 0.50 for far more than 61 days, so the wait alone is not enough.
+    panel = made_up_panel(seed=4, wild=1)
+    rises = pl.when(pl.col("day") < 200).then(0).otherwise((pl.col("day") - 200).clip(0, 200))
+    panel = panel.with_columns(
+        adj_close=pl.when(pl.col("stock_id") == "RISER00")
+        .then(40.0 * (rises * 0.02).exp())
+        .otherwise("adj_close")
+    )
+    write_dataset(tmp_path, panel)
+    ours = open_part(
+        load_companies(tmp_path / "panel", UNTIL),
+        pl.read_parquet(tmp_path / "events.parquet"),
+        pl.read_parquet(tmp_path / "calendar.parquet"),
+        RULES,
+    )
+    theirs = recount(list((tmp_path / "panel").glob("*.parquet")), DEFINITIONS_PATH, UNTIL)
+    found = compare(ours.every_jump, ours.market, theirs)
+    assert (found.ours, found.theirs) == (1, 1)
+    assert found.agrees(1e-9)

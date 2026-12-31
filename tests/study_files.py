@@ -13,10 +13,16 @@ DAYS = 1100  # Until March 2023, so every period has some days.
 ROOT = "RISER"
 
 
-def made_up_closes(source: random.Random, wild: bool) -> list[float | None]:
+def market_moves(seed: int) -> list[float]:
+    """One move a day that all stocks share, so that the market return is not always 0."""
+    source = random.Random(seed)
+    return [source.choice([-0.006, -0.002, 0.003, 0.006]) for _ in range(DAYS)]
+
+
+def made_up_closes(source: random.Random, wild: bool, market: list[float]) -> list[float | None]:
     """A walk in steps of 0, 2, 5 or 10%. Wild stocks sometimes rise for weeks and skip days."""
     price, rising, closes = 40.0, 0, list[float | None]()
-    for _ in range(DAYS):
+    for shared in market:
         if wild and rising == 0 and source.random() < 0.006:
             rising = 14
         if rising:
@@ -26,16 +32,19 @@ def made_up_closes(source: random.Random, wild: bool) -> list[float | None]:
             step = source.choice([-0.02, 0.0, 0.0, 0.02] if wild else [-0.01, 0.0, 0.0, 0.01])
             if wild and price > 80:
                 step -= 0.02
-        price = max(4.0, round(price * (1 + step), 2))
+        # Rising stocks keep a clean step of 5%, so that they still match a price limit.
+        price = max(4.0, round(price * (1 + step + (0 if rising else shared)), 2))
         closes.append(None if wild and source.random() < 0.08 else price)
     closes[0] = 40.0
     closes[-1] = price
     return closes
 
 
-def stock_rows(name: str, days: list[date], source: random.Random, wild: bool) -> pl.DataFrame:
+def stock_rows(
+    name: str, days: list[date], source: random.Random, wild: bool, market: list[float]
+) -> pl.DataFrame:
     """Panel rows of one stock, with added no-trade rows."""
-    closes = made_up_closes(source, wild)
+    closes = made_up_closes(source, wild, market)
     rows, last = [], None
     last_date: date | None = None
     for number, (day, close) in enumerate(zip(days, closes, strict=True)):
@@ -73,9 +82,9 @@ def stock_rows(name: str, days: list[date], source: random.Random, wild: bool) -
 
 def made_up_panel(seed: int = 5, wild: int = 14) -> pl.DataFrame:
     """Thirty quiet stocks and some wild ones, over the end of train, tune and part of test."""
-    source, days = random.Random(seed), weekdays(DAYS, FIRST)
-    quiet = [stock_rows(f"QUIET{n:02}", days, source, False) for n in range(32)]
-    loud = [stock_rows(f"{ROOT}{n:02}", days, source, True) for n in range(wild)]
+    source, days, market = random.Random(seed), weekdays(DAYS, FIRST), market_moves(seed)
+    quiet = [stock_rows(f"QUIET{n:02}", days, source, False, market) for n in range(32)]
+    loud = [stock_rows(f"{ROOT}{n:02}", days, source, True, market) for n in range(wild)]
     return pl.concat(quiet + loud).sort("stock_id", "date")
 
 

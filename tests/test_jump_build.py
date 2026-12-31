@@ -7,7 +7,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from exitrisk.config import EventKind
+from exitrisk.config import Definitions, EventKind
+from exitrisk.jumps import build
 from exitrisk.jumps.build import (
     DROPPED,
     JUMPS,
@@ -21,7 +22,9 @@ from exitrisk.jumps.build import (
     load_companies,
     measure,
     open_part,
+    sealed_part,
 )
+from exitrisk.jumps.comparison import find_matches
 from exitrisk.jumps.detect import jumps_in
 from exitrisk.jumps.periods import period_table
 from exitrisk.jumps.problems import add_problems
@@ -266,3 +269,74 @@ def test_describe_gives_unknown_activity_as_unknown(result: OpenResult) -> None:
     row = describe(found, table, events, period_table(calendar, RULES), RULES).row(0, named=True)
     assert row["heavy_3x"] is None
     assert row["heavy_by_locked_days"] is False
+
+
+def test_the_made_up_market_moves(result: OpenResult) -> None:
+    # With a market of 0, no test could see a mistake in the market line.
+    moves = result.market["market_return"].drop_nulls()
+    assert (moves != 0).mean() > 0.5  # type: ignore[operator]
+    assert result.jumps["market_period_return"].abs().max() > 0.01  # type: ignore[operator]
+
+
+def test_the_last_wanted_day_is_read_and_no_later_one(data: Path) -> None:
+    last = date(2021, 12, 31)
+    assert load_companies(data / "panel", last)["date"].max() == last
+
+
+def test_the_open_part_refuses_the_first_test_day_itself(data: Path) -> None:
+    calendar = pl.read_parquet(data / "calendar.parquet")
+    panel = load_companies(data / "panel", date(2021, 12, 31))
+    last = pl.col("date") == panel["date"].max()
+    panel = panel.with_columns(date=pl.when(last).then(date(2022, 1, 1)).otherwise("date"))
+    with pytest.raises(ValueError, match="test period"):
+        open_part(panel, pl.read_parquet(data / "events.parquet"), calendar, RULES)
+
+
+def test_dropped_jumps_still_rule_a_stock_out_as_a_match(
+    data: Path, result: OpenResult, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[pl.DataFrame] = []
+
+    def watch(
+        table: pl.DataFrame, found: pl.DataFrame, rules: Definitions, level: float
+    ) -> pl.DataFrame:
+        seen.append(found)
+        return find_matches(table, found, rules, level)
+
+    monkeypatch.setattr(build, "find_matches", watch)
+    open_part(
+        load_companies(data / "panel", date(2021, 12, 31)),
+        pl.read_parquet(data / "events.parquet"),
+        pl.read_parquet(data / "calendar.parquet"),
+        RULES,
+    )
+    keys = ["stock_id", "day"]
+    assert seen[0].select(keys).sort(keys).equals(result.every_jump.select(keys).sort(keys))
+
+
+def test_the_build_stops_if_the_test_period_changes_an_earlier_jump(
+    data: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def changed(*parts: object) -> tuple[pl.DataFrame, pl.DataFrame]:
+        earlier, test = sealed_part(*parts)  # type: ignore[arg-type]
+        return earlier.with_columns(excess_return=pl.col("excess_return") + 0.01), test
+
+    monkeypatch.setattr(build, "sealed_part", changed)
+    with pytest.raises(RuntimeError, match="cut off"):
+        build_jumps(data, tmp_path / "jumps", RULES, META)
+    assert not (tmp_path / "jumps" / f"{JUMPS}.parquet").exists()
+
+
+@pytest.mark.parametrize(("locked", "heavy"), [(4, False), (5, True)])
+def test_five_upper_locked_days_are_enough(
+    data: Path, result: OpenResult, locked: int, heavy: bool
+) -> None:
+    calendar = pl.read_parquet(data / "calendar.parquet").filter(pl.col("date") < date(2022, 1, 1))
+    found = result.every_jump.select("stock_id", "date", "day", "excess_return").head(1)
+    table = result.table.with_columns(
+        upper_locked_days=pl.lit(locked), turnover_multiple=pl.lit(1.0)
+    )
+    events = pl.read_parquet(data / "events.parquet")
+    row = describe(found, table, events, period_table(calendar, RULES), RULES).row(0, named=True)
+    assert row["heavy_by_locked_days"] is heavy
+    assert row["heavy_3x"] is heavy
