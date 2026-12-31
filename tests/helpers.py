@@ -119,6 +119,7 @@ def outcome(
     start: date = START,
     event: EventKind | None = None,
     raw_close: float = 100.0,
+    marks: Sequence[str] = (),
     **extra: object,
 ) -> JumpOutcome:
     """Evaluate one stock whose jump is on day 0, with the base rules."""
@@ -132,4 +133,5 @@ def outcome(
         raw_close=raw_close,
         window_days=RULES.outcome.window_days,
         crash_fall=RULES.outcome.crash_fall,
+        marks=marks,
     )

@@ -1,6 +1,6 @@
 """Build the clean dataset, one year at a time.
 
-It writes five kinds of file: the panel (one per year), calendar, stocks, actions and events.
+It writes the panel (one file per year), calendar, stocks, actions, events and doubtful days.
 It never works out a jump, a locked day or any outcome.
 """
 
@@ -14,6 +14,7 @@ from exitrisk.clean.actions import effective_days, limit_unknown_days
 from exitrisk.clean.breaks import leftover_breaks, price_steps
 from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
 from exitrisk.clean.corporate import action_status, add_demerger_decisions, match_actions
+from exitrisk.clean.doubtful import place_doubtful_days
 from exitrisk.clean.identity import (
     JOINED,
     IdentityLinks,
@@ -273,16 +274,22 @@ def join_days(links: IdentityLinks) -> pl.DataFrame:
     ).select("stock_id", date="new_first")
 
 
+def known_breaks(actions: pl.DataFrame, breaks: pl.DataFrame, joins: pl.DataFrame) -> pl.DataFrame:
+    """The price breaks that the price itself or a join shows, without the doubtful days."""
+    leftover = actions.filter(pl.col("leftover_break")).select("stock_id", date="effective_date")
+    return pl.concat([breaks.select("stock_id", "date"), leftover, joins]).unique()
+
+
 def make_events(
-    actions: pl.DataFrame, breaks: pl.DataFrame, joins: pl.DataFrame, calendar: pl.DataFrame
+    actions: pl.DataFrame, breaks: pl.DataFrame, doubtful: pl.DataFrame, calendar: pl.DataFrame
 ) -> pl.DataFrame:
     """List the events that can keep a jump out of the main rates, with their day.
 
     An action after the stock's last trade has no price effect. It is placed on the first trading
     day from its ex-date, so that a window that includes that day still sees it.
 
-    A price break is an unexplained step, a step that is left after an adjusted action, or the first
-    day after a join under a new symbol and ISIN.
+    A price break is an unexplained step, a step that is left after an adjusted action, the first
+    day after a join under a new symbol and ISIN, or a doubtful day.
     """
     demerger = {"adjusted": "adjusted_demerger", "not_adjusted": "unadjusted_demerger"}
     days = calendar.select("date", "day").sort("date")
@@ -302,9 +309,8 @@ def make_events(
         .filter(pl.col("date").is_not_null())
         .select(EVENT_COLUMNS)
     )
-    leftover = actions.filter(pl.col("leftover_break")).select("stock_id", date="effective_date")
     from_breaks = (
-        pl.concat([breaks.select("stock_id", "date"), leftover, joins])
+        pl.concat([breaks, doubtful.select("stock_id", "date")])
         .join(days, on="date")
         .select(
             "stock_id",
@@ -389,8 +395,20 @@ def split_actions(actions: pl.DataFrame, overview: Overview) -> tuple[pl.DataFra
     )
 
 
-def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: Path) -> None:
-    """Build every output file."""
+def traded_days(out_dir: Path, stock_ids: pl.Series) -> pl.DataFrame:
+    """The days on which these stocks traded, from the finished panel. No price is read."""
+    return (
+        pl.scan_parquet(sorted((out_dir / "panel").glob("panel_*.parquet")))
+        .filter(pl.col("traded") & pl.col("stock_id").is_in(stock_ids.to_list()))
+        .select("stock_id", "date")
+        .collect()
+    )
+
+
+def build_panel(
+    config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: Path, listed: pl.DataFrame
+) -> None:
+    """Build every output file. `listed` holds the doubtful days."""
     overview = first_look(config, rules, raw_dir)
     lists = top_lists(config, raw_dir, overview)
     reachable, unreachable = split_actions(load_actions(config, raw_dir, overview), overview)
@@ -410,8 +428,17 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions = leftover_breaks(actions, rules)
     order = ["ex_date", "stock_id", "symbol", "type", "raw_subject", "isin"]
     actions = actions.sort(order, maintain_order=True, nulls_last=True)
-    events = make_events(
-        actions, pl.concat(state.breaks), join_days(overview.links), overview.calendar
+    breaks = known_breaks(actions, pl.concat(state.breaks), join_days(overview.links))
+    ids = overview.links.ids
+    checked = ids.filter(pl.col("isin").is_in(listed["isin"].to_list()))["stock_id"]
+    doubtful = place_doubtful_days(listed, ids, traded_days(out_dir, checked))
+    events = make_events(actions, breaks, doubtful, overview.calendar)
+    already = breaks.with_columns(already_a_break=pl.lit(True))
+    doubtful = (
+        doubtful.join(overview.calendar.select("date", "day"), on="date", maintain_order="left")
+        .join(already, on=["stock_id", "date"], how="left", maintain_order="left")
+        .with_columns(pl.col("already_a_break").fill_null(False))
+        .select("stock_id", "date", "day", "type", "already_a_break")
     )
     stocks = describe_stocks(config, rules, raw_dir, overview).with_columns(
         security_type(rules.security)
@@ -423,4 +450,5 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     overview.calendar.write_parquet(out_dir / "calendar.parquet")
     actions.write_parquet(out_dir / "actions.parquet")
     events.write_parquet(out_dir / "events.parquet")
+    doubtful.write_parquet(out_dir / "doubtful_days.parquet")
     stocks.write_parquet(out_dir / "stocks.parquet")

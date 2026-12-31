@@ -75,10 +75,11 @@ class MarketReturnRules(Section):
 
 
 class JumpRules(Section):
-    """What a jump is."""
+    """What a jump is: the own return and the excess return must both reach their line."""
 
     return_days: Days
     eligibility_lag_days: Days
+    own_threshold: Positive
     excess_threshold: Positive
     wait_days: Days
 
@@ -120,11 +121,20 @@ class WeeklyRules(Section):
     min_weeks_with_a_trade: Days
 
 
+class DoubtfulDaysRules(Section):
+    """Which list of doubtful days belongs to these rules. The checksum fixes its content."""
+
+    file: str
+    rows: Days
+    sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class PriceBreakRules(Section):
-    """What an unexplained price break is."""
+    """What a price break is."""
 
     ratio: Annotated[float, Field(gt=1)]
     leftover_ratio: Annotated[float, Field(gt=1)]
+    doubtful_days: DoubtfulDaysRules
 
 
 class CorporateActionRules(Section):

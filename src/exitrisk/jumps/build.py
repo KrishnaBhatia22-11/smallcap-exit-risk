@@ -1,4 +1,4 @@
-"""Run the locked jump rule on the clean dataset and save the result.
+"""Run the jump rule on the clean dataset and save the result.
 
 The open part, train and tune, is worked out from a panel that ends with the last tune day. So
 nothing in it can depend on the test period. The test jumps go straight into a sealed file, and only
@@ -19,6 +19,7 @@ from exitrisk.jumps.comparison import find_matches
 from exitrisk.jumps.detect import daily_measures, jumps_in
 from exitrisk.jumps.limits import limit_flags
 from exitrisk.jumps.market import market_returns
+from exitrisk.jumps.marks import add_marks, heavy_only_cheap_locks
 from exitrisk.jumps.periods import jump_period, period_table, result_group
 from exitrisk.jumps.problems import add_problems
 from exitrisk.jumps.seal import SealedError, allowed_counts, write_sealed
@@ -85,9 +86,9 @@ def load_companies(panel_dir: Path, last_date: date, rules: Definitions) -> pl.D
 def measure(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
     """Add everything the jump list needs. Each value uses that day and earlier only."""
     days = rules.jump.return_days
-    return activity_measures(limit_flags(daily_measures(panel, rules), rules), rules).with_columns(
-        start_date=pl.col("date").shift(days).over("stock_id"),
-        stock_return=pl.col("adj_close") / pl.col("adj_close").shift(days).over("stock_id") - 1,
+    active = activity_measures(limit_flags(daily_measures(panel, rules), rules), rules)
+    return add_marks(active, rules).with_columns(
+        start_date=pl.col("date").shift(days).over("stock_id")
     )
 
 
@@ -142,6 +143,9 @@ def describe(
             for multiple in rules.activity.report_multiples
         ),
         heavy_by_locked_days=locked_often,
+        sure_locked_days="sure_locked_days",
+        heavy_only_cheap_locks=heavy_only_cheap_locks(rules),
+        late="late",
     )
     groups = [
         result_group(day, close, rules) for day, close in rows["date", "last_raw_close"].iter_rows()

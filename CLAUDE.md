@@ -63,5 +63,5 @@ Then stop.
   in the repo. `1 Upload to new chat` holds the docs, phase `.md` files, data reports, the manual check
   file, `definitions.yaml`, `MASTER_CONTEXT.docx` and `LATEST_HANDOFF.md`. `3 Word copies` holds the
   phase `.docx` files and the problem statement. Never edit or replace the owner's `MASTER_CONTEXT.docx`, and delete nothing.
-- Never overwrite `reports/phase2_manual_check.csv`. The owner fills it in. Until it is done, never say that
-  prices were checked against another source, and never publish Phase 4 results.
+- Never overwrite `reports/phase2_manual_check.csv`. The owner closed this check. `reports/price_audit.md` says what
+  we may claim about prices: the comparison was automatic, not by hand, and neither source is fully independent.

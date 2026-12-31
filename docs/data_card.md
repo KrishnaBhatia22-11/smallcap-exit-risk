@@ -105,8 +105,9 @@ delivered. BZ is for companies that broke listing rules.
 12. **55 companies are cut in two** by a gap of more than 30 calendar days. 15 more changed symbol and
     ISIN together within 30 days and are joined.
 13. **Many stocks vanish on one day.** On 2015-01-29, 19 ended and 21 paused.
-14. **April 2013 to early 2014 has many missing days** for small companies, and there are no BZ rows
-    before July 2014.
+14. **April 2013 to June 2014 has many missing days** for small companies. A price audit found that they are real
+    days without a trade. **NSE's own files have no BZ rows before 9 July 2014**, so BZ trading before that is
+    hidden, and main trapped results start then.
 15. **INFIBEAM and VERTOZ have factors near 10 for a good reason.** Both later joined 10 shares into
     1: INFIBEAM (now CCAVENUE) on 2026-10-19, which the publisher worked out from the price step, and
     VERTOZ on 2025-06-25, from an official notice. Old prices are multiplied by 10
@@ -115,19 +116,21 @@ delivered. BZ is for companies that broke listing rules.
 
 ## What a missing row means
 
-A missing row can mean "no trade" or "bad row removed by the publisher". The publisher says it drops
-zero-volume rows and rows whose close is outside the low-high range. Our checks fit that: there are
-none of either in 2024.
+A missing row could mean "no trade" or "bad row removed by the publisher". The publisher says it drops
+zero-volume rows and rows whose close is outside the low-high range.
 
-We cannot tell the two apart:
+This dataset alone cannot tell the two apart. A price audit, `reports/price_audit.md`, looked at NSE's own daily
+files for April 2013 to June 2014, where most of the gaps are. Of 49,170 missing stock-days it could check 47,825,
+and none had a normal trade. So these are **real days without a trade**.
 
-- The publisher's raw file does not help. It has exactly the same rows as the adjusted file.
-- `prev_close` on the next row is only a weak hint. For VISESHINFO it stayed at 0.50 while the
-  closes were 0.35 to 0.45.
-- The original exchange files might show it, but they are not in this dataset, and this project does
-  not scrape exchange websites.
+Three limits stay:
 
-We estimate nothing. This is a limit of the study: some "no-trade" days may be removed rows.
+- For gaps longer than 20 days in the section BE nobody can tell.
+- NSE's files leave out BZ before 9 July 2014. A share in BZ then looks silent, even if it traded.
+- 11 stocks probably traded between 2022 and 2024 on days that no NSE file shows.
+
+This project does not scrape exchange websites. The audit used files that others had collected, and none is kept
+here.
 
 ## What is not in the data
 

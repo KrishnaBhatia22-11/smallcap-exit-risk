@@ -86,6 +86,19 @@ def test_computer_noise_does_not_decide_a_tie() -> None:
     assert matches(rows)[("JUMPER", T)] == ["A", "B"]
 
 
+def test_a_stock_that_beat_the_market_is_no_match_even_if_it_rose_less_than_half() -> None:
+    rows = market_of(weekdays(LENGTH), JUMPER=JUMPER, C=[10.0] * LENGTH)
+    table = daily_measures(study_panel(rows), RULES)
+    threshold = RULES.jump.excess_threshold
+    fallen = table.with_columns(  # C rose 30% while the market fell, so it is not in a jump.
+        stock_return=pl.when(pl.col("stock_id") == "C").then(0.3).otherwise("stock_return"),
+        excess_return=pl.when(pl.col("stock_id") == "C").then(0.6).otherwise("excess_return"),
+    )
+    jumps = jumps_in(fallen, RULES, threshold)
+    assert set(jumps["stock_id"]) == {"JUMPER"}
+    assert find_matches(fallen, jumps, RULES, threshold).is_empty()
+
+
 def test_an_unknown_excess_return_never_makes_a_match() -> None:
     rows = market_of(weekdays(LENGTH), JUMPER=JUMPER, C=[10.0] * LENGTH)
     table = daily_measures(study_panel(rows), RULES)

@@ -14,6 +14,7 @@ import polars as pl
 import typer
 
 from exitrisk.clean.build import Overview, build_panel, first_look, read_yearly, years_of
+from exitrisk.clean.doubtful import load_doubtful_days
 from exitrisk.clean.identity import JOINED
 from exitrisk.clean.memory import peak_memory_bytes
 from exitrisk.clean.verify import check_panel, manual_check_rows, read_panel
@@ -628,7 +629,7 @@ def panel(
     config, rules = load_data_config(CONFIG_PATH), load_definitions()
     clock: Callable[[], float] = time.perf_counter
     start = clock()
-    build_panel(config, rules, raw_dir, out_dir)
+    build_panel(config, rules, raw_dir, out_dir, load_doubtful_days(rules))
     seconds, peak = clock() - start, peak_memory_bytes()
     checks = check_panel(config, rules, raw_dir, out_dir)
     failed = checks.filter(pl.col("problems") > 0)

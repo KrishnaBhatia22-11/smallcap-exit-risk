@@ -1,6 +1,6 @@
 """Put all outcome rules together for one jump."""
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -15,6 +15,8 @@ from exitrisk.outcomes.stopped import stop_status
 from exitrisk.outcomes.trapped import find_trapped
 from exitrisk.outcomes.weekly import find_weekly
 
+MARKS = frozenset({"late", "cheap_locks"})
+
 
 @dataclass(frozen=True)
 class JumpOutcome:
@@ -25,12 +27,16 @@ class JumpOutcome:
 
     `result_group` is `main`, `cheap` or `earlier`. Crashes count in every group, but trapped, exit
     gap and pattern results are shown for each group separately.
+
+    `marks` holds the marks of rule 26, known on the jump day: `late` and `cheap_locks`. Results are
+    shown with and without the jumps that carry them. A comparison stock has none.
     """
 
     jump_day: int
     status: str
     exclusions: Exclusions
     result_group: str
+    marks: frozenset[str]
     entry_day: int | None = None
     window_end: int | None = None
     crashed: bool | None = None
@@ -62,11 +68,15 @@ def evaluate_jump(
     raw_close: float,
     window_days: int,
     crash_fall: float,
+    marks: Collection[str],
 ) -> JumpOutcome:
     """Apply entry, window, crash, trapped, exit gap, stopped, weekly and exclusion rules.
 
     `raw_close` is the raw close on the jump day.
     """
+    carried = frozenset(marks)
+    if not carried <= MARKS:
+        raise ValueError(f"Unknown marks {sorted(carried - MARKS)}, expected {sorted(MARKS)}")
     events = list(events)
     group = result_group(dates[jump_day], raw_close, rules)
     status, entry = find_entry(path, jump_day, rules)
@@ -74,13 +84,14 @@ def evaluate_jump(
         last_try = jump_day + rules.entry.max_wait_days
         exclusions = find_exclusions(jump_day, last_try, events, rules)
         if status == "incomplete":
-            return JumpOutcome(jump_day, status, exclusions, group)
+            return JumpOutcome(jump_day, status, exclusions, group, carried)
         stopped, silent_days = stop_status(path, jump_day + 1, last_try, rules)
         return JumpOutcome(
             jump_day,
             status,
             exclusions,
             group,
+            carried,
             stopped=stopped,
             mass_stop=path.mass_stop and stopped == "stopped",
             silent_days_at_end=silent_days,
@@ -88,7 +99,7 @@ def evaluate_jump(
     start, end = entry + 1, entry + window_days
     exclusions = find_exclusions(jump_day, end, events, rules)
     if end > path.last_market_day:
-        return JumpOutcome(jump_day, "incomplete", exclusions, group, entry, end)
+        return JumpOutcome(jump_day, "incomplete", exclusions, group, carried, entry, end)
     crashed_on = crash_day(path, entry, end, crash_fall, rules)
     trapped = find_trapped(path, start, end, rules)
     stopped, silent_days = stop_status(path, start, end, rules)
@@ -98,6 +109,7 @@ def evaluate_jump(
         status="complete",
         exclusions=exclusions,
         result_group=group,
+        marks=carried,
         entry_day=entry,
         window_end=end,
         crashed=crashed_on is not None,

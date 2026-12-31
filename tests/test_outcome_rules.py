@@ -223,7 +223,7 @@ def test_a_stock_that_stops_is_never_left_out_as_weekly() -> None:
         ("rights", True, False),
         ("merger", True, False),
         ("price_break", False, True),
-        ("adjusted_demerger", False, False),
+        ("adjusted_demerger", True, False),
         ("buyback", False, False),
     ],
 )
@@ -294,7 +294,15 @@ def test_window_and_crash_settings_are_really_used() -> None:
 
     def crashed(window: int, fall: float) -> bool | None:
         return evaluate_jump(
-            stock, 0, dates, [], RULES, raw_close=100.0, window_days=window, crash_fall=fall
+            stock,
+            0,
+            dates,
+            [],
+            RULES,
+            raw_close=100.0,
+            window_days=window,
+            crash_fall=fall,
+            marks=[],
         ).crashed
 
     assert (crashed(60, 0.30), crashed(60, 0.40)) == (True, False)
@@ -313,6 +321,7 @@ def test_exclusions_cover_the_whole_time_from_the_return_to_the_window_end() -> 
             raw_close=100.0,
             window_days=WINDOW,
             crash_fall=0.40,
+            marks=[],
         ).exclusions.corporate_action
 
     assert [excluded(day) for day in (10, 11, 40, 41, 101, 102)] == [
@@ -381,20 +390,53 @@ def with_event(kind: EventKind) -> JumpOutcome:
     stock = path([100.0] * 80)
     event = [StockEvent(20, kind)]
     return evaluate_jump(
-        stock, 0, weekdays(80), event, RULES, raw_close=100.0, window_days=WINDOW, crash_fall=0.40
+        stock,
+        0,
+        weekdays(80),
+        event,
+        RULES,
+        raw_close=100.0,
+        window_days=WINDOW,
+        crash_fall=0.40,
+        marks=[],
     )
 
 
 def test_result_versions_put_excluded_jumps_back_one_kind_at_a_time() -> None:
-    kinds: list[EventKind] = ["rights", "price_break", "adjusted_demerger", "buyback"]
+    kinds: list[EventKind] = [
+        *("rights", "price_break", "buyback"),
+        *("adjusted_demerger", "unadjusted_demerger", "unclear_demerger"),
+    ]
     jumps = [with_event(kind) for kind in kinds]
-    assert summarise(jumps).in_rates == 2
-    assert summarise(jumps).excluded_corporate_action == 1
+    assert summarise(jumps).in_rates == 1
+    assert summarise(jumps).excluded_corporate_action == 4
+    assert summarise(jumps).any_demerger == 3
     assert summarise(jumps).excluded_price_break == 1
     assert summarise(jumps).buybacks_in_rates == 1
-    assert summarise(jumps, version="with_corporate_actions").in_rates == 3
-    assert summarise(jumps, version="with_price_breaks").in_rates == 3
-    assert summarise(jumps, version="without_any_demerger").in_rates == 1
+    assert summarise(jumps, version="with_corporate_actions").in_rates == 5
+    assert summarise(jumps, version="with_price_breaks").in_rates == 2
+    with_demergers = summarise(jumps, version="with_demergers")
+    assert (with_demergers.in_rates, with_demergers.excluded_corporate_action) == (4, 1)
+    assert with_demergers.excluded_price_break == 1
+
+
+@pytest.mark.parametrize("other", ["rights", "merger", "price_break"])
+def test_a_demerger_is_put_back_only_if_it_is_the_only_reason(other: EventKind) -> None:
+    events = [StockEvent(20, "adjusted_demerger"), StockEvent(21, other)]
+    both = evaluate_jump(
+        path([100.0] * 80),
+        0,
+        weekdays(80),
+        events,
+        RULES,
+        raw_close=100.0,
+        window_days=WINDOW,
+        crash_fall=0.40,
+        marks=[],
+    )
+    assert summarise([both], version="with_demergers").in_rates == 0
+    assert summarise([both], version="with_all_excluded").in_rates == 1
+    assert summarise([both]).any_demerger == 1
 
 
 def test_jump_with_two_reasons_is_put_back_only_when_both_are_allowed() -> None:
@@ -408,6 +450,7 @@ def test_jump_with_two_reasons_is_put_back_only_when_both_are_allowed() -> None:
         raw_close=100.0,
         window_days=WINDOW,
         crash_fall=0.40,
+        marks=[],
     )
     assert summarise([both]).in_rates == 0
     assert summarise([both], version="with_corporate_actions").in_rates == 0
@@ -460,7 +503,7 @@ def test_weekly_windows_leave_only_the_main_trapped_rate() -> None:
     closes: list[float | None] = [100.0 if n % 5 == 0 or n < 2 else None for n in range(80)]
     stock = path(closes, lower=[5, 10, 15])
     weekly_jump = evaluate_jump(
-        stock, 0, dates, [], RULES, raw_close=100.0, window_days=WINDOW, crash_fall=0.40
+        stock, 0, dates, [], RULES, raw_close=100.0, window_days=WINDOW, crash_fall=0.40, marks=[]
     )
     calm = outcome([100.0] * 80)
     table = summarise([weekly_jump, calm])

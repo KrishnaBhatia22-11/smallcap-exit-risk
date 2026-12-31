@@ -12,10 +12,8 @@ def add_doubts(
     """Add what makes each jump doubtful. Everything is known on the jump day.
 
     `one_day_share` is the largest one-day rise divided by the whole rise, both as logarithms, so
-    that days add up. It is empty if the stock itself did not rise.
-
-    `late` means: on its last traded day before the jump day the stock was already at the jump
-    threshold, but could not have a jump, because it did not count as small 30 days earlier.
+    that days add up. It is empty if the stock itself did not rise. The mark `late` is
+    already in the jump list.
     """
     days = rules.jump.return_days
     first_possible = rules.small_stock.min_history_days + rules.jump.eligibility_lag_days
@@ -24,8 +22,6 @@ def add_doubts(
     noise = rules.numeric.comparison_tolerance
     largest = max(rules.price_limit.levels) + settings.beyond_margin + noise
     before = pl.col("last_raw_close").shift(1).over("stock_id")
-    high = pl.col("excess_return") >= rules.jump.excess_threshold - noise
-    missed = pl.when(pl.col("traded")).then((high & ~pl.col("eligible")).fill_null(False))
     measured = (
         table.sort("stock_id", "date")
         .with_columns(
@@ -39,7 +35,6 @@ def add_doubts(
                 & (pl.col("prev_close") > 0)
                 & ((pl.col("prev_close") / before - 1).abs() > settings.previous_close_gap)
             ).fill_null(False),
-            late=missed.forward_fill().shift(1).over("stock_id").fill_null(False),
         )
         .with_columns(
             largest_step=pl.col("step").rolling_max(days, min_samples=days).over("stock_id"),
@@ -65,7 +60,6 @@ def add_doubts(
             "moves_beyond_limit",
             "other_closes",
             "days_after_first_possible",
-            "late",
         )
     )
     whole = pl.col("stock_return").log1p()
@@ -89,15 +83,16 @@ def add_doubts(
 def groups(settings: JumpCheckSettings) -> dict[str, str]:
     """The groups to report: the column and its name in simple words."""
     return {
-        "has_problem": "a price break, rights issue, unadjusted demerger or merger in the 30 days",
-        "is_flagged": "an adjusted demerger or a buyback in the 30 days",
+        "has_problem": "a price break, doubtful day, demerger, rights issue or merger in the 30 "
+        "days",
+        "is_flagged": "a buyback in the 30 days",
         "other_close": "the source's previous close is not the last close we have",
         "one_day": f"one day gave {settings.one_day_share:.0%} or more of the rise",
         "quiet": f"{settings.quiet_days} or more days without a trade in the 30 days",
         "beyond_limit": "a day moved more than 20% although its limit counts as known",
         "low_price": f"raw close under Rs {settings.low_price:g}",
         "early": f"within {settings.early_days} trading days of the first possible day",
-        "late": "seen late: already high the day before, but not yet allowed to be a jump",
+        "late": "seen late: already in a jump the day before, but not yet allowed to have one",
     }
 
 

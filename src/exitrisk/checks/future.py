@@ -31,6 +31,8 @@ FACTS = [
     "upper_locked",
     "lower_locked",
     "upper_locked_days",
+    "sure_locked_days",
+    "late",
     "start_date",
 ]
 

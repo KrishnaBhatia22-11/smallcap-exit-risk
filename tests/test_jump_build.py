@@ -91,18 +91,22 @@ def test_problems_agree_with_the_exclusion_rule_up_to_the_jump_day(
     assert marked["has_problem"].item() or marked["is_flagged"].item() or not inside
 
 
-@pytest.mark.parametrize("kind", ["adjusted_demerger", "buyback"])
 @pytest.mark.parametrize(
     ("event_day", "inside"), [(70, False), (71, True), (100, True), (101, False)]
 )
-def test_an_adjusted_demerger_is_flagged_and_stays_in(
-    kind: EventKind, event_day: int, inside: bool
-) -> None:
-    marked = add_problems(one_jump(100), events_on(kind, event_day), RULES).row(0, named=True)
-    assert (marked["is_flagged"], marked[f"flag_{kind}"]) == (inside, inside)
-    assert marked["has_problem"] is False
-    other = {"adjusted_demerger": "buyback", "buyback": "adjusted_demerger"}[kind]
-    assert marked[f"flag_{other}"] is False
+def test_a_buyback_is_flagged_and_stays_in(event_day: int, inside: bool) -> None:
+    marked = add_problems(one_jump(100), events_on("buyback", event_day), RULES)
+    row = marked.row(0, named=True)
+    assert (row["is_flagged"], row["flag_buyback"]) == (inside, inside)
+    assert row["has_problem"] is False
+
+
+def test_an_adjusted_demerger_is_a_problem_and_no_longer_a_flag() -> None:
+    marked = add_problems(one_jump(100), events_on("adjusted_demerger", 90), RULES)
+    row = marked.row(0, named=True)
+    assert (row["has_problem"], row["has_adjusted_demerger"]) == (True, True)
+    assert row["is_flagged"] is False
+    assert "flag_adjusted_demerger" not in row
 
 
 def test_an_event_of_another_stock_is_not_a_problem() -> None:
@@ -168,6 +172,18 @@ def test_the_files_hold_train_and_tune_and_only_counts_of_test(
     assert counts.columns == ["year", "jumps", "stocks"]
     assert set(result.jumps["period"]) == {"train", "tune"}
     assert pl.read_parquet_metadata(folder / f"{JUMPS}.parquet")["code_commit"] == "abc"
+
+
+def test_every_jump_carries_the_marks_of_rule_26(result: OpenResult) -> None:
+    keys = ["stock_id", "day"]
+    names = ["late", "sure_locked_days"]
+    table = result.table.select(*keys, *names)
+    again = result.every_jump.select(keys).join(table, on=keys, how="left", maintain_order="left")
+    assert result.every_jump.select(*keys, *names).equals(again)
+    only = result.every_jump["heavy_only_cheap_locks"]
+    assert only.null_count() == 0
+    # A jump that is heavy only through cheap locks is always heavy by its locked days.
+    assert result.every_jump.filter(only & ~pl.col("heavy_by_locked_days")).is_empty()
 
 
 def test_the_sealed_file_holds_every_test_jump(data: Path, result: OpenResult) -> None:
@@ -304,7 +320,7 @@ def test_each_value_of_a_jump_is_right(result: OpenResult) -> None:
         assert row["stock_return"] == pytest.approx(price[row["day"]] / price[row["day"] - 30] - 1)
         gap = row["stock_return"] - row["market_period_return"]
         assert row["excess_return"] == pytest.approx(gap)
-        assert row["excess_return"] >= 0.5 - 1e-9
+        assert min(row["excess_return"], row["stock_return"]) >= 0.5 - 1e-9
         assert row["symbol"] == f"S{row['stock_id']}"
         if row["turnover_multiple"] is not None:
             for multiple in (2, 3, 5):

@@ -7,16 +7,18 @@ from typing import Any
 
 from exitrisk.outcomes.jump import JumpOutcome
 
-DEMERGERS = frozenset({"adjusted_demerger", "unadjusted_demerger", "unclear_demerger"})
 VERSIONS = (
     "main",
     "with_corporate_actions",
+    "with_demergers",
     "with_price_breaks",
     "with_all_excluded",
-    "without_any_demerger",
+    "without_late_jumps",
+    "without_cheap_locks",
 )
 KEEPS_CORPORATE_ACTIONS = ("with_corporate_actions", "with_all_excluded")
 KEEPS_PRICE_BREAKS = ("with_price_breaks", "with_all_excluded")
+LEAVES_OUT = {"without_late_jumps": "late", "without_cheap_locks": "cheap_locks"}
 
 
 @dataclass(frozen=True)
@@ -38,11 +40,14 @@ class RateTable:
     incomplete: int
     excluded_corporate_action: int
     excluded_price_break: int
-    excluded_adjusted_demerger: int
+    left_out_by_choice: int
     any_corporate_action: int
+    any_demerger: int
     any_price_break: int
     in_rates: int
     buybacks_in_rates: int
+    late_jumps: int
+    cheap_lock_jumps: int
     overlapping_windows: int
     crashed: int
     stopped: int
@@ -153,12 +158,15 @@ def left_out_reason(outcome: JumpOutcome, usable: bool, version: str) -> str | N
         return "period_end"
     if outcome.status != "complete":
         return outcome.status
-    if outcome.exclusions.corporate_action and version not in KEEPS_CORPORATE_ACTIONS:
+    if version not in KEEPS_CORPORATE_ACTIONS and (
+        outcome.exclusions.other_action
+        or (outcome.exclusions.demerger and version != "with_demergers")
+    ):
         return "corporate_action"
     if outcome.exclusions.price_break and version not in KEEPS_PRICE_BREAKS:
         return "price_break"
-    if version == "without_any_demerger" and not DEMERGERS.isdisjoint(outcome.exclusions.kinds):
-        return "adjusted_demerger"
+    if LEAVES_OUT.get(version) in outcome.marks:
+        return "choice"
     return None
 
 
@@ -170,8 +178,9 @@ def summarise(
 ) -> RateTable:
     """Count every jump once: either in the rates, or under the first reason it is left out.
 
-    The two `any_` counts are different: they count every complete jump with that problem, even if
-    it was left out for another reason first.
+    The three `any_` counts are different: they count every complete jump with that problem, even if
+    it was left out for another reason first. `left_out_by_choice` counts the jumps that only this
+    version leaves out, because of a mark. `late_jumps` and `cheap_lock_jumps` are in the rates.
     """
     if version not in VERSIONS:
         raise ValueError(f"Unknown version {version!r}, expected one of {VERSIONS}")
@@ -210,11 +219,14 @@ def summarise(
         incomplete=reasons.count("incomplete"),
         excluded_corporate_action=reasons.count("corporate_action"),
         excluded_price_break=reasons.count("price_break"),
-        excluded_adjusted_demerger=reasons.count("adjusted_demerger"),
+        left_out_by_choice=reasons.count("choice"),
         any_corporate_action=sum(item.exclusions.corporate_action for item in complete),
+        any_demerger=sum(item.exclusions.demerger for item in complete),
         any_price_break=sum(item.exclusions.price_break for item in complete),
         in_rates=len(kept),
         buybacks_in_rates=sum("buyback" in item.exclusions.kinds for item in kept),
+        late_jumps=sum("late" in item.marks for item in kept),
+        cheap_lock_jumps=sum("cheap_locks" in item.marks for item in kept),
         overlapping_windows=sum(
             flag and reason is None for flag, reason in zip(overlap_flags, reasons, strict=True)
         ),

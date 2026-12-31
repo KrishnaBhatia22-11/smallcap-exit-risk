@@ -99,16 +99,21 @@ mergers and meetings are always `not_adjusted`, because the publisher never adju
 | `kind` | `adjusted_demerger`, `unadjusted_demerger`, `unclear_demerger`, `rights`, `merger`, `buyback` or `price_break` |
 | `ex_date` | the official date; empty for a price break |
 
-A `price_break` event is one of three things: a step of 1.5 times or more, a `leftover_break`, or the first
-day after a join under a new symbol and ISIN.
+A `price_break` event is one of four things: a step of 1.5 times or more, a `leftover_break`, the first day after a
+join under a new symbol and ISIN, or a day in `config/doubtful_days_v1.csv`.
 
 If a stock never traded again, the event sits on the first trading day from its ex-date.
+
+## `doubtful_days.parquet`: one row per day of the error list
+
+`stock_id`, `date` and `day` say which day it is, and `type` what is probably wrong. `already_a_break` is true if the
+day was a price break without the list too.
 
 ## Jump files
 
 Made by `uv run exitrisk jumps` in `data/processed/jumps`. Train and tune only, unless noted. Each file holds the
-code commit and the rules version in its metadata. The files of rules `1.0.0` are kept beside them, in
-`data/processed/jumps_rules_1.0.0`, on the owner's computer.
+code commit and the rules version in its metadata. The files of rules `1.0.0` and `1.1.0-rc1`
+are kept beside them, in `data/processed/jumps_rules_<version>`, on the owner's computer.
 
 | file | one row is |
 |---|---|
@@ -132,10 +137,13 @@ code commit and the rules version in its metadata. The files of rules `1.0.0` ar
 | `upper_locked_days` | upper-locked days in the 30 days |
 | `heavy_2x`, `heavy_3x`, `heavy_5x` | heavy activity at 2, 3 and 5 times. 3 is the main one |
 | `heavy_by_locked_days` | true if 5 or more upper-locked days alone make it heavy |
+| `sure_locked_days` | upper-locked days in the 30 days, without the low-confidence ones |
+| `heavy_only_cheap_locks` | true if the jump is heavy only because of low-confidence locked days. Results are shown with and without |
+| `late` | true if the stock was already in a jump on its last traded day before, but could not have one. Results are shown with and without |
 | `result_group` | where its trapped results belong: `main`, `cheap` (under Rs 10) or `earlier` (before 2014-07-01) |
-| `has_price_break`, `has_unadjusted_demerger`, `has_unclear_demerger`, `has_rights`, `has_merger` | this event is inside the 30 days |
-| `has_problem` | any of the five. Such a jump stays out of the main rates |
-| `flag_adjusted_demerger`, `flag_buyback`, `is_flagged` | these only mark a jump. It stays in the rates |
+| `has_price_break`, `has_adjusted_demerger`, `has_unadjusted_demerger`, `has_unclear_demerger`, `has_rights`, `has_merger` | this event is inside the 30 days |
+| `has_problem` | any of the six. Such a jump stays out of the main rates |
+| `flag_buyback`, `is_flagged` | these only mark a jump. It stays in the rates |
 
 **Matches:** `stock_id`, `date` and `day` name the jump, `match_id` the comparison stock, `rank` its place from 1 to
 5. `turnover_distance` and `close_distance` are the logarithms of the two ratios, and `distance` is their sum.

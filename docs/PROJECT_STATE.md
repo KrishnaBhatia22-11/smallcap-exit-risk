@@ -5,11 +5,8 @@ Price Rises in Small Indian Stocks**
 
 Last updated: 2026-12-31. Read this first in every session, then `CLAUDE.md`.
 
-**PENDING, OWNER'S JOB, BEFORE PHASE 4 STARTS:** finish the 20-row price check. The owner chose to start Phase 3
-with it still open. So far the planning chat compared 10 of the 20 rows with public price pages: 9 match and 1 has
-a likely explanation (`reports/phase2_price_check_web.md`). All ten are from 2021 or later. **The 10 rows from 2012
-to 2020 are not checked, so no price of the training years was checked against another source.** Never say
-otherwise. The second job is to look at the ten charts of Phase 3 (`reports/phase3_manual_check.csv`).
+**Price check: closed.** A script compared our prices with NSE's own files and with Yahoo Finance. It was not done by
+hand, and neither source is fully independent of our data. `reports/price_audit.md` says what we may claim.
 
 ## Published
 

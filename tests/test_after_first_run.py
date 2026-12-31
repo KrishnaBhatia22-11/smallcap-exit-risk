@@ -77,31 +77,17 @@ def test_an_adjustment_right_after_a_no_trade_day_is_seen_and_a_jump_counts_once
     assert late["jumps"].to_list() == [1]
 
 
-def test_doubtful_locked_days_are_left_out() -> None:
+def test_jumps_that_rest_on_doubtful_locked_days_are_counted() -> None:
     need = RULES.activity.upper_locked_days
-    table = pl.DataFrame({"day": list(range(1, 41))}).with_columns(
-        stock_id=pl.lit("A"),
-        date=pl.date(2015, 1, 1) + pl.duration(days="day"),
-        upper_locked=pl.col("day") > 40 - need,
-        locked_low_confidence=pl.col("day") == 40,
-    )
-    jump = pl.DataFrame(
+    jumps = pl.DataFrame(
         {
-            "stock_id": ["A"],
-            "day": [40],
-            "heavy_by_locked_days": [True],
-            "result_group": ["cheap"],
+            "heavy_by_locked_days": [True, True, True, False],
+            "sure_locked_days": [need, need - 1, 0, 0],
+            "heavy_only_cheap_locks": [False, True, True, False],
+            "result_group": ["main", "main", "cheap", "main"],
         }
     )
-    quiet = jump.with_columns(turnover_multiple=pl.lit(2.9))
-    assert sure_locked_jumps(quiet, table, RULES) == (1, 0, {"cheap": 1})
-    clear = table.with_columns(locked_low_confidence=pl.lit(False))
-    assert sure_locked_jumps(quiet, clear, RULES) == (1, 1, {})
-    # With enough turnover it is heavy anyway, and with unknown turnover it is not.
-    busy = jump.with_columns(turnover_multiple=pl.lit(3.0))
-    assert sure_locked_jumps(busy, table, RULES) == (1, 0, {})
-    unknown = jump.with_columns(turnover_multiple=pl.lit(None, dtype=pl.Float64))
-    assert sure_locked_jumps(unknown, table, RULES) == (1, 0, {"cheap": 1})
+    assert sure_locked_jumps(jumps, RULES) == (3, 1, {"cheap": 1, "main": 1})
 
 
 @pytest.mark.parametrize(

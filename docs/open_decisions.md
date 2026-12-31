@@ -345,12 +345,14 @@ price break.
   silently. It does not happen in this dataset. **Alternative.** Keep one of the two prices.
 - **What would change.** Nothing now. A newer version of the data could stop the build until you decide.
 
-## From Phase 3, waiting for the owner
+## From Phase 3
 
-All numbers are for train and tune with rules `1.1.0-rc1`. The source is `reports/phase3_jumps.md`. No outcome was
-known when these were written.
+All numbers are for train and tune with rules `1.1.0-rc1`. The source is `reports/phase3_rules_1.1.0-rc1/`. No
+outcome was known when these were written, and none when they were answered.
 
 ### 36. Lock the rules as version 1.1.0?
+
+**Answered 2026-12-31:** lock it as 1.1.0 after three last rule changes (version 1.1.0-rc2) are built and checked, if the Phase 3 gate passes and no serious finding is open.
 
 - **Question.** The two changes you approved are built and checked. The version is still a release candidate.
 - **Choice.** Not locked. The tag `definitions-v1.1.0-rc1` exists only on the owner's computer.
@@ -359,6 +361,8 @@ known when these were written.
 - **What would change.** After that, no rule may change because of a result.
 
 ### 37. Jumps that are seen late
+
+**Answered 2026-12-31:** they stay in. Results are shown with and without them. This is now rule 26.
 
 - **Question.** 133 jumps (3.7%) were already 50% above the market on their last traded day before the jump day.
   They could not be a jump then, because the stock did not count as small 30 days before: it was too cheap, too new
@@ -370,6 +374,8 @@ known when these were written.
 
 ### 38. Jumps that come from a falling market
 
+**Answered 2026-12-31:** changed. A jump also needs an own return of 0.50 or more. These jumps are not a sharp price rise. This is now part of rule 7.
+
 - **Question.** 418 jumps (11.5%) rose less than 50% themselves. They pass because the middle stock fell. 37 of
   them are in April 2020.
 - **Choice.** They stay in, because the rule is "50% above the market".
@@ -378,6 +384,8 @@ known when these were written.
 
 ### 39. Doubtful locked days inside the main group
 
+**Answered 2026-12-31:** they stay in. Results are shown with and without them. This is now rule 26.
+
 - **Question.** The Rs 10 line is checked on the jump day only. 329 main jumps were under Rs 10 when their rise
   began. 82 jumps count as heavy only because of locked days under Rs 10, and 38 of them are in the main group.
 - **Choice.** Your rule was built as you wrote it. The numbers are only reported.
@@ -385,6 +393,8 @@ known when these were written.
 - **Alternative.** Do not count locked days under Rs 10 for heavy activity. That is a rule change.
 
 ### 40. A match must be in the same price group as its jump
+
+**Answered 2026-12-31:** yes, a match must be in the same price group.
 
 - **Question.** Your rule names jumps only. May a jump at Rs 12 be compared with a stock at Rs 8 in the main
   trapped results?
@@ -395,6 +405,8 @@ known when these were written.
 
 ### 41. Two small readings of the new market rule
 
+**Answered 2026-12-31:** approved as written.
+
 - **Choice.** A stock without a trade on day t-30 itself is measured from its last close before. A stock that does
   not trade on day t is left out, also if it stopped trading in between.
 - **Why.** The first is how the jump rule measures too. The second is your text, "traded on day t".
@@ -403,12 +415,16 @@ known when these were written.
 
 ### 42. The price limits are weak for all prices together
 
+**Answered 2026-12-31:** go on. Never show one trapped rate for all prices together. This is now rule 26.
+
 - **Question.** One warning sign went off: fake limits match 46.0% as often as real ones, and the line was one third.
 - **Choice.** Go on, because the reason is known. Under Rs 5 the rate is 84.2%, from Rs 5 to 10 it is 11.1%, from
   Rs 10 to 20 it is 7.2%, and from Rs 20 it is 3.2%. The main trapped results start at Rs 10, where it is 4.5%.
 - **Recommendation.** Accept it, and never show a trapped rate for all prices together.
 
 ### 43. The sealed test file is a guard, not a safe
+
+**Answered 2026-12-31:** the seal is good enough.
 
 - **Choice.** The file is stored backwards, needs a clear word and a reason to open, and writes a log. Somebody
   who wants to can still open it, or calculate the test jumps from the clean dataset.

@@ -32,7 +32,7 @@ from exitrisk.checks.limits import (
     verdict,
 )
 from exitrisk.checks.provenance import UncommittedCodeError, committed_version, first_run
-from exitrisk.checks.second_method import History, Recount, market_by_day, recount
+from exitrisk.checks.second_method import History, Recount, market_by_day, recount, stock_jumps
 from exitrisk.config import DEFINITIONS_PATH, Definitions
 from exitrisk.ingest.download import load_data_config
 from exitrisk.jumps.build import NEEDED, OpenResult, load_companies, open_part
@@ -42,6 +42,7 @@ from tests.study_files import made_up_panel, write_dataset
 
 SETTINGS = load_data_config(Path("config/data.yaml")).jumps
 UNTIL = date(2021, 12, 31)
+SECOND_RULE = {**RULES.jump.model_dump(), "tolerance": RULES.numeric.comparison_tolerance}
 
 
 @pytest.fixture(scope="module")
@@ -123,6 +124,36 @@ def test_the_second_method_refuses_the_test_period(data: Path, until: date) -> N
         recount(list((data / "panel").glob("*.parquet")), DEFINITIONS_PATH, until)
 
 
+@pytest.mark.parametrize(
+    ("end", "typical", "expected"),
+    [(150.0, 0.0, True), (149.0, -0.3, False), (190.0, 0.45, False), (150.0, None, False)],
+)
+def test_the_second_method_needs_both_returns(
+    end: float, typical: float | None, expected: bool
+) -> None:
+    stock = History(first=0, traded=[True] * 31, adjusted=[100.0] * 30 + [end])
+    market = {30: typical}
+    assert bool(stock_jumps(stock, [True] * 31, market, SECOND_RULE)) is expected
+
+
+@pytest.mark.parametrize(
+    ("own", "typical", "second"),
+    [(1.6, 0.0, False), (1.4, -0.3, True), (1.6, 0.3, True), (1.4, None, False)],
+)
+def test_the_second_method_ends_a_rise_if_either_return_falls(
+    own: float, typical: float | None, second: bool
+) -> None:
+    # Up 60% on every day from day 30 to day 100. Only on day 40 the two returns are other ones.
+    length, adjusted = 101, [100.0]
+    for day in range(1, length):
+        adjusted.append(100.0 if day < 30 else adjusted[day - 30] * (own if day == 40 else 1.6))
+    market: dict[int, float | None] = {day: 0.0 for day in range(30, length)}
+    market[40] = typical
+    stock = History(first=0, traded=[True] * length, adjusted=adjusted)
+    days = [day for day, _ in stock_jumps(stock, [True] * length, market, SECOND_RULE)]
+    assert days == ([30, 91] if second else [30])
+
+
 def test_the_second_method_takes_the_middle_of_30_day_returns() -> None:
     names = [f"S{n}" for n in range(5)]
     ends = {"S0": 90.0, "S1": 105.0, "S2": 300.0, "S3": 107.0, "S4": 500.0}
@@ -172,7 +203,10 @@ def test_the_future_test_passes_for_the_real_rules(data: Path, result: OpenResul
     assert found.largest_gap <= 1e-9
 
 
-@pytest.mark.parametrize("column", ["excess_return", "turnover_multiple", "upper_locked_days"])
+@pytest.mark.parametrize(
+    "column",
+    ["excess_return", "stock_return", "turnover_multiple", "upper_locked_days", "sure_locked_days"],
+)
 def test_the_future_test_catches_a_rule_that_looks_ahead(
     data: Path, monkeypatch: pytest.MonkeyPatch, column: str
 ) -> None:
@@ -380,8 +414,6 @@ def doubt_table(prices: list[float], **columns: object) -> pl.DataFrame:
         "close": prices,
         "prev_close": [prices[0], *prices[:-1]],
         "last_raw_close": prices,
-        "eligible": [True] * len(prices),
-        "excess_return": pl.Series([None] * len(prices), dtype=pl.Float64),
     }
     return pl.DataFrame({**rows, **columns})
 
@@ -395,29 +427,10 @@ def doubts(prices: list[float], raw: float = 50.0, **columns: object) -> dict[st
             "stock_return": [prices[-1] / prices[-31] - 1],
             "last_raw_close": [raw],
             "has_problem": [False],
+            "late": [False],
         }
     )
     return add_doubts(jump, doubt_table(prices, **columns), RULES, SETTINGS).row(0, named=True)
-
-
-@pytest.mark.parametrize(
-    ("before", "could_jump", "late"),
-    [(0.5, False, True), (0.49, False, False), (0.5, True, False), (None, False, False)],
-)
-def test_a_jump_is_late_if_the_stock_was_already_high_but_did_not_count_as_small(
-    before: float | None, could_jump: bool, late: bool
-) -> None:
-    prices = [100.0] * 30 + [170.0]
-    columns: dict[str, Any] = {
-        "eligible": [True] * 29 + [could_jump, True],
-        "excess_return": pl.Series([None] * 29 + [before, 0.7], dtype=pl.Float64),
-    }
-    assert doubts(prices, **columns)["late"] is late
-    # The day before had no trade: the last traded day decides.
-    columns["traded"] = [True] * 28 + [True, False, True]
-    columns["eligible"] = [True] * 28 + [could_jump, True, True]
-    columns["excess_return"] = pl.Series([None] * 28 + [before, 0.1, 0.7], dtype=pl.Float64)
-    assert doubts(prices, **columns)["late"] is late
 
 
 def test_one_day_share_is_the_largest_day_of_the_window() -> None:

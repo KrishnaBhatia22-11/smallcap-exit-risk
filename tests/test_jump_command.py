@@ -11,6 +11,7 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
+from exitrisk.checks.old_rules import VersionComparison
 from exitrisk.checks.second_method import Recount, recount
 from exitrisk.cli import app
 from exitrisk.config import Definitions
@@ -77,7 +78,8 @@ def test_the_report_has_every_part_and_no_unfilled_name(ran: Path) -> None:
         "second method",
         "future test",
         "Price limits",
-        "Old rule against new rule",
+        "The three versions side by side",
+        "Doubtful days and demergers",
         "By price",
         "added after",
     ):
@@ -172,7 +174,8 @@ SIGN_NAMES = {
     "busiest_months": "busiest",
     "frequent_stocks": "busiest",
     "fake_limits": "Fake limits",
-    "own_rise": "themselves",
+    "own_rise": "rose less than 50% themselves",
+    "doubtful_or_demerger": "doubtful day",
 }
 
 
@@ -192,6 +195,7 @@ def test_a_warning_goes_off_only_above_its_limit(ran: Path) -> None:
         "frequent_stocks": found.spread.frequent_share,
         "fake_limits": found.limits.luck,
         "own_rise": command.own_rise_share(found, SEEN["rules"]),
+        "doubtful_or_demerger": found.affected.either / doubted.height,
     }
     assert set(shares) == set(SEEN["settings"].distrust)
     for name, share in shares.items():
@@ -206,13 +210,23 @@ def test_a_warning_goes_off_only_above_its_limit(ran: Path) -> None:
         assert exact is (name == "fake_limits"), name  # "At least a third" includes a third.
 
 
+def same_lists(found: command.Findings, name: str) -> VersionComparison:
+    """As if this old version had given the list of its first run."""
+    same = {**found.versions.same_as_first_run, name: True}
+    return replace(found.versions, same_as_first_run=same)
+
+
 def test_checks_that_fail_are_warning_signs_too(ran: Path) -> None:
     found = SEEN["found"]
+    # One jump in many that rose too little: only the strict sign goes off, not the one with 20%.
+    low = pl.when(pl.int_range(pl.len()) == 0).then(0.4).otherwise("stock_return")
     base = [sign.went_off for sign in signs(found)]
     changes = {
         "second method": {"second": replace(found.second, only_ours=[("A", 1)])},
         "cut off": {"future": replace(found.future, changed=[("A", 1)])},
-        "old rule": {"versions": replace(found.versions, same_as_first_run=True)},
+        "The old rule": {"versions": same_lists(found, "1.0.0")},
+        "1.1.0-rc1": {"versions": same_lists(found, "1.1.0-rc1")},
+        "itself": {"doubted": found.doubted.with_columns(stock_return=low)},
     }
     for text, change in changes.items():
         now = signs(replace(found, **change))
@@ -229,11 +243,11 @@ def test_checks_that_fail_are_warning_signs_too(ran: Path) -> None:
 
 
 def written_in_advance() -> set[str]:
-    """Every line under the two headings about distrust in docs/expected_results.md."""
+    """Every line under the three headings about distrust in docs/expected_results.md."""
     text = Path("docs/expected_results.md").read_text(encoding="utf-8")
     parts = re.split(r"^## ", text, flags=re.MULTILINE)
     lists = [part for part in parts if part.startswith("What would make us distrust")]
-    assert len(lists) == 2
+    assert len(lists) == 3
     lines = "".join(part.split("\n", 1)[1] for part in lists)
     items = re.findall(r"^- (.+(?:\n  .+)*)", lines, flags=re.MULTILINE)
     return {" ".join(item.split()) for item in items}
@@ -242,22 +256,25 @@ def written_in_advance() -> set[str]:
 def test_no_warning_sign_that_was_written_in_advance_is_missing(ran: Path) -> None:
     # The first report left one out: the fake price limits. That sign had gone off.
     wanted = written_in_advance()
-    assert len(wanted) == 10
+    assert len(wanted) == 13
     assert {sign.line for sign in signs(SEEN["found"])} == wanted
     report = (ran / "phase3_jumps.md").read_text(encoding="utf-8")
     for line in wanted:
         assert f"| {line} |" in report
     off = len({sign.line for sign in signs(SEEN["found"]) if sign.went_off})
     # Two lines name two limits each, so there are more rows than lines. The lines are counted.
-    assert len(signs(SEEN["found"])) == 12
-    assert f"{off} of 10 went off" in report
+    assert len(signs(SEEN["found"])) == 15
+    assert f"{off} of 13 went off" in report
 
 
-def test_the_sign_about_the_old_list_says_what_was_found(ran: Path) -> None:
-    for same, words in ((True, "the same list"), (False, "another list")):
-        versions = replace(SEEN["found"].versions, same_as_first_run=same)
-        last = signs(replace(SEEN["found"], versions=versions))[-1]
-        assert (last.found, last.went_off) == (words, not same)
+@pytest.mark.parametrize(("name", "words"), [("1.0.0", "The old rule"), ("1.1.0-rc1", "rc1")])
+def test_the_signs_about_the_old_lists_say_what_was_found(ran: Path, name: str, words: str) -> None:
+    for same, answer in ((True, "the same list"), (False, "another list")):
+        others = dict.fromkeys(SEEN["found"].versions.same_as_first_run, not same)
+        versions = replace(SEEN["found"].versions, same_as_first_run={**others, name: same})
+        shown = signs(replace(SEEN["found"], versions=versions))
+        sign = next(sign for sign in shown if words in sign.line)
+        assert (sign.found, sign.went_off) == (answer, not same)
 
 
 def test_a_line_with_two_limits_counts_once_in_the_summary(ran: Path) -> None:
@@ -266,17 +283,29 @@ def test_a_line_with_two_limits_counts_once_in_the_summary(ran: Path) -> None:
     loud = {sign.line for sign in signs(few) if sign.went_off}
     assert sum(sign.went_off for sign in signs(few)) == len(loud) + 1
     text = command.summary(few, SEEN["rules"], SEEN["settings"])
-    assert f"{len(loud)} of 10 went off" in text
+    assert f"{len(loud)} of 13 went off" in text
     assert text.count("fewer than 300 train and tune jumps") == 1
 
 
 def test_the_report_prints_each_number_in_its_own_place(ran: Path) -> None:
     """Give every number its own strange value, so that a mix-up shows."""
     found, rules, settings = SEEN["found"], SEEN["rules"], SEEN["settings"]
+    first, last = found.versions.changes
     v = replace(
         found.versions,
-        **{"stayed": 11111, "left": 22222, "joined": 33333, "days": 44444},
+        changes=[
+            replace(first, stayed=11112, left=22223, joined=33334),
+            replace(last, stayed=11111, left=22222, joined=33333),
+        ],
+        left_for_own_rise=9191,
+        days=44444,
         **{"old_market": -0.1234, "new_market": 0.0567, "old_lower": 0.891},
+    )
+    kinds = ["doubtful day", "any demerger"]
+    affected = replace(
+        found.affected,
+        either=8181,
+        groups=pl.DataFrame({"kind of day": kinds, "jumps with one in their 30 days": [71, 72]}),
     )
     rates = pl.concat(
         [
@@ -292,6 +321,7 @@ def test_the_report_prints_each_number_in_its_own_place(ran: Path) -> None:
         found,
         doubted=found.doubted.with_columns(late=place < 7, early=place < 5),
         versions=v,
+        affected=affected,
         rates=rates,
         limits=replace(found.limits, luck=0.4321),
         spread=replace(found.spread, busiest_share=0.1717, frequent_share=0.0303, jumps=55555),
@@ -302,11 +332,20 @@ def test_the_report_prints_each_number_in_its_own_place(ran: Path) -> None:
     )
     text = command.build_report(changed, SEEN["result"], rules, settings)
     for sentence in (
-        "**11,111** jumps stayed, 22,222 left and 33,333 joined",
-        "old **-12.3%**, new **5.7%**, on the same 44,444 days",
-        "one on 89.1% of these days",
+        "9,191 of them rose less than 50% themselves",
+        "11,111 jumps of 1.1.0-rc1 stayed on the same day, 22,222 left and 33,333 joined.",
+        "| 1.0.0 | 1.1.0-rc1 | 11,112 | 22,223 | 33,334 |",
+        f"| 1.1.0-rc1 | {rules.version} | 11,111 | 22,222 | 33,333 |",
+        "gave -12.3% per 30 days on average",
+        "itself: 5.7% on the same 44,444 days. The first line was the lower one on 89.1% of them",
+        "9,191 jumps of 1.1.0-rc1 rose less than 50% themselves",
+        "8,181 of them have a doubtful day or a demerger there",
+        "8,181 different jumps have at least one of these days",
+        "| jumps with a doubtful day in their 30 days | 1 to 8 | 71 | too low |",
+        "| jumps with a demerger in their 30 days | 2 to 5 | 72 | too low |",
+        "| jumps that are seen late | 3.0% to 5.0% |",
         "The average over all known days is 5.7%. With the old rule it was -12.3%.",
-        "ran too low: -12.3% per 30 days on average, against 5.7% now. 11,111 jumps",
+        "ran too low: -12.3% per 30 days on average, against 5.7% now.",
         "43 match a fake one. From Rs 10 up the rate is 7.7%",
         "17.2% in the 3 months",
         "3.0% from the 10 stocks",
@@ -318,6 +357,7 @@ def test_the_report_prints_each_number_in_its_own_place(ran: Path) -> None:
         "7 jumps are seen late",
         "| jumps since 2014-07-01 under Rs 10 | 4.0% to 9.0% | 25.0% | too low |",
         "| jumps in train and tune | 3,600 to 3,670 | 55,555 | too low |",
+        "| jumps in train and tune | 3,280 to 3,450 | 55,555 | too low |",
     ):
         assert sentence in text, sentence
 
@@ -372,6 +412,13 @@ def test_the_first_guesses_are_the_ones_of_the_first_run() -> None:
         "real_match_share": (0.50, 0.90),
         "luck": (0.05, 0.25),
     }
+
+
+def test_the_second_guesses_are_the_ones_of_the_second_version() -> None:
+    second = load_data_config(command.CONFIG_PATH).jumps.new_guesses
+    assert second["open_jumps"] == (3600, 3670)
+    assert second["own_rise_share"] == (0.04, 0.12)
+    assert len(second) == 11
 
 
 def test_the_sensitivity_count_at_the_real_threshold_is_the_jump_list(ran: Path) -> None:

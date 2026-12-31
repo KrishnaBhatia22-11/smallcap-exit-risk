@@ -15,9 +15,9 @@ def problem_kinds(rules: Definitions) -> list[str]:
 def add_problems(jumps: pl.DataFrame, events: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
     """Add one true/false column per kind of event, `has_problem` and `is_flagged`.
 
-    A `has_` event keeps a jump out of the main rates. A `flag_` event, such as an adjusted
-    demerger, does not: the jump stays in and is only marked. The return compares day t with day
-    t-30, so the window is day t-29 to day t.
+    A `has_` event keeps a jump out of the main rates. A `flag_` event, a buyback, does not: the
+    jump stays in and is only marked. The return compares day t with day t-30, so the window is day
+    t-29 to day t.
     """
     problems = {f"has_{kind}": kind for kind in problem_kinds(rules)}
     flags = {f"flag_{kind}": kind for kind in rules.corporate_actions.flag_only}

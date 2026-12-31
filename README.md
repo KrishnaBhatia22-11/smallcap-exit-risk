@@ -25,7 +25,7 @@ prices. It never says that anybody manipulated a stock.
 | part | state |
 |---|---|
 | Download at a fixed version, with checksums | built |
-| Clean dataset, 2012 to 2026 | built. It matches its source. **Not finished:** the price check against another source. The years 2012 to 2020 are still unchecked |
+| Clean dataset, 2012 to 2026 | built. It matches its source. A script also compared it with NSE's files and Yahoo Finance, see `reports/price_audit.md` |
 | Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written and tested, version `1.1.0-rc1`. The outcome rules have never been run on real data |
 | List of jumps, 2012 to 2021 | built and checked: 3,634 jumps from 1,256 stocks. See `reports/phase3_jumps.md` |
 | Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |

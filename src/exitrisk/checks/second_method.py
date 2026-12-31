@@ -1,8 +1,8 @@
 """Find the jumps again, with other tools and other steps.
 
 This file must not import anything from the project. It reads the rule numbers from the YAML file
-itself, uses plain Python instead of polars, and follows docs/definitions.md, rules 5 to 8. The
-market return follows rule 6 of version 1.1.0.
+itself, uses plain Python instead of polars, and follows docs/definitions.md, rules 5 to 8, as they
+stand in version 1.1.0.
 """
 
 from dataclasses import dataclass, field
@@ -105,24 +105,33 @@ def market_by_day(
 def stock_jumps(
     stock: History, small: list[bool], market: dict[int, float | None], rule: dict[str, Any]
 ) -> list[tuple[int, float]]:
-    """List the jumps of one stock as day and excess return."""
-    back, level = rule["return_days"], rule["excess_threshold"] - rule["tolerance"]
-    known: list[tuple[int, float]] = []
+    """Rules 7 and 8: list the jumps of one stock as day and excess return.
+
+    A stock is in a jump on a day if its own return and its excess return are both high enough. Days
+    without a trade, and days without a market return, say nothing.
+    """
+    back, noise = rule["return_days"], rule["tolerance"]
+    excess: dict[int, float] = {}
+    in_jump: dict[int, bool] = {}
     for i in range(back, len(stock.traded)):
         typical = market[stock.first + i]
-        if stock.traded[i] and typical is not None:
-            known.append((i, stock.adjusted[i] / stock.adjusted[i - back] - 1 - typical))
-    found: list[tuple[int, float]] = []
-    for i, excess in known:
-        if excess < level or not small[i - rule["eligibility_lag_days"]]:
+        if not stock.traded[i] or typical is None:
+            continue
+        own = stock.adjusted[i] / stock.adjusted[i - back] - 1
+        excess[i] = own - typical
+        in_jump[i] = (
+            own + noise >= rule["own_threshold"] and excess[i] + noise >= rule["excess_threshold"]
+        )
+    found: list[int] = []
+    for i, inside in in_jump.items():
+        if not inside or not small[i - rule["eligibility_lag_days"]]:
             continue
         if found:
-            last = found[-1][0]
-            cooled = any(last < j < i and other < level for j, other in known)
-            if i - last < rule["wait_days"] or not cooled:
+            between = [in_jump[j] for j in range(found[-1] + 1, i) if j in in_jump]
+            if i - found[-1] < rule["wait_days"] or all(between):
                 continue
-        found.append((i, excess))
-    return [(stock.first + i, excess) for i, excess in found]
+        found.append(i)
+    return [(stock.first + i, excess[i]) for i in found]
 
 
 def recount(files: list[Path], rules_file: Path, until: date) -> Recount:

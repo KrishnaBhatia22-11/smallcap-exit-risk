@@ -9,7 +9,7 @@ import pytest
 
 from exitrisk.clean.calendar import fill_no_trade_days, trading_calendar
 from exitrisk.config import Definitions, load_definitions
-from exitrisk.jumps.detect import daily_measures, excess_returns, find_jumps, jump_days
+from exitrisk.jumps.detect import daily_measures, excess_returns, jump_days, jumps_in
 from exitrisk.jumps.limits import limit_flags
 from exitrisk.jumps.market import market_returns
 from exitrisk.jumps.periods import first_possible_jump_day, jump_period, period_table
@@ -300,21 +300,75 @@ def test_no_trade_day_is_never_locked() -> None:
 # --- Jumps ----------------------------------------------------------------------------------------
 
 
-def jumps(excess: Sequence[float | None], **changes: list[bool]) -> list[int]:
+def jumps(
+    excess: Sequence[float | None],
+    own: Sequence[float | None] | None = None,
+    threshold: float = RULES.jump.excess_threshold,
+    **changes: list[bool],
+) -> list[int]:
+    """The jump days of one stock. Without `own`, the stock itself rose a lot every day."""
     count = len(excess)
-    return find_jumps(
-        excess,
-        changes.get("traded", [True] * count),
-        changes.get("eligible", [True] * count),
-        RULES.jump.excess_threshold,
-        RULES,
+    table = pl.DataFrame(
+        {
+            "stock_id": ["A"] * count,
+            "date": weekdays(count),
+            "day": list(range(count)),
+            "traded": changes.get("traded", [True] * count),
+            "eligible": changes.get("eligible", [True] * count),
+            "stock_return": pl.Series([9.0] * count if own is None else own, dtype=pl.Float64),
+            "excess_return": pl.Series(excess, dtype=pl.Float64),
+        }
     )
+    found: list[int] = jumps_in(table, RULES, threshold)["day"].to_list()
+    return found
 
 
 def test_clear_jump_and_one_just_below() -> None:
     assert jumps([0.1, 0.2, 0.8, 0.2]) == [2]
     assert jumps([0.1, 0.2, 0.4999, 0.2]) == []
     assert jumps([0.1, 0.5, 0.2]) == [1]  # Exactly 0.50 counts.
+
+
+@pytest.mark.parametrize(
+    ("own", "excess", "expected"),
+    [
+        (0.5, 0.5, True),
+        (0.4999, 0.9, False),  # The market fell, but the stock itself rose less than half.
+        (0.9, 0.4999, False),  # The stock rose, but so did the market.
+        (0.5 - 1e-12, 0.5 - 1e-12, True),  # Computer noise does not decide.
+    ],
+)
+def test_a_jump_needs_both_returns(own: float, excess: float, expected: bool) -> None:
+    assert jumps([0.0, excess], [0.0, own]) == ([1] if expected else [])
+
+
+def test_the_own_return_stays_at_its_line_in_the_other_jump_runs() -> None:
+    assert jumps([0.0, 0.45], [0.0, 0.45], threshold=0.40) == []
+    assert jumps([0.0, 0.45], [0.0, 0.50], threshold=0.40) == [1]
+    assert jumps([0.0, 0.70], [0.0, 0.90], threshold=0.75) == []
+
+
+def test_either_return_ends_the_rise() -> None:
+    high = [0.9] + [0.6] * 99
+    dip = [0.9] + [0.6] * 30 + [0.4] + [0.6] * 68
+    assert jumps(high, high) == [0]
+    assert jumps(dip, high) == [0, 61]
+    assert jumps(high, dip) == [0, 61]
+
+
+def test_a_day_with_an_unknown_market_does_not_end_the_rise() -> None:
+    excess = [0.9] + [0.6] * 30 + [None] + [0.6] * 68
+    own = [0.9] + [0.6] * 30 + [0.4] + [0.6] * 68
+    assert jumps(excess, own) == [0]
+
+
+def test_a_stock_that_only_beats_a_falling_market_does_not_jump() -> None:
+    days = weekdays(100)
+    fallen = [50.0] * 95 + [35.0] * 5  # The market loses 30%.
+    quiet = [price_rows(days, fallen, f"QUIET{n}") for n in range(30)]
+    some = price_rows(days, [10.0] * 95 + [14.9] * 5, "A")  # Up 49%, so 79% above the market.
+    enough = price_rows(days, [10.0] * 95 + [15.0] * 5, "B")
+    assert run_detection(pl.concat([*quiet, some, enough])) == {("B", days[95])}
 
 
 def test_one_long_rise_is_a_single_jump() -> None:

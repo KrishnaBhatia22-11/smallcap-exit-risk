@@ -39,6 +39,16 @@ SUNDAY = date(2012, 11, 11)  # Only a fund traded.
 
 Row = tuple[date, str, str, float, float]
 
+DOUBTFUL = pl.DataFrame(
+    {
+        "symbol": ["MKT", "BRK"],
+        "isin": [MARKET, BROKEN],
+        "date": [DAYS[33], DAYS[80]],
+        "type": ["missing dividend", "wrong ratio"],
+        "evidence": ["made up", "made up"],
+    }
+)
+
 
 def stock(symbol: str, isin: str, numbers: range, price: float, factor: float = 1.0) -> list[Row]:
     return [(DAYS[number], symbol, isin, price, factor) for number in numbers]
@@ -171,7 +181,7 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture(scope="module")
 def built(raw_dir: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("processed")
-    build_panel(CONFIG, RULES, raw_dir, out)
+    build_panel(CONFIG, RULES, raw_dir, out, DOUBTFUL)
     return out
 
 
@@ -267,6 +277,22 @@ def test_limit_is_unknown_on_ex_dates_and_moves_to_the_next_trade(panel: pl.Data
     )
 
 
+def test_doubtful_days_are_saved_and_say_if_they_were_a_break_already(built: Path) -> None:
+    doubtful = pl.read_parquet(built / "doubtful_days.parquet")
+    assert doubtful.columns == ["stock_id", "date", "day", "type", "already_a_break"]
+    assert doubtful.drop("day").rows() == [
+        (BROKEN, DAYS[80], "wrong ratio", True),
+        (MARKET, DAYS[33], "missing dividend", False),
+    ]
+
+
+def test_a_doubtful_day_changes_no_price(built: Path, raw_dir: Path, tmp_path: Path) -> None:
+    build_panel(CONFIG, RULES, raw_dir, tmp_path, DOUBTFUL.clear())
+    for name in ("panel/panel_2012.parquet", "panel/panel_2013.parquet", "stocks.parquet"):
+        assert (built / name).read_bytes() == (tmp_path / name).read_bytes()
+    assert (built / "events.parquet").read_bytes() != (tmp_path / "events.parquet").read_bytes()
+
+
 def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
     events = pl.read_parquet(built / "events.parquet")
     assert events.select("stock_id", "date", "kind").rows() == [
@@ -277,7 +303,8 @@ def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
         (REUSE_1, DAYS[55], "merger"),  # After the last trade on day 49, so it must be kept.
         (LEFTOVER, DAYS[100], "adjusted_demerger"),
         (LEFTOVER, DAYS[100], "price_break"),
-        (BROKEN, DAYS[80], "price_break"),
+        (BROKEN, DAYS[80], "price_break"),  # Also on the list of doubtful days, but counted once.
+        (MARKET, DAYS[33], "price_break"),  # Only on the list of doubtful days.
     ]
 
 
@@ -309,7 +336,7 @@ def test_last_trade_is_recorded_without_a_judgement(built: Path) -> None:
 
 
 def test_building_twice_gives_identical_files(built: Path, raw_dir: Path, tmp_path: Path) -> None:
-    build_panel(CONFIG, RULES, raw_dir, tmp_path)
+    build_panel(CONFIG, RULES, raw_dir, tmp_path, DOUBTFUL)
 
     def digests(folder: Path) -> dict[str, str]:
         return {
@@ -318,14 +345,14 @@ def test_building_twice_gives_identical_files(built: Path, raw_dir: Path, tmp_pa
         }
 
     assert digests(tmp_path) == digests(built)
-    assert len(digests(built)) == 6
+    assert len(digests(built)) == 7
 
 
 def test_checks_pass_on_a_good_panel_and_fail_on_a_damaged_one(
     built: Path, raw_dir: Path, tmp_path: Path
 ) -> None:
     assert check_panel(CONFIG, RULES, raw_dir, built)["problems"].sum() == 0
-    build_panel(CONFIG, RULES, raw_dir, tmp_path)
+    build_panel(CONFIG, RULES, raw_dir, tmp_path, DOUBTFUL)
     target = tmp_path / "panel" / "panel_2013.parquet"
     pl.read_parquet(target)[1:].write_parquet(target)
     assert check_panel(CONFIG, RULES, raw_dir, tmp_path)["problems"].sum() > 0

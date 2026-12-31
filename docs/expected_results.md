@@ -157,6 +157,43 @@ All reasons above still hold. Two are new:
 - More than 20% of the jumps rose less than 50% themselves.
 - The old rule, worked out again, does not give the list of the first run.
 
+## Phase 3 a last time, with rules version 1.1.0-rc2
+
+Written on 2026-12-31, **after the runs with 1.0.0 and 1.1.0-rc1, and before the first run with 1.1.0-rc2**.
+
+**What we had seen when we wrote this:** both older jump lists and all their counts, and the results of a price check
+that another program had made. We knew that 418 of the 3,634 jumps of rc1 had risen less than 50% themselves, so
+3,216 had risen enough. We knew that 3 jumps had an adjusted demerger inside their 30 days. **What we had not seen:**
+the new list, and any outcome. No entry, crash, trapped case, exit or stop has been calculated.
+
+**What the three changes should do.** The own return can only make it harder to be in a jump. So most of the 418
+leave. Some of these stocks go on rising and reach 50% a few days later, so they join on another day. The doubtful
+days and the demergers change no jump. They only move a few jumps out of the main results.
+
+| question | guess | how sure | reason |
+|---|---|---|---|
+| Jumps in train and tune | 3,280 to 3,450 | medium | 3,216, plus some that reach 50% some days later |
+| Jumps in train | 2,230 to 2,370 | medium | 2,205 of the old ones had risen enough |
+| Jumps in tune | 1,020 to 1,100 | medium | 1,011 of the old ones had risen enough |
+| Jumps in test | 1,850 to 2,050 | low | The old number less 3% to 12%, as in train and tune |
+| Different stocks in train and tune | 1,190 to 1,250 | medium | It was 1,256. Most stocks that lose a jump have another |
+| Busiest year | 2020 | medium | It loses about 60 jumps, but should stay ahead of 2014 |
+| Jumps with heavy activity, at 3 times | 41% to 47% | medium | It was 42.4%. The jumps that leave rose less, so they were probably quieter |
+| Jumps with at least one match | 98% to 100% | high | It was 99.4%, and the matching rule is the same |
+| Jumps since July 2014 under Rs 10 | 4% to 7% | medium | It was 5.2% |
+| Jumps in the busiest 3 months | 6% to 9% | low | It was 7.7%. April 2020 was one of them and loses many |
+| Jumps that are seen late | 3% to 5% | medium | It was 3.7% |
+| Jumps with a doubtful day in their 30 days | 1 to 8 jumps | low | 67 of these days lie before 2022, and jumps are rare |
+| Jumps with a demerger in their 30 days | 2 to 5 jumps | medium | It was 3 |
+
+## What would make us distrust the last jump list
+
+All reasons above still hold. Three are new:
+
+- Any jump of the last list rose less than 50% itself.
+- The list of version 1.1.0-rc1, worked out again, does not give the list of its first run.
+- More than 5% of the jumps have a doubtful day or a demerger inside their 30 days.
+
 ## Sensitivity runs
 
 All seven will be reported, whatever they show.
@@ -176,14 +213,16 @@ All seven will be reported, whatever they show.
 | version | what changes |
 |---|---|
 | main | corporate-action and price-break exclusions apply |
-| with corporate actions | jumps with an unadjusted demerger, a rights issue or a merger are put back |
-| with price breaks | jumps with an unexplained price break are put back |
+| with corporate actions | jumps with a demerger, a rights issue or a merger are put back |
+| with demergers | only jumps with a demerger are put back |
+| with price breaks | jumps with a price break or a doubtful day are put back |
 | with all excluded | jumps left out for either reason are put back |
-| without any demerger | jumps with an adjusted demerger are also left out |
+| without late jumps | jumps that are seen late are also left out (rule 26) |
+| without cheap locked days | jumps that are heavy only through cheap locked days are also left out (rule 26) |
 | stopped counts as crash | every stopped stock counts as a crash, with and without mass stops |
 | trapped with weekly stocks | weekly-trading windows are put back |
 | trapped without silent windows | the literal reading of the weekly rule |
-| trapped before July 2014 | the early jumps, never mixed with the main trapped rate |
+| trapped before July 2014, and under Rs 10 | shown apart, never mixed with the main trapped rate |
 
 ## Results
 

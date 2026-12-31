@@ -1,6 +1,6 @@
 # Every number the study rules use. The rules are explained in docs/definitions.md.
 # A "day" always means a trading day unless the name says calendar days.
-version: 1.1.0-rc1
+version: 1.1.0-rc2
 
 security:
   # Where to look in the ISIN, counting from 0.
@@ -31,7 +31,8 @@ market_return:            # The days and the list are those of the jump rule: fr
 jump:
   return_days: 30
   eligibility_lag_days: 30
-  excess_threshold: 0.50
+  own_threshold: 0.50     # The stock's own return. It is the same in every sensitivity run.
+  excess_threshold: 0.50  # Its return minus the market's. Both must be reached.
   wait_days: 61
 
 price_limit:
@@ -62,10 +63,15 @@ weekly_trading:
 price_break:
   ratio: 1.5
   leftover_ratio: 1.25    # After an adjusted action, a step above this is a break too.
+  # Days on which a price check found a likely error on our side. Each one is a break. No price changes.
+  doubtful_days:
+    file: config/doubtful_days_v1.csv
+    rows: 134
+    sha256: 25897a1cb0bbd6fa11eb010f5a66763572871328a538352026a5ecc3b17f892b
 
 corporate_actions:
-  exclude: [unadjusted_demerger, unclear_demerger, rights, merger]
-  flag_only: [adjusted_demerger, buyback]
+  exclude: [adjusted_demerger, unadjusted_demerger, unclear_demerger, rights, merger]
+  flag_only: [buyback]
 
 activity:                 # Known on the jump day, so it may be a feature.
   baseline_days: 60       # t-89 to t-30.

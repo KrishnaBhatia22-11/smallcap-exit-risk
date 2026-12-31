@@ -78,27 +78,16 @@ def adjusted_inside(
     )
 
 
-def sure_locked_jumps(
-    jumps: pl.DataFrame, table: pl.DataFrame, rules: Definitions
-) -> tuple[int, int, dict[str, int]]:
+def sure_locked_jumps(jumps: pl.DataFrame, rules: Definitions) -> tuple[int, int, dict[str, int]]:
     """Count jumps with enough upper-locked days, and how much rests on doubtful ones.
 
     Given are all such jumps, those that keep enough locked days without the days under Rs 10, and
     those that count as heavy only because of locked days under Rs 10, by group for trapped results.
     """
-    days, need = rules.jump.return_days, rules.activity.upper_locked_days
-    sure = (pl.col("upper_locked") & ~pl.col("locked_low_confidence")).cast(pl.Int64)
-    counted = (
-        table.sort("stock_id", "date")
-        .with_columns(sure=sure.rolling_sum(days, min_samples=1).over("stock_id"))
-        .select("stock_id", "day", "sure")
-    )
-    locked = jumps.filter(pl.col("heavy_by_locked_days")).join(counted, on=["stock_id", "day"])
-    enough = pl.col("sure") >= need
-    level = rules.activity.turnover_multiple - rules.numeric.comparison_tolerance
-    busy = (pl.col("turnover_multiple") >= level).fill_null(False)
-    only = locked.filter(~enough & ~busy).group_by("result_group").len().sort("result_group")
-    return locked.height, locked.filter(enough).height, dict(only.iter_rows())
+    locked = jumps.filter(pl.col("heavy_by_locked_days"))
+    enough = locked.filter(pl.col("sure_locked_days") >= rules.activity.upper_locked_days)
+    only = jumps.filter("heavy_only_cheap_locks").group_by("result_group").len()
+    return locked.height, enough.height, dict(only.sort("result_group").iter_rows())
 
 
 def started_cheap(jumps: pl.DataFrame, table: pl.DataFrame, rules: Definitions) -> int:

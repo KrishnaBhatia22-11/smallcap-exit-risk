@@ -11,6 +11,7 @@ Turns the source files into one clean table. The columns are explained in `docs/
 | `corporate.py` | matches actions to stocks and checks if the prices were adjusted |
 | `actions.py` | finds the day an action reaches the price, and days with an unknown price limit |
 | `breaks.py` | flags price steps that no adjustment explains |
+| `doubtful.py` | reads the list of doubtful days, refuses a changed list, and finds the stock of each day |
 | `stops.py` | labels how each history ends. It uses the future, so it is never a feature |
 | `build.py` | runs all of this one year at a time and writes the files |
 | `verify.py` | compares the result with the source and picks rows for the manual check |

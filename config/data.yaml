@@ -98,6 +98,7 @@ jumps:
     frequent_stocks: 0.10
     fake_limits: 0.3333         # At this share or above. The first report left this sign out.
     own_rise: 0.20
+    doubtful_or_demerger: 0.05  # New for 1.1.0-rc2.
 
   # Our guesses, low and high. The reasons are in docs/expected_results.md. This first list was
   # written before the first real run and is never changed.
@@ -125,3 +126,19 @@ jumps:
     matched_share: [0.97, 1.0]
     cheap_share: [0.04, 0.09]
     busiest_months_share: [0.10, 0.18]
+
+  # Written after the runs of 1.0.0 and 1.1.0-rc1, and before the first run of 1.1.0-rc2.
+  last_guesses:
+    open_jumps: [3280, 3450]
+    train_jumps: [2230, 2370]
+    tune_jumps: [1020, 1100]
+    test_jumps: [1850, 2050]
+    open_stocks: [1190, 1250]
+    busiest_year: [2020, 2020]
+    heavy_share: [0.41, 0.47]
+    matched_share: [0.98, 1.0]
+    cheap_share: [0.04, 0.07]
+    busiest_months_share: [0.06, 0.09]
+    late_share: [0.03, 0.05]
+    doubtful_jumps: [1, 8]
+    demerger_jumps: [2, 5]

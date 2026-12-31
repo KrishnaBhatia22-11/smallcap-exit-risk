@@ -4,7 +4,7 @@ This file records a comparison that the owner reported. It was not made by a com
 `phase2_manual_check.csv`, was not changed.
 
 **In one line:** 10 of the 20 rows were compared with public price pages. Nine match, and one has a likely
-explanation. **The training years, 2012 to 2019, are not checked at all.**
+explanation. The rows of 2012 to 2020 were checked later. See the end of this page.
 
 ## Who did it, and how
 
@@ -51,22 +51,7 @@ Our own price for that day is the raw price, as it should be.
 What it means for the study: our prices are not adjusted for rights issues. That is known. A jump with a rights
 issue inside its 30 days is marked and stays out of the main rates.
 
-## Still open
+## The other ten rows
 
-These 10 rows are **not checked**. This must be done **before Phase 4 starts**.
-
-| date | symbol | period |
-|---|---|---|
-| 2012-01-06 | ADORWELD | train |
-| 2013-09-02 | SHILPI | train |
-| 2014-05-22 | WELSPUNIND | train |
-| 2015-02-02 | GOLDENTOBC | train |
-| 2016-06-10 | PARABDRUGS | train |
-| 2016-10-30 | LLOYDELENG | train |
-| 2017-04-07 | AIFL | train |
-| 2018-03-06 | MERCK | train |
-| 2019-02-27 | HONAUT | train |
-| 2020-01-08 | ADANIGAS | tune |
-
-All checked rows are from 2021 or later. Nobody may say that the prices of the training years were checked
-against another source.
+These rows, from 2012 to 2020, were compared later by a script. Eight match, and SHILPI (2013-09-02) and LLOYDELENG
+(2016-10-30) were not found in the other sources. The owner closed the check. See `price_audit.md`.

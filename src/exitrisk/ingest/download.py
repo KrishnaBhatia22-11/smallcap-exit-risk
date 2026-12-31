@@ -112,6 +112,7 @@ class JumpCheckSettings(BaseModel):
     distrust: dict[str, float]
     guesses: dict[str, tuple[float, float]]
     new_guesses: dict[str, tuple[float, float]]
+    last_guesses: dict[str, tuple[float, float]]
 
 
 class DataConfig(BaseModel):
