@@ -36,6 +36,19 @@ def test_numbers_are_the_approved_ones() -> None:
     assert rules.price_break.ratio == 1.5
     assert rules.periods.drop_last_days == 95
     assert rules.sensitivity.window_days == [30, 60, 90]
+    assert rules.sensitivity.excess_threshold == [0.40, 0.50, 0.75]
+    assert rules.sensitivity.crash_fall == [0.30, 0.40, 0.50]
+    assert [(p.name, str(p.start), str(p.end)) for p in rules.periods.list] == [
+        ("train", "2012-01-01", "2019-12-31"),
+        ("tune", "2020-01-01", "2021-12-31"),
+        ("test", "2022-01-01", "None"),
+    ]
+
+
+def test_misspelled_event_name_is_refused(raw: dict[str, Any]) -> None:
+    raw["corporate_actions"]["exclude"] = ["right"]
+    with pytest.raises(ValidationError, match="exclude"):
+        Definitions.model_validate(raw)
 
 
 def test_unknown_key_is_refused(raw: dict[str, Any]) -> None:

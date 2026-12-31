@@ -20,6 +20,8 @@ def fill_no_trade_days(rows: pl.DataFrame, calendar: pl.DataFrame) -> pl.DataFra
     Added rows have traded = False, volume 0 and no raw prices. They carry the last adjusted
     close and the last raw close forward. Only past values are used.
     """
+    if rows.select("stock_id", "date").is_duplicated().any():
+        raise ValueError("a stock has more than one row on the same day")
     spans = rows.group_by("stock_id").agg(
         pl.col("date").min().alias("first"), pl.col("date").max().alias("last")
     )

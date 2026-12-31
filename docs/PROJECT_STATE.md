@@ -12,9 +12,9 @@ investment advice.
 
 | item | value |
 |---|---|
-| current phase | Phase 0, finished; waiting for the owner's review |
-| last gate | Phase 0: passed. The data can be used, with the open problems below |
-| next phase | Phase 1, lock definitions. **Not started. Needs approval.** |
+| current phase | Phase 2, build the clean dataset (approved in advance by the owner) |
+| last gate | Phase 1: passed. Tag `definitions-v1-rc1`. The rules are not locked until the owner reviews them |
+| next phase | Phase 3. **Not approved** |
 
 ## Exact next step
 

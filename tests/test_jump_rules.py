@@ -47,6 +47,13 @@ def test_needs_45_traded_days_in_the_last_60_counting_today() -> None:
     assert small(too_few)[59] is False
 
 
+def test_trades_from_61_days_ago_do_not_count() -> None:
+    # 45 traded days in the last 61, but only 44 in the last 60.
+    closes = [10.0] * 45 + [None] * 15 + [10.0]
+    assert small([10.0, *closes[1:]])[60] is True  # Days 1 to 60 hold 45 trades.
+    assert small([10.0] * 44 + [None] * 16 + [10.0])[60] is False  # Days 1 to 60 hold 44.
+
+
 def test_raw_close_must_be_5_rupees_or_more() -> None:
     assert small([10.0] * 59 + [5.0])[59] is True
     assert small([10.0] * 59 + [4.99])[59] is False
@@ -64,6 +71,17 @@ def test_top_list_member_or_unknown_list_is_not_small() -> None:
 
 def test_fund_is_never_small() -> None:
     assert small([10.0] * 60, company=False)[59] is False
+
+
+def test_missing_security_type_is_an_error() -> None:
+    days = weekdays(3)
+    rows = price_rows(days, [10.0, None, 10.0])
+    other = price_rows(days, [10.0] * 3, "M")
+    panel = fill_no_trade_days(pl.concat([rows, other]), trading_calendar(other)).with_columns(
+        is_company=pl.when(pl.col("traded")).then(True), in_top_list=pl.lit(False)
+    )
+    with pytest.raises(ValueError, match="is_company"):
+        small_stock_flags(panel, RULES)
 
 
 # --- Market return --------------------------------------------------------------------------------
@@ -110,6 +128,14 @@ def test_market_return_needs_a_trade_on_both_days() -> None:
     assert result[1:] == [pytest.approx(0.0), pytest.approx(0.10)]
 
 
+def test_market_return_leaves_out_a_stock_that_did_not_trade_today() -> None:
+    panel = flat_panel(
+        {"A": [100.0, 110.0, 110.0], "B": [100.0, None, 100.0]},
+        {name: [True] * 3 for name in "AB"},
+    )
+    assert market_returns(panel, RULES)["market_return"].to_list()[1] == pytest.approx(0.10)
+
+
 def test_market_return_is_unknown_without_any_small_stock() -> None:
     panel = flat_panel({"A": [100.0, 110.0]}, {"A": [False, False]})
     assert market_returns(panel, RULES)["market_return"].to_list() == [None, None]
@@ -144,9 +170,14 @@ def test_each_limit_is_recognised(close: float, level: float) -> None:
 
 def test_tolerance_is_five_paise_or_a_tenth_of_a_percent_if_larger() -> None:
     assert limits(20.0, 21.05, 21.05, 21.05)["limit_level"] == pytest.approx(0.05)  # Rs 0.05 off.
-    assert limits(20.0, 21.06, 21.06, 21.06)["limit_level"] is None
+    assert limits(20.0, 21.051, 21.051, 21.051)["limit_level"] is None
     assert limits(1000.0, 1051, 1051, 1051)["limit_level"] == pytest.approx(0.05)  # 0.1% off.
     assert limits(1000.0, 1051.1, 1051.1, 1051.1)["limit_level"] is None
+
+
+def test_nearest_limit_is_used_when_two_match() -> None:
+    # At Rs 2 the 2% limit is 2.04 and the 5% limit is 2.10. Both are within Rs 0.05 of 2.09.
+    assert limits(2.0, 2.09, 2.09, 2.09)["limit_level"] == pytest.approx(0.05)
 
 
 def test_upper_and_lower_locked_days() -> None:
@@ -169,7 +200,8 @@ def test_unknown_limit_is_never_locked() -> None:
 
 def test_locked_day_under_10_rupees_is_low_confidence() -> None:
     assert limits(9.5, 9.98, 9.98, 9.98)["locked_low_confidence"] is True
-    assert limits(100.0, 105.0, 105.0, 105.0)["locked_low_confidence"] is False
+    assert limits(9.52, 9.99, 9.99, 9.99)["locked_low_confidence"] is True
+    assert limits(9.52, 10.0, 10.0, 10.0)["locked_low_confidence"] is False
 
 
 def test_no_trade_day_is_never_locked() -> None:
@@ -361,3 +393,9 @@ def test_periods_drop_the_last_95_trading_days() -> None:
     test = table.filter(pl.col("period") == "test").row(0, named=True)
     assert test["last_day"] == 1399  # The last period runs to the end of the dataset.
     assert jump_period(1399, table) == ("test", False)
+
+
+def test_calendar_that_starts_before_the_study_is_refused() -> None:
+    calendar = pl.DataFrame({"day": [0, 1], "date": [date(2011, 12, 30), date(2012, 1, 2)]})
+    with pytest.raises(ValueError, match="before the study"):
+        period_table(calendar, RULES)

@@ -15,6 +15,8 @@ def first_possible_jump_day(rules: Definitions) -> int:
 
 def period_table(calendar: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
     """Give each period its first day, last day and last usable jump day, as day numbers."""
+    if not calendar.is_empty() and calendar["date"][0] < rules.periods.list[0].start:
+        raise ValueError("the calendar starts before the study does")
     rows = []
     for period in rules.periods.list:
         inside = calendar.filter(pl.col("date") >= period.start)

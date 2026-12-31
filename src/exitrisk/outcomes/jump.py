@@ -17,7 +17,11 @@ from exitrisk.outcomes.weekly import find_weekly
 
 @dataclass(frozen=True)
 class JumpOutcome:
-    """Everything known about one jump. Outcomes are None unless the status is 'complete'."""
+    """Everything known about one jump.
+
+    Outcomes are None unless the status is 'complete'. The one exception is `stopped`, which is
+    also given for a jump that could not be entered, so that vanished stocks are never lost.
+    """
 
     jump_day: int
     status: str
@@ -28,6 +32,7 @@ class JumpOutcome:
     crash_day: int | None = None
     trapped: bool | None = None
     trapped_depends_on_silent_tail: bool | None = None
+    trapped_depends_on_low_confidence: bool | None = None
     no_trade_only_run: bool | None = None
     stopped: str | None = None
     silent_days_at_end: int | None = None
@@ -51,7 +56,13 @@ def evaluate_jump(
     status, entry = find_entry(path, jump_day, rules)
     if entry is None:
         last_try = jump_day + rules.entry.max_wait_days
-        return JumpOutcome(jump_day, status, find_exclusions(jump_day, last_try, events, rules))
+        exclusions = find_exclusions(jump_day, last_try, events, rules)
+        if status == "incomplete":
+            return JumpOutcome(jump_day, status, exclusions)
+        stopped, silent_days = stop_status(path, jump_day + 1, last_try, rules)
+        return JumpOutcome(
+            jump_day, status, exclusions, stopped=stopped, silent_days_at_end=silent_days
+        )
     start, end = entry + 1, entry + window_days
     exclusions = find_exclusions(jump_day, end, events, rules)
     if end > path.last_market_day:
@@ -70,11 +81,13 @@ def evaluate_jump(
         crash_day=crashed_on,
         trapped=trapped.trapped,
         trapped_depends_on_silent_tail=trapped.depends_on_silent_tail,
+        trapped_depends_on_low_confidence=trapped.depends_on_low_confidence,
         no_trade_only_run=trapped.no_trade_only_run,
         stopped=stopped,
         silent_days_at_end=silent_days,
         exit=exit_gap(path, entry, end, rules),
-        weekly=weekly.weekly,
+        # A stock that stops for good stays in the main trapped rate.
+        weekly=weekly.weekly and stopped == "trading",
         weekly_or_silent=weekly.weekly_or_silent,
     )
 

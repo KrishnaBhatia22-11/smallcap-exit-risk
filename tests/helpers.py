@@ -27,6 +27,7 @@ def path(
     upper: Sequence[int] = (),
     lower: Sequence[int] = (),
     market_days: int | None = None,
+    low_confidence: Sequence[int] = (),
 ) -> StockPath:
     """Build one stock from day 0. None means no row that day. Prices are carried forward."""
     carried: list[float] = []
@@ -38,6 +39,7 @@ def path(
         traded=[close is not None for close in closes],
         upper_locked=[day in upper for day in range(len(closes))],
         lower_locked=[day in lower for day in range(len(closes))],
+        low_confidence=[day in low_confidence for day in range(len(closes))],
         market_days=len(closes) if market_days is None else market_days,
     )
 

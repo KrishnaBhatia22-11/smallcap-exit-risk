@@ -18,6 +18,7 @@ class StockPath:
     upper_locked: Sequence[bool]
     lower_locked: Sequence[bool]
     market_days: int
+    low_confidence: Sequence[bool] = ()
 
     @property
     def last_row_day(self) -> int:
@@ -44,6 +45,10 @@ class StockPath:
     def is_lower_locked(self, day: int) -> bool:
         """Say whether nobody could sell on a day."""
         return self._flag(self.lower_locked, day)
+
+    def is_low_confidence(self, day: int) -> bool:
+        """Say whether a locked day is doubtful because the price is very low."""
+        return self._flag(self.low_confidence, day)
 
     def price(self, day: int) -> float:
         """The adjusted close, carried forward over silent days."""

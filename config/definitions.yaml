@@ -54,7 +54,7 @@ weekly_trading:
   max_traded_days_per_week: 1
   weeks_in_a_row: 3
   min_market_days_in_week: 2    # A week with fewer market days in the window is skipped.
-  min_weeks_with_a_trade: 2     # Total silence is not weekly trading.
+  min_weeks_with_a_trade: 3     # Silence is not weekly trading, so silent weeks do not count here.
 
 price_break:
   ratio: 1.5

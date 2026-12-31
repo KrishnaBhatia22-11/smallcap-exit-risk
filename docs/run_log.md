@@ -19,3 +19,5 @@ approved Phase 1 and Phase 2 in advance.
 |---|---|---|
 | 2026-12-31 15:57 | Read all project files. Checked the handoff folder. Git is clean at d412627 | START_HERE.md and HANDOFF.md are not in the handoff folder, so they cannot be corrected |
 | 2026-12-31 16:04 | Phase 1: wrote config, loader and 131 rule test cases first (all failed: no code), then the rule functions. 165 tests pass | Real bug found by rereading: days with an unknown market return were removed before counting, so the 61-day wait was wrong. A failing test was added first, then the fix. One test helper forgot to adjust its prices; the helper was fixed, not the rule |
+| 2026-12-31 16:14 | Phase 1 self-review: fresh subagent as hostile reviewer, plus my own check that changed every config number by a little | My check: 7 numbers could change without a test noticing. Reviewer: 2 high, 5 medium and 6 low findings, listed in phase_01.md |
+| 2026-12-31 16:23 | Phase 1 gate passed: 199 tests, ruff, format and mypy clean. All review findings fixed or recorded | The first weekly rule (2 weeks) was wrong and was changed to 3; see open decision 1 |

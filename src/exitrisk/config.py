@@ -3,7 +3,7 @@
 from datetime import date
 from itertools import pairwise
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -13,6 +13,15 @@ DEFINITIONS_PATH = Path("config/definitions.yaml")
 Fraction = Annotated[float, Field(gt=0, lt=1)]
 Positive = Annotated[float, Field(gt=0)]
 Days = Annotated[int, Field(ge=1)]
+EventKind = Literal[
+    "adjusted_demerger",
+    "unadjusted_demerger",
+    "unclear_demerger",
+    "rights",
+    "merger",
+    "buyback",
+    "price_break",
+]
 
 
 class Section(BaseModel):
@@ -117,8 +126,8 @@ class PriceBreakRules(Section):
 class CorporateActionRules(Section):
     """Which actions keep a jump out of the main rates."""
 
-    exclude: list[str]
-    flag_only: list[str]
+    exclude: list[EventKind]
+    flag_only: list[EventKind]
 
 
 class Period(Section):

@@ -2,8 +2,9 @@
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import get_args
 
-from exitrisk.config import Definitions
+from exitrisk.config import Definitions, EventKind
 
 PRICE_BREAK = "price_break"
 
@@ -13,7 +14,12 @@ class StockEvent:
     """Something that happened to one stock on one trading day."""
 
     day: int
-    kind: str
+    kind: EventKind
+
+    def __post_init__(self) -> None:
+        """Refuse unknown names, because a misspelled event would quietly exclude nothing."""
+        if self.kind not in get_args(EventKind):
+            raise ValueError(f"Unknown event kind {self.kind!r}")
 
 
 @dataclass(frozen=True)

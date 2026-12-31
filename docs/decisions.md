@@ -21,3 +21,11 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2026-12-31 | Add `types-PyYAML` (approved) and a mypy exception for pyarrow | PyYAML has a types package; pyarrow ships none | Turn off strict checking |
 | 2026-12-31 | Run the GitHub checks on Windows | The project is built and used on Windows | Linux only |
 | 2026-12-31 | Use a GitHub no-reply address for this repo only | Commits store an email address forever | Use the personal address |
+| 2026-12-31 | Owner approved Phase 1 and 2 in advance and answered the open questions | Recorded at the top of `docs/phase1_approved_decisions.md` | Wait for each approval |
+| 2026-12-31 | Tag the rules `definitions-v1-rc1`, not `definitions-v1` | The owner must review them first | Lock them without review |
+| 2026-12-31 | One config file with a strict loader, and a test that finds numbers typed in rule code | A number in two places will one day differ | Trust ourselves to remember |
+| 2026-12-31 | Outcome rules work on one stock at a time in plain Python | Easy to read and test; there will be far fewer jumps than price rows | One large table expression |
+| 2026-12-31 | Weekly trading needs a trade in 3 weeks, and never applies to a stock that stops | Two reviews showed that looser rules hide the worst cases | The literal reading, reported separately |
+| 2026-12-31 | An identity link uses only what was known on the new ISIN's first day | A later row must not change an earlier jump | Compare the full histories of both ISINs |
+| 2026-12-31 | Event names come from a fixed list; anything else is an error | A misspelled name would quietly exclude nothing | Accept any text |
+| 2026-12-31 | Stop with an error on two rows for one stock and day, on a missing ISIN, or on a missing security type | A quiet mistake would shift every day count | Drop or guess |

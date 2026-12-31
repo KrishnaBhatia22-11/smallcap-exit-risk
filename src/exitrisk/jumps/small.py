@@ -11,6 +11,8 @@ def small_stock_flags(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
     All counts include the day itself and look only backwards. If no valid top-500 list exists on a
     day, membership is unknown and the stock is not small.
     """
+    if panel["is_company"].null_count():
+        raise ValueError("is_company is missing on some rows, for example on added no-trade days")
     limits = rules.small_stock
     history = pl.int_range(1, pl.len() + 1).over("stock_id")
     traded_days = (
