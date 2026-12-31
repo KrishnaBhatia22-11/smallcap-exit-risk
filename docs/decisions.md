@@ -38,3 +38,12 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2026-12-31 | List companies that come back under a new symbol and ISIN, whatever the gap | A reviewer found 49 that were listed nowhere | List only gaps up to 30 days |
 | 2026-12-31 | When ISIN and symbol point to two trading stocks, use the symbol | Two notices for DTIL carry another company's ISIN | Always trust the ISIN |
 | 2026-12-31 | Never overwrite the manual check file | It may hold the owner's notes | Write it again on each build |
+| 2026-12-31 | Owner answered open decisions 1 to 25; rules are now 1.0.0-rc3 | Each answer is written under its item in `docs/open_decisions.md` | Leave the rules as they were |
+| 2026-12-31 | Add a comparison group: up to 5 similar stocks per jump, matched on day t-30 | A crash rate means little without a normal rate beside it | Compare with all small stocks |
+| 2026-12-31 | Do not replace a match that is left out later | The reason lies after day t | Take the sixth-nearest stock |
+| 2026-12-31 | Add heavy activity and the pump-and-dump-like pattern | The owner asked for it. It is an outcome and never says manipulation | Leave it out |
+| 2026-12-31 | A test forbids `features/` from importing outcomes or rates | A rule on paper can be forgotten | Rely on care |
+| 2026-12-31 | Join a new symbol and ISIN only for companies, on the new ISIN's first day | The owner's rule; fund codes name the fund house | Join every kind of security |
+| 2026-12-31 | The jump date itself decides whether trapped results are main | Nobody can forget to pass the date later | A separate list of dates |
+| 2026-12-31 | Leave rows of sessions without a company out of the panel, and list them in the report | They are not trading days | Keep rows without a day number |
+| 2026-12-31 | Copy documents to `Project Files` on the Desktop | The owner asked for it | The old handoff folder |

@@ -487,6 +487,18 @@ def test_report_counts_the_data_and_never_overwrites_the_owners_notes(
     assert write_manual_check(rows.with_columns(symbol=pl.lit("X")), path).startswith("WARNING")
 
 
+def test_report_tables_have_a_fixed_order(built: Path, raw_dir: Path) -> None:
+    result = gather(CONFIG, RULES, raw_dir, built)
+    checks = check_panel(CONFIG, RULES, raw_dir, built)
+    first = build_report(CONFIG, RULES, result, checks, raw_dir, "none")
+    assert "| type | adjusted | not_adjusted | unclear |" in first
+    links = result.overview.links
+    for name in ("linked", "doubtful"):  # The order in which pairs were found must not matter.
+        object.__setattr__(links, name, getattr(links, name).reverse())
+    result.actions = result.actions.reverse()
+    assert build_report(CONFIG, RULES, result, checks, raw_dir, "none") == first
+
+
 def test_identities_do_not_depend_on_reading_the_data_year_by_year(raw_dir: Path) -> None:
     whole = pl.concat([rows for _, rows in read_prices(CONFIG, RULES, raw_dir)])
     expected = link_identities(identity_segments(whole), RULES, whole.select("isin", "date"))

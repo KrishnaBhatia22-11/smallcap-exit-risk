@@ -3,6 +3,10 @@
 Approved on 2026-12-31. Where this file differs from `docs/phases/phase_01_brief.md`, this file
 wins. Inside this file, "Owner's answers of 2026-12-31" wins over the older text below it.
 
+**Later answers win.** The owner answered decisions 1 to 25 and added the comparison group and the
+pump-and-dump-like pattern in Phase 2b. Those answers are in `docs/open_decisions.md`, and the rules as they
+are now are in `docs/definitions.md`.
+
 ## Owner's answers of 2026-12-31
 
 These answer the questions Phase 0 raised.

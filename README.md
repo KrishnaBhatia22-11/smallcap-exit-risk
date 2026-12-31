@@ -1,17 +1,29 @@
-# Small-Cap Exit Risk
+# Pump-and-Dump Risk Radar: A Machine Learning System for Estimating Crash and Exit Risk After Sharp Price Rises in Small Indian Stocks
+
+The repo keeps its short name, `smallcap-exit-risk`.
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
 holders even sell?
 
-This is a historical study with a planned live demo.
+This is a historical study with a planned live demo. The machine learning part comes in a later phase
+and is not built yet.
+
+**What "small" means here.** Small means *less traded*: a company share outside the monthly list of the
+500 most traded securities. We have no company size, so a big company that trades little can count as
+small. The full rule is in `docs/definitions.md`.
+
+**What "pump-and-dump" means here.** We look for price patterns that are *pump-and-dump-like*: a sharp,
+busy rise that ends in a crash or in days on which holders could not sell. That is a description of
+prices. It never says that anybody manipulated a stock.
 
 ## Status
 
 | phase | state |
 |---|---|
 | 0. Set up and check the data | done |
-| 1. Define and test the rules | done; waiting for the owner's review before they are locked |
+| 1. Define and test the rules | done; version `1.0.0-rc3`, waiting for the owner's approval before they are locked |
 | 2. Clean dataset, 2012 to 2026 | done, except the manual price check |
+| 2b. Finish the rules: owner's answers, comparison group, pattern | done |
 | 3 and later | not started |
 
 There are **no study results yet**. No jump, crash or trapped case has been counted. See

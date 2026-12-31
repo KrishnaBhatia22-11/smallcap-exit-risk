@@ -6,7 +6,7 @@ never committed. Building it twice gives identical files.
 | file | one row is | key |
 |---|---|---|
 | `panel/panel_YYYY.parquet` (one per year, 2012 to 2026) | one stock on one trading day | `stock_id`, `date` |
-| `calendar.parquet` | one trading day | `date` |
+| `calendar.parquet` | one trading day: a date on which at least one company traded | `date` |
 | `stocks.parquet` | one stock | `stock_id` |
 | `actions.parquet` | one corporate action from the source | none; the source can repeat a notice |
 | `events.parquet` | one event that can keep a jump out of the main rates | `stock_id`, `date`, `kind`, `ex_date` |
@@ -41,17 +41,17 @@ that the stock could not trade: the source may have left the row out.
 | `delivery_qty`, `delivery_pct` | number | shares really handed over. Empty for every BE and BZ row | empty |
 | `last_traded_date` | date | the trade before this one | empty |
 | `open_step` | number | adjusted open divided by the last adjusted close | empty |
-| `price_break` | true/false | `open_step` is at least 1.5, or at most 1/1.5 | false |
-| `limit_known` | true/false | false when a split, bonus, demerger or rights issue takes effect that day | filled |
+| `price_break` | true/false | `open_step` is at least 1.5, or at most 1/1.5. The complete list of breaks is in `events.parquet` | false |
+| `limit_known` | true/false | false when a split, bonus, demerger, rights issue or a dividend of 2% or more takes effect that day | filled |
 
 ## Calendar
 
 | column | meaning |
 |---|---|
-| `day`, `date` | number and date of the session |
+| `day`, `date` | number and date of the trading day |
 | `instruments`, `companies` | how many securities and company shares traded |
 | `turnover` | total rupees traded |
-| `company_session` | false if no company traded (only 2012-11-11) |
+| `company_session` | always true. Sessions without a company trade are left out: only 2012-11-11, with 14 fund rows |
 | `weekend` | Saturday or Sunday |
 | `turnover_share` | turnover divided by the middle value of the 21 sessions around it |
 | `short_session` | `turnover_share` is under 0.35 |
@@ -66,6 +66,9 @@ that the stock could not trade: the source may have left the row out.
 | `traded_days`, `no_trade_days` | real rows and added rows |
 | `silent_days_at_end` | trading days after its last trade. **Not** a sign of failure by itself |
 | `security_type` | as in the panel |
+| `later_stock_id` | the next stock with the same company code, if one starts after this one ends |
+| `stop_label` | `trading`, `came_back_later`, `stopped` (60 or more silent days) or `stop_unconfirmed` |
+| `mass_stop` | true if it is stopped and 10 or more companies share its last trade date |
 
 ## Actions
 
@@ -82,6 +85,8 @@ The source columns are kept. These were added:
 | `factor_change` | how much the adjustment factor really changed that day |
 | `expected_change`, `expected_together` | the change this action should cause, and all actions of that day together |
 | `status` | `adjusted`, `not_adjusted` or `unclear` |
+| `step_left` | the adjusted open divided by the last adjusted close on the effective date |
+| `leftover_break` | true if the action is `adjusted` but `step_left` is above 1.25 or below 1/1.25 |
 
 `status` is `adjusted` when the real change is within 1% of the expected one. Rights issues, buybacks,
 mergers and meetings are always `not_adjusted`, because the publisher never adjusts them.
@@ -94,13 +99,16 @@ mergers and meetings are always `not_adjusted`, because the publisher never adju
 | `kind` | `adjusted_demerger`, `unadjusted_demerger`, `unclear_demerger`, `rights`, `merger`, `buyback` or `price_break` |
 | `ex_date` | the official date; empty for a price break |
 
+A `price_break` event is a step of 1.5 times or more, or a `leftover_break`.
+
 If a stock never traded again, the event sits on the first trading day from its ex-date.
 
 ## Columns that know the future
 
 Never use these as an input to a rule or a model:
 
-- Everything in `stocks.parquet`. The last trade date and the latest name are only known later.
+- Everything in `stocks.parquet`. The last trade date, the stop labels and the latest name are only known
+  later.
 - `turnover_share` and `short_session` in the calendar. They look at days after the session.
 - `status` and `factor_change` in actions, before the action's effective date.
 - **The added rows themselves.** An added row exists only if the stock traded again later. On the day

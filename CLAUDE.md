@@ -1,6 +1,6 @@
 # Rules for this project
 
-Small-Cap Exit Risk is a historical study with a live demo. It is not a prediction service and
+Small-Cap Exit Risk, titled "Pump-and-Dump Risk Radar", is a historical study with a live demo. It is not a prediction service and
 not investment advice. Explain choices in simple words.
 
 ## Permanent rules
@@ -8,7 +8,9 @@ not investment advice. Explain choices in simple words.
 - At the start of every session, read `docs/PROJECT_STATE.md`.
 - One phase at a time. Never start the next phase without approval.
 - Show a plan before large changes.
-- Never use information from after the jump day in a feature.
+- Never use information from after the jump day in a feature. Stop labels and the
+  pump-and-dump-like pattern use the future.
+- Never say that a stock was manipulated.
 - Never drop stocks that stopped trading without recording them.
 - Never change locked definitions silently.
 - Never invent results. Write [X] for anything not measured.
@@ -54,3 +56,9 @@ Then stop.
 - If something fails, show the exact error. Never replace it with fake data.
 - Ask before adding any package.
 - Commit locally. Push only when asked.
+- Copy documents to the folder `Project Files` on the owner's Desktop, not to the old handoff folder.
+  Find the Desktop in PowerShell with `[Environment]::GetFolderPath('Desktop')`. Never write that path
+  in the repo. `1 Upload to new chat` holds the docs, phase `.md` files, data reports, the manual check
+  file, `definitions.yaml`, `MASTER_CONTEXT.docx` and `LATEST_HANDOFF.md`. `3 Word copies` holds the
+  phase `.docx` files. Never edit or replace the owner's `MASTER_CONTEXT.docx`, and delete nothing.
+- Never overwrite `reports/phase2_manual_check.csv`. The owner fills it in.

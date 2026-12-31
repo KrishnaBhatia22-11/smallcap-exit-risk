@@ -31,8 +31,8 @@ We also expect:
 - **The study is not reliable** if the main answer changes direction when excluded jumps are put back, or
   if it holds in only one of the three periods.
 
-We cannot claim that jumps *cause* crashes, or that jumps are riskier than other small stocks, because
-there is no comparison group yet. See decision 3 in `docs/open_decisions.md`.
+We cannot claim that jumps *cause* crashes. The comparison group can only show whether crashes are more
+common after jumps than for similar stocks.
 
 ## What we will always report
 
@@ -40,6 +40,38 @@ there is no comparison group yet. See decision 3 in `docs/open_decisions.md`.
   and in the rates.
 - Every rate with its number of jumps. With fewer than 30 jumps we will say it is too few to judge.
 - Train and tune first. The test period is opened once, after everything else is fixed.
+
+## Comparison group: what we expect
+
+Written on 2026-12-31, before any match was made on real data.
+
+| question | guess | how sure |
+|---|---|---|
+| Jumps with at least one match | 80% to 98% | low |
+| Crash rate of the matches | 2% to 8%, below the rate of the jumps | medium |
+| Trapped rate of the matches | below the rate of the jumps | medium |
+
+- **"Jumps are riskier than similar stocks"** is wrong if the jump rate is the same as or below the rate
+  of the matches.
+- We will not call a difference real if it changes direction between train and tune, or if fewer than 30
+  jumps are compared.
+- If many jumps have no match, the answer covers only the others. We will say how many are missing.
+- One reason to doubt a difference in advance: stocks that jump move more anyway. Matching on turnover and
+  price does not remove that.
+
+## Pump-and-dump-like pattern: what we expect
+
+| question | guess | how sure |
+|---|---|---|
+| Jumps with heavy activity, at 3 times | 40% to 75% | low |
+| Jumps with the pattern | 5% to 20% | low |
+| Bad endings after heavy activity against without | higher after heavy activity | low |
+
+- 2 times must give at least as many heavy jumps as 3 times, and 5 times at most as many. That is true by
+  definition, so it proves nothing.
+- **"Heavy activity goes with bad endings"** is wrong if the rate is the same or lower after heavy
+  activity.
+- Whatever the numbers show, we will not say that any stock was manipulated.
 
 ## Sensitivity runs
 
@@ -64,9 +96,10 @@ All seven will be reported, whatever they show.
 | with price breaks | jumps with an unexplained price break are put back |
 | with all excluded | jumps left out for either reason are put back |
 | without any demerger | jumps with an adjusted demerger are also left out |
-| stopped counts as crash | every stopped stock counts as a crash |
+| stopped counts as crash | every stopped stock counts as a crash, with and without mass stops |
 | trapped with weekly stocks | weekly-trading windows are put back |
 | trapped without silent windows | the literal reading of the weekly rule |
+| trapped before July 2014 | the early jumps, never mixed with the main trapped rate |
 
 ## Results
 

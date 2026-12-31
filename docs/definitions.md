@@ -1,7 +1,8 @@
 # Definitions
 
-Version `1.0.0-rc2`. **Not locked yet:** the owner must review these rules first. Every number lives
-in `config/definitions.yaml`. Choices made without the owner are in `docs/open_decisions.md`.
+Version `1.0.0-rc3`. **Not locked yet:** the owner approves the tag `definitions-v1` after a review. Every number lives
+in `config/definitions.yaml`. The owner's answers and the choices still open are in
+`docs/open_decisions.md`.
 
 Words used everywhere:
 
@@ -14,39 +15,44 @@ Words used everywhere:
 
 | rule | number | tests, in `tests/` |
 |---|---|---|
-| Trading calendar | none | `test_clean_rules.py`: `calendar_is_every_date` |
+| Trading calendar | 1 company trade | `test_clean_rules.py`: `calendar_is_every_date`, `needs_at_least_one_company`; `test_panel.py`: `session_without_companies` |
 | No-trade day | none | `test_clean_rules.py`: `no_trade_days_are_added_only`, `added_days_cannot_look` |
 | Security type | ISIN `INE` and `01` | `test_clean_rules.py`: `only_ordinary_shares` |
-| Stock identity | 30 calendar days | `test_clean_rules.py`: `new_symbol_under`, `new_isin_under`, `reused_symbol`, `already_traded_elsewhere`, `different_kind`, `company_code_is_seven`, `chain_of_split`, `changing_together`, `later_stray_row`, `deleting_the_future_never_changes_an_identity` |
+| Stock identity | 30 calendar days | `test_clean_rules.py`: `new_symbol_under`, `new_isin_under`, `reused_symbol`, `already_traded_elsewhere`, `different_kind`, `company_code_is_seven`, `chain_of_split`, `new_symbol_and_isin`, `funds_of_one_fund_house`, `two_fitting_old`, `two_new_stocks`, `still_trades`, `last_trade_before_the_new_isin`, `never_changes_a_join`, `later_stray_row`, `deleting_the_future_never_changes_an_identity` |
 | Small stock | 60, 45 of 60, Rs 5, top 500 | `test_jump_rules.py`: `history_needs_60`, `needs_45`, `raw_close_must`, `no_trade_day_uses`, `top_list_member`, `fund_is_never` |
-| Market return | list of day t-1 | `test_jump_rules.py`: four `market_return` tests |
+| Market return | list of day t-1, at least 30 stocks | `test_jump_rules.py`: all tests with `market_return` in the name |
 | Jump | 30 days, 0.50 | `test_jump_rules.py`: `clear_jump`, `no_jump_on_a_day`, `excess_is_stock`, `eligibility_is_checked`, `deleting_the_future` |
 | Next jump | 61 days and a fall below 0.50 | `test_jump_rules.py`: `one_long_rise`, `new_jump_after_61`, `needs_the_excess_to_fall`, `fall_on_a_no_trade`, `wait_counts` |
-| Price limit | 2, 5, 10, 20%; Rs 0.05 or 0.1% | `test_jump_rules.py`: `each_limit`, `tolerance_is`; `test_clean_rules.py`: `limit_is_unknown` |
+| Price limit | 2, 5, 10, 20%; Rs 0.05 or 0.1%; dividend of 2% | `test_jump_rules.py`: `each_limit`, `tolerance_is`; `test_clean_rules.py`: `limit_is_unknown` |
 | Locked day | under Rs 10 is low confidence | `test_jump_rules.py`: `upper_and_lower`, `not_locked_when`, `unknown_limit`, `under_10_rupees`, `no_trade_day_is_never` |
 | Entry | 5 days | `test_outcome_rules.py`: six `entry` tests |
 | Outcome window | 60 days | `test_outcome_rules.py`: `window_is_exactly_60` |
 | Crash | fall of 0.40 | `test_outcome_rules.py`: `crash_at_exactly`, `crash_outside`, `bonus_is_not_a_crash` |
-| Trapped | 3 days in a row | `test_outcome_rules.py`: `two_locked_days`, `locked_and_no_trade`, `only_no_trade_days`, `run_must_be_inside`, `depends_on_silence`, `trapped_days_start`, `low_confidence_locked` |
+| Trapped | 3 days in a row; main results from 2014-07-01 | `test_outcome_rules.py`: `two_locked_days`, `locked_and_no_trade`, `only_no_trade_days`, `run_must_be_inside`, `depends_on_silence`, `trapped_days_start`, `low_confidence_locked`, `jump_date_decides`, `early_jumps_count`, `early_exit_gaps` |
 | Exit gap | fall of 0.10 | `test_outcome_rules.py`: all tests with `exit` in the name |
-| Stopped trading | 60 silent days | `test_outcome_rules.py`: three `stopped` tests, `stops_trading_is_kept`, `stop_counts_only`, `vanishes_after_its_jump` |
+| Stopped trading | 60 silent days; mass stop from 10 companies | `test_outcome_rules.py`: all tests with `stop` in the name, `came_back_under`; `test_clean_rules.py`: `stop_labels`, `mass_stop` |
 | Weekly trading | 1 day a week, 3 weeks | `test_outcome_rules.py`: all tests with `weekly` in the name, `short_holiday_week`, `total_silence` |
-| Price break | 1.5 times | `test_clean_rules.py`: `price_break_starts`, `adjusted_bonus`, `small_dividend` |
+| Price break | 1.5 times; above 1.25 after an adjusted action | `test_clean_rules.py`: `price_break_starts`, `adjusted_bonus`, `small_dividend`, `large_step_left`; `test_panel.py`: `events_hold` |
 | Corporate actions | none | `test_outcome_rules.py`: `what_excludes`, `windows_for_exclusions`, `exclusions_cover`, `result_versions`, `two_reasons`, `unknown_event_name` |
 | Incomplete | 60-day window, 5 entry days | `test_outcome_rules.py`: `no_entry_yet`, `incomplete_and_not_enterable` |
 | Overlapping windows | none | `test_outcome_rules.py`: `overlapping_windows` |
 | Time periods | drop the last 95 days | `test_jump_rules.py`: `periods_drop`; `test_outcome_rules.py`: `end_of_a_period` |
 | First possible jump | the 90th trading day | `test_jump_rules.py`: `first_possible_jump` |
 | Sensitivity | 7 runs | `test_outcome_rules.py`: `seven_runs`, `crash_falls_mean` |
+| Comparison group | 5 matches, factor 2, 60 days | `test_comparison_rules.py`: all tests |
+| Heavy activity | 3 times (also 2 and 5), or 5 locked days in 30 | `test_pattern_rules.py`: the first ten tests |
+| Pump-and-dump-like pattern | none of its own | `test_pattern_rules.py`: the tests after the heading `The pattern` |
 
 ---
 
 ## 1. Trading calendar
 
-**Rule.** Every date on which anything traded in the dataset. The dates are numbered 0, 1, 2 and so
-on. "60 days" always means 60 steps in this list.
+**Rule.** Every date on which at least one company share traded. The dates are numbered 0, 1, 2 and so
+on. Short and weekend sessions stay if companies traded. A date on which only funds traded is not a
+trading day, and its rows are left out and counted. "60 days" always means 60 steps in this list.
 
-**Reason.** Weekends and holidays should not count as waiting time.
+**Reason.** Weekends and holidays should not count as waiting time, and neither should a session in
+which no company could trade.
 
 **Example.** Monday and Wednesday have trades and Tuesday is a holiday. Wednesday is one trading day
 after Monday.
@@ -83,8 +89,14 @@ ordinary-looking ISIN, so it is named in the config. Others could exist.
 
 **Rule.** Rows share one `stock_id` if they share an ISIN. A new ISIN under the same symbol is also
 the same stock if it starts at most 30 calendar days after the old one ended, has the same company
-code (the first 7 characters) and kind, and has never traded before. Everything else that looks like
-a link is listed as doubtful and is not linked. The `stock_id` is the first ISIN. A link uses only
+code (the first 7 characters) and kind, and has never traded before.
+
+A new ISIN under a **new symbol** is also the same stock if all of this is true: it is a company, the
+company code and kind match, the old stock's last trade was 1 to 30 calendar days earlier, the new ISIN
+never traded before, and exactly one old stock fits. If more than one old stock fits, or one old stock
+fits two new ones on the same day, nothing is joined.
+
+Everything else that looks like a link is listed as doubtful and is not linked. The `stock_id` is the first ISIN. A link uses only
 what was known on the first day of the new ISIN, so later rows can never change it. Rows without an
 ISIN are not guessed: they stop the build.
 
@@ -94,8 +106,9 @@ stopped trading.
 **Example.** Symbol AAA changes from `INE111A01011` to `INE111A01029` one day later: one stock. If
 AAA moves to `INE222B01011`, that is another company: two stocks.
 
-**Weakness.** A company that returns after more than 30 days with a new ISIN becomes a new stock, and
-the old one looks as if it stopped.
+**Weakness.** A company that returns after more than 30 days with a new ISIN becomes a new stock. The
+old one is labelled "came back later" (rule 16). Joined companies often restructured while they were
+away, so the first price after the join can be a large step that is not a gain or a loss.
 
 ## 5. Small stock on a day
 
@@ -119,7 +132,8 @@ that one tick is a big move.
 ## 6. Small-stock market return
 
 **Rule.** The median one-day adjusted return on day t of all stocks that were small on day t-1 and
-traded on both days. It is unknown if there is no such stock.
+traded on both days. It is unknown if there are fewer than 30 such stocks. An unknown day makes every
+30-day excess return that contains it unknown too.
 
 **Reason.** It shows what a typical small stock did, so a rise of the whole market is not called a
 jump. Using yesterday's list matters: today's list would drop stocks that fell below Rs 5 today and
@@ -168,7 +182,9 @@ can. If the excess never fell below 0.50, there is no second jump.
 **Rule.** The allowed limits are 2%, 5%, 10% and 20%. The raw close matches a limit if it is within
 Rs 0.05 of the limit price, or within 0.1% of `prev_close` if that is larger. If two limits match,
 the nearest one is used. On the ex-date of a split, bonus, demerger or rights issue the limit is
-unknown. If the stock did not trade on the ex-date, this moves to its next traded day.
+unknown. It is also unknown if the dividends of that day are 2% or more of the last raw close, or if a
+dividend's amount is missing. If the stock did not trade on the ex-date, this moves to its next traded
+day.
 
 **Reason.** The data has no price limits. On these ex-dates `prev_close` still shows the old price, so
 a limit worked out from it would be wrong.
@@ -234,8 +250,12 @@ at least one lower-locked day. Silent days after the stock's last row count as n
 that depend on them are flagged. Cases that depend on low-confidence locked days (raw close under
 Rs 10) are flagged too. Runs made only of no-trade days are reported separately.
 
+The main trapped results use jumps from 2014-07-01 onward. Earlier jumps are shown separately. The same
+goes for the exit gap (rule 15) and the pattern (rule 25). Crash results use every year.
+
 **Reason.** Several days without a chance to sell is the risk the study asks about. The one
-lower-locked day shows that sellers were waiting.
+lower-locked day shows that sellers were waiting. In the earlier years many rows are missing from the
+data, so "no trade" is less certain there.
 
 **Example.** Lower-locked, no trade, no trade: trapped. Three no-trade days: not trapped, but counted
 in the separate group.
@@ -258,8 +278,17 @@ an exit day in the window it is "no exit", and the days remaining are stored.
 ## 16. Stopped trading
 
 **Rule.** The stock's first silent day is inside the window, and it never trades again up to the end of
-the data. With at least 60 silent days it is "stopped". With fewer it is "stop unconfirmed". Stopped
-stocks stay in the denominator. We also report the crash rate as if every stopped stock had crashed.
+the data.
+
+- If a new stock with the same company code starts later, it is "came back later", not "stopped".
+- Otherwise, with at least 60 silent days it is "stopped". With fewer it is "stop unconfirmed".
+- A stop is a "mass stop" if 10 or more companies share the last trade date.
+
+Stopped stocks stay in the denominator. We also report the crash rate as if every stopped stock had
+crashed. Every stopped result is given with mass stops and without them. "Without" means that those
+jumps are left out completely.
+
+These labels use the future. They must never be a feature.
 
 **Reason.** Leaving these stocks out would hide some of the worst cases (survivorship bias).
 
@@ -294,7 +323,8 @@ look weekly. That is why both rates are reported.
 ## 18. Unexplained price break
 
 **Rule.** The open is at least 1.5 times, or at most 1/1.5 of, the last adjusted close, after any
-adjustment is applied. A jump is left out of the main rates if there is one from the first day of its
+adjustment is applied. On the day of an adjusted action the limit is stricter: a step above 1.25 times,
+or below 1/1.25, is a break too. A jump is left out of the main rates if there is one from the first day of its
 return to the end of its outcome window. We count these jumps and also show results with them.
 
 **Reason.** Normal limits stop most stocks from moving more than 20% in a day. A bigger step usually
@@ -303,7 +333,8 @@ means an adjustment is missing.
 **Example.** Last close 9.85, next open 965.50, no action: a break. A 1:1 bonus with the right factor is
 not a break.
 
-**Weakness.** It misses smaller errors, and it can catch a real move after a long halt.
+**Weakness.** It misses smaller errors, and it can catch a real move after a long halt. The column
+`price_break` in the panel holds only the 1.5 rule. The full list is in `events.parquet`.
 
 ## 19. Corporate actions
 
@@ -353,3 +384,62 @@ period, and every run uses the same jumps.
 **Example.** The run "crash 0.3" keeps the jump at 0.50 and the window at 60.
 
 **Weakness.** It does not test two changes at once.
+
+## 23. Comparison group
+
+**Rule.** For each jump on day t, a stock can be a match if all of this is true:
+
+- it is a company that was small on day t-30
+- it traded on day t
+- its excess return on day t is known and below the jump threshold (0.50 in the base run)
+- it had no jump from day t-60 to day t
+
+Two values known on day t-30 must be close to those of the jump: the median daily turnover over days
+t-89 to t-30, with no-trade days as 0, and the last raw close. Each must be within a factor of 2. We
+take up to 5 with the smallest `|ln(turnover ratio)| + |ln(price ratio)|`. Ties go to the lower
+`stock_id`. One stock can match several jumps. Jumps without a match are counted.
+
+A match follows the same entry, window, outcome and exclusion rules, starting on day t. A match that
+these rules leave out is counted and **not** replaced. For each jump we first average its matches, so
+every jump counts once. We compare only jumps that have a usable match, and also show the rate of all
+jumps.
+
+**Reason.** "20% crashed" means little alone. Similar stocks that did not jump show what is normal. A
+stock that jumps **after** day t stays in, because on day t nobody could know that.
+
+**Example.** A jump has matches of which 1 in 4 crashed. It adds 0.25 to the comparison side, and 0 or 1
+to the jump side.
+
+**Weakness.** Two values cannot make stocks truly alike. A difference is not proof that the jump caused
+it. A match may also start its own jump inside its window, which makes the difference look smaller.
+
+## 24. Heavy activity
+
+**Rule.** Known on day t. At least one of these is true:
+
+- the median daily turnover of days t-29 to t is at least 3 times the median of days t-89 to t-30
+- the stock was upper-locked on 5 or more of the days t-29 to t
+
+No-trade days count as 0 turnover. We also report 2 and 5 times. Without enough history, or if the
+earlier median is 0, the turnover part is unknown.
+
+**Reason.** A rise with much more trading than usual, or with day after day of only buyers, is
+different from a quiet rise. It uses nothing after day t, so it may be a feature.
+
+**Example.** The normal day is Rs 10 lakh and the middle day of the rise is Rs 30 lakh: heavy.
+
+**Weakness.** Good news also brings heavy trading. At low prices, upper-locked days can be accidents of
+rounding.
+
+## 25. Pump-and-dump-like pattern
+
+**Rule.** Pattern = jump + heavy activity + bad ending. A bad ending is a crash or being trapped. Main
+results start on 2014-07-01, because trapped does. The main share leaves weekly windows out, and a
+second one puts them back.
+
+**Reason.** It describes the shape people worry about: a sharp, busy rise and then a fall or no way out.
+
+**Example.** A jump with 4 times the usual turnover that falls 45% in 30 days shows the pattern.
+
+**Weakness.** It describes prices, not intentions. **It never means that a stock was manipulated.** The
+ending is known only later, so the pattern is an outcome and must never be a feature.

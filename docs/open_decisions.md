@@ -1,12 +1,15 @@
 # Open decisions
 
-Choices Claude made while the owner was away. Each one needs a yes or a change. The rule for choosing
-was: use the reading that is most careful about future information and least flattering to our
+Choices Claude made while the owner was away. The owner answered 1 to 25 on 2026-12-31. **26 to 34 are
+new and need a yes or a change.** The text under an answered item is kept as it was written, so "Choice"
+there can be the old one. The rule for choosing was: use the reading that is most careful about future information and least flattering to our
 results.
 
 ## Most important
 
 ### 1. Is complete silence "weekly trading"?
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Question.** Your rule says "at most one day a week for 3 or more weeks". Read literally, a stock
   that locks once and never trades again also fits, and would leave the main trapped rate.
@@ -20,6 +23,8 @@ results.
 
 ### 2. A symbol moves to an ISIN with a different company code within 30 days
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Question.** Your rule links these, but also says never to link two different companies.
 - **Choice.** Not linked. Listed as doubtful.
 - **Why.** The company code is the best evidence we have of who the company is.
@@ -29,6 +34,8 @@ results.
 
 ### 3. There is no comparison group
 
+**Answered 2026-12-31: add a comparison group.** Built as rule 23.
+
 - **Question.** A crash rate means little alone. How often do small stocks that did not jump crash?
 - **Choice.** Nothing was added. This needs your decision before any result is shown.
 - **Why.** It changes the design of the study.
@@ -36,6 +43,8 @@ results.
 - **What would change.** We could say whether jumps raise the risk, not only how often crashes follow.
 
 ### 4. A new ISIN that has already traded under another symbol
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Not linked. Listed as doubtful. **Why.** Joining two existing histories would change what
   the past looked like, which uses the future. **Alternative.** Join them by hand after a check.
@@ -45,30 +54,42 @@ results.
 
 ### 5. Does a fall on a no-trade day reset the jump?
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** No. Only traded days count. **Why.** A carried price is not new information.
 - **Alternative.** Count every day. **What would change.** Slightly more second jumps.
 
 ### 6. Do excluded jumps start the 61-day wait?
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Yes. **Why.** Exclusion depends on events after the jump, so using it would let the future
   decide what a jump is. **Alternative.** Restart at once. **What would change.** A few more jumps.
 
 ### 7. Which raw close decides the Rs 5 rule on a no-trade day?
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** The last real raw close. **Why.** It is the last price anyone saw.
 - **Alternative.** Not small on such days. **What would change.** Fewer eligible days.
 
 ### 8. What if no top-500 list is valid on a day?
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** No stock is small on that day. **Why.** We cannot check it.
 - **Alternative.** Use the last list. **What would change.** Nothing, if every study day has a list.
 
 ### 9. How many stocks does the market return need?
 
+**Answered 2026-12-31: changed.** At least 30 stocks, otherwise the return is unknown.
+
 - **Choice.** One is enough, and the number of stocks is stored. **Why.** You set no minimum.
 - **Alternative.** For example at least 30. **What would change.** Some days would become unknown.
 
 ### 10. Does the reset level change in the jump sensitivity runs?
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Yes: the run with 0.40 also resets at 0.40. **Why.** It is the same rule with one number
   changed. **Alternative.** Always 0.50. **What would change.** The number of second jumps.
@@ -77,15 +98,21 @@ results.
 
 ### 11. The stock did not trade on the ex-date
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** The effect moves to its next traded day. **Why.** That is where the old `prev_close` shows.
 - **Alternative.** Use the ex-date only. **What would change.** A few false locked days.
 
 ### 12. Two limits match at a very low price
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** The nearest one. **Why.** It does not change whether the day is locked.
 - **Alternative.** Mark it unknown. **What would change.** Fewer locked days in very cheap stocks.
 
 ### 13. "Stop unconfirmed" in the version where stopped stocks count as crashes
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Only confirmed stops count. **Why.** You defined them as separate.
 - **Alternative.** Count both. **What would change.** That rate would be higher or equal.
@@ -94,20 +121,28 @@ results.
 
 ### 14. An adjusted action leaves a step of 1.5 times or more
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** It is still a break. **Why.** The adjustment did not explain the step.
 - **Alternative.** Any adjusted action that day explains it. **What would change.** Fewer exclusions.
 
 ### 15. Mergers
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Still excluded. **Why.** Your new answer does not mention them, so the older decision
   stands. **Alternative.** Keep them in. **What would change.** Nothing if none are marked.
 
 ### 16. Demergers whose adjustment is unclear
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** Treated like unadjusted ones. **Why.** An unclear price should not be in the main result.
 - **Alternative.** Keep and flag. **What would change.** Slightly more jumps in the rates.
 
 ### 17. The days between the jump and the entry
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Events on these days also exclude a jump. **Why.** The price is doubtful there too.
 - **Alternative.** Ignore them. **What would change.** Very few jumps.
@@ -115,6 +150,10 @@ results.
 ## From building the dataset (Phase 2)
 
 ### 18. Should companies cut in two be joined?
+
+**Answered 2026-12-31: changed.** Join when code and kind match, the gap is 1 to 30 calendar days, the
+new ISIN never traded before and exactly one old stock fits. Longer gaps are not joined; the old stock is
+labelled "came back later". 15 companies were joined and 55 have the label.
 
 - **Question.** 70 companies are followed later by a new stock with the same company code. They changed
   symbol and ISIN together, or came back after more than 30 calendar days. Your rule links neither.
@@ -127,6 +166,9 @@ results.
 
 ### 19. How should mass disappearances be treated?
 
+**Answered 2026-12-31: changed.** 10 or more companies with the same last trade date make a "mass stop".
+Stopped results are shown with and without them. Only 2015-01-29 qualifies.
+
 - **Question.** On 2015-01-29, 19 companies had their last trade and 21 more began a long gap. The data
   does not say why.
 - **Choice.** Nothing is removed or marked as failed.
@@ -136,6 +178,9 @@ results.
 
 ### 20. Can the years 2013 and 2014 be trusted for "could not sell"?
 
+**Answered 2026-12-31: changed.** Main trapped results use jumps from 2014-07-01. Earlier ones are shown
+separately. Crash results use every year.
+
 - **Question.** Company no-trade rows jump from 12,817 in 2012 to 40,693 in 2013. BZ rows are missing
   before July 2014.
 - **Choice.** The rows are kept and marked `traded = false`.
@@ -144,6 +189,9 @@ results.
 - **What would change.** The training period's trapped rate could fall.
 
 ### 21. The session without any company, and the short sessions
+
+**Answered 2026-12-31: changed.** A trading day needs at least one company trade. 2012-11-11 is out; the
+other short and weekend sessions stay.
 
 - **Question.** On Sunday 2012-11-11 only 14 funds traded. In all, 29 sessions were short or on a
   weekend.
@@ -155,6 +203,8 @@ results.
 
 ### 22. Large dividends and price limits
 
+**Answered 2026-12-31: changed.** The limit is unknown when dividends are 2% or more of the last raw close.
+
 - **Question.** On 334 company ex-dates a dividend moved the price by more than 5%, and the exchange's
   previous close was still the old price. Your rule does not cover dividends.
 - **Choice.** The limit stays "known", as the rule says.
@@ -164,6 +214,8 @@ results.
 
 ### 23. One DVR has an ordinary ISIN
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Question.** GATECHDVR (`INE224E01036`) looks like an ordinary share by its ISIN.
 - **Choice.** It is named in `config/definitions.yaml` as a DVR. This made the rules version
   `1.0.0-rc2`. The tag `definitions-v1-rc1` still points to the older version.
@@ -171,6 +223,8 @@ results.
 - **Alternative.** Use only the ISIN pattern. **What would change.** One stock.
 
 ### 24. Rename and ISIN conflicts in the actions file
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Question.** Two dividends of DTIL are filed under another company's ISIN.
 - **Choice.** If ISIN and symbol point to two different trading stocks, the symbol wins and the action
@@ -180,8 +234,77 @@ results.
 
 ### 25. An adjusted action that leaves a step under 1.5 times
 
+**Answered 2026-12-31: changed.** A step above 1.25 times, or below 1/1.25, after an adjusted action is a
+price break.
+
 - **Question.** FEL's demerger on 2013-06-21 is marked adjusted but still leaves a step of 1.34 times.
 - **Choice.** It stays in, because adjusted demergers stay in and the step is under 1.5.
 - **Why.** That is what the approved rules say. **Alternative.** Exclude adjusted actions with a step
   of 1.25 times or more. **What would change.** Only this one case is new; the other two are already
   price breaks.
+
+## From finishing the rules (Phase 2b): not answered yet
+
+### 26. Joined companies whose price changed during the gap
+
+- **Question.** 15 companies are now joined across a new symbol and ISIN. Many restructured while they
+  were away, for example by merging 10 old shares into 1. No action in the data explains the step. In 9 of
+  them the step is a price break. In 6 it is under 1.5 times: MONNETISPA 1.498, ESL 1.227, SUBEX 1.027,
+  GULFOILCOR 0.823, OCLINDIA 0.764 and FUTUREVENT 0.676.
+- **Choice.** Nothing extra. Only the normal price break rule applies.
+- **Why.** You did not ask for a rule here, and I must not add one silently.
+- **Alternative (recommended).** Treat the first day after such a join as a price break, whatever the
+  step. The step is not a real gain or loss that we can trust.
+- **What would change.** At most 6 more days could leave out a jump.
+
+### 27. The threshold for comparison stocks in the sensitivity runs
+
+- **Choice.** A run with a jump threshold of 0.40 or 0.75 uses the same number for "had an excess return
+  below". **Why.** Otherwise a stock could be a jump and a match at once, or neither.
+- **Alternative.** Always 0.50. **What would change.** Only the two jump runs.
+
+### 28. A match that is later left out
+
+- **Choice.** It is counted and not replaced by the sixth-nearest stock. If all matches of a jump are left
+  out, the jump is counted apart and not compared. **Why.** The reason lies after day t, so replacing it
+  would use the future. **Alternative.** Replace it. **What would change.** A few more matches.
+
+### 29. What starts on 2014-07-01 besides trapped
+
+- **Choice.** Also the exit gap, the weekly flag and the runs made only of no-trade days. The jump date
+  decides. **Why.** They depend on the same doubtful no-trade days. **Alternative.** Only the trapped rate.
+- **What would change.** The exit gap of early jumps is shown separately.
+
+### 30. Which stocks can be joined under a new symbol
+
+- **Choice.** Only companies. **Why.** In a fund's ISIN the code names the fund house, so unrelated funds
+  match. Two rights entitlements of one company belong to two different issues. **Alternative.** Every
+  kind. **What would change.** Nothing in the study, which uses companies only.
+
+### 31. How a mass stop is counted
+
+- **Choice.** Every company with that last trade date counts towards the 10, but only confirmed stops get
+  the label. So on 2015-01-29, 19 companies share the date and 18 are labelled; one came back later.
+- **Why.** You wrote "share the last trade date". Near the end of the data a shared date means nothing yet.
+- **Alternative.** Count confirmed stops only. **What would change.** Nothing now.
+
+### 32. Dividends without an amount, and several on one day
+
+- **Choice.** Dividends of one day are added together. If an amount is missing, the limit is unknown.
+- **Why.** We cannot rule out a large one. **Alternative.** Keep the limit known.
+- **What would change.** 19 dividends have no amount.
+
+### 33. Do dividends count as adjusted actions in decision 25?
+
+- **Choice.** Yes, every adjusted action. **Why.** You wrote "an adjusted action". This adds LAKSHVILAS on
+  2014-07-25 (a step of 0.755). FEL on 2013-06-21 (1.342) is the other new one.
+- **Alternative.** Only splits, bonuses and demergers. **What would change.** One event.
+
+### 34. Heavy activity: weekly windows, doubtful locked days and zero turnover
+
+- **Choice.** The main pattern share leaves weekly windows out, like the main trapped rate; the share with
+  them is reported too. Upper-locked days under Rs 10 count like any other. If the earlier median turnover
+  is 0, the turnover part is unknown.
+- **Why.** The pattern contains "trapped", so it should follow the same rule. Dividing by 0 has no meaning.
+- **Alternative.** Keep weekly windows in, or ignore low-confidence locked days.
+- **What would change.** The share of jumps with the pattern.

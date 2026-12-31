@@ -8,27 +8,27 @@ These are counts about the data. No jump, locked day, crash, trapped case, exit 
 
 ### 1. Silence is not failure, and the data does not say which it is
 
-**Found.** 563 companies made their last trade more than 60 trading days before the end. The reason is not in the data. Only 2 merger actions exist, so a bank that merged into another looks the same as a company that collapsed.
+**Found.** 494 companies are labelled stopped: at least 60 silent trading days up to the end, and no later stock of the same company. The reason is not in the data. Only 2 merger actions exist, so a bank that merged into another looks the same as a company that collapsed.
 
 **What it could do.** The stopped-trading rule would count mergers as bad endings. Rates could be too high.
 
 ### 2. Some companies are cut in two
 
-**Found.** 70 companies are followed later by a new stock with the same company code. 70 of them are among the 563 silent companies above. They changed symbol and ISIN together, or came back after more than 30 calendar days, so the approved rule does not link them. The same code is strong evidence of the same company, not proof.
+**Found.** 15 companies that changed symbol and ISIN together were joined. 55 others are followed by a new stock with the same company code, but do not meet the rule, mostly because the gap is longer than 30 calendar days. They are labelled 'came_back_later', not 'stopped'. The same code is strong evidence of the same company, not proof.
 
-**What it could do.** The first half looks like a stock that stopped trading. Rates could be too high. The second half must build up its history again.
+**What it could do.** The second half must build up its history again. Holders of the first half still could not sell during the gap.
 
 ### 3. Many companies vanish on the same day
 
-**Found.** On 2015-01-29, 19 companies had their last trade and 21 more began a long gap. So many on one day points to a change in the market or in the source, not to separate failures. The cause is not proven.
+**Found.** 18 companies are labelled as a mass stop, with their last trade on 2015-01-29. 21 more began a long gap then. So many on one day points to a change in the market or in the source, not to separate failures. The cause is not proven.
 
-**What it could do.** They could be counted as holders who could not sell. Rates could be too high.
+**What it could do.** They could be counted as holders who could not sell. Stopped results are therefore shown with and without them.
 
 ### 4. Small companies have many missing days from April 2013 to early 2014
 
-**Found.** Companies have 40,693 added no-trade rows in 2013, against 12,817 in 2012 and 17,596 in 2014. The data does not say if these stocks did not trade or if the source left rows out.
+**Found.** Companies have 40,702 added no-trade rows in 2013, against 11,357 in 2012 and 17,622 in 2014. The data does not say if these stocks did not trade or if the source left rows out.
 
-**What it could do.** Days that look impossible to sell on may only be missing. Trapped cases in this period could be too high.
+**What it could do.** Days that look impossible to sell on may only be missing. Trapped cases in this period could be too high, so the main trapped results start on 2014-07-01.
 
 ### 5. Series BZ is missing before July 2014
 
@@ -38,21 +38,21 @@ These are counts about the data. No jump, locked day, crash, trapped case, exit 
 
 ### 6. Large price steps without an adjustment
 
-**Found.** Apart from tiny prices, 57 company breaks remain. 30 of them come after more than 20 trading days without a trade, so they can be real moves. The others include share consolidations and rights issues with no adjustment. All 316 rights issues of companies are unadjusted.
+**Found.** Apart from tiny prices, 65 company breaks remain. 30 of them come after more than 20 trading days without a trade, so they can be real moves. The others include share consolidations and rights issues with no adjustment. All 316 rights issues of companies are unadjusted.
 
-**What it could do.** A consolidation would look like a huge jump and a rights issue like a crash. The rules leave these windows out. Steps under 1.5 times are not caught.
+**What it could do.** A consolidation would look like a huge jump and a rights issue like a crash. The rules leave these windows out. Steps under 1.5 times are caught only on the day of an adjusted action.
 
 ### 7. An adjustment can be made and still be wrong
 
-**Found.** 3 adjusted splits, bonuses or demergers still leave a step of 1.25 times or more. 'Adjusted' only means that the publisher applied the filed ratio. They are listed under Corporate actions.
+**Found.** After 5 adjusted actions of companies the opening step is still above 1.25 times, or below 1 divided by it. 'Adjusted' only means that the publisher applied the filed ratio. They are listed under Corporate actions.
 
-**What it could do.** Steps of 1.5 times are caught as price breaks. Smaller ones are not, and would look like real moves.
+**What it could do.** All of these now count as price breaks. Smaller steps are not caught and would look like real moves.
 
 ### 8. Price limits after a large dividend
 
-**Found.** On 334 company ex-dates a dividend moved the price by more than 5%. The approved rule marks the limit unknown only for splits, bonuses, demergers and rights issues.
+**Found.** On 334 company ex-dates a dividend moved the price by more than 5%. The exchange's previous close is still the old price there, so a normal day could look locked.
 
-**What it could do.** The exchange's previous close is the old price there, so a normal day could look locked.
+**What it could do.** Little now: the limit is unknown on a day with dividends of 2% or more of the last raw close, and when the amount is missing. Dividends that are not in the actions file are not caught.
 
 ### 9. Delivery data is missing for whole series, not at random
 
@@ -62,13 +62,13 @@ These are counts about the data. No jump, locked day, crash, trapped case, exit 
 
 ### 10. Some sessions are not normal days
 
-**Found.** In 1 session(s) no company traded at all. Others were short or on a weekend. They stay in the calendar.
+**Found.** 28 trading days were short or on a weekend. They stay in the calendar. In 1 session(s) no company traded at all, so that date is not a trading day.
 
-**What it could do.** Each one uses up a day of a 60-day window. A session without companies adds a no-trade row for every company.
+**What it could do.** Each short day uses up a day of a 60-day window. Stocks that skip it get a no-trade row.
 
 ### 11. Most price breaks are tiny prices, and do no harm
 
-**Found.** 1,974 of 2,031 company breaks follow a close of Rs 0.5 or less, in 34 stocks. One price step of 5 paise is half of a price of 10 paise. These are real trades, not errors.
+**Found.** 1,975 of 2,040 company breaks follow a close of Rs 0.5 or less, in 35 stocks. One price step of 5 paise is half of a price of 10 paise. These are real trades, not errors.
 
 **What it could do.** In 0 of them the stock closed at Rs 5 or more in the 95 trading days before. Only those could leave out a jump, because cheaper stocks cannot jump under the rules.
 
@@ -82,21 +82,21 @@ These are counts about the data. No jump, locked day, crash, trapped case, exit 
 
 | year | trading days | rows | real trades | added no-trade rows | stocks | company stocks | company trades | company added rows | rows without a valid top-500 list | days with an unknown price limit |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 2012 | 252 | 392,352 | 379,065 | 13,287 | 1,601 | 1,562 | 370,384 | 12,817 | 0 | 55 |
-| 2013 | 250 | 393,240 | 352,115 | 41,125 | 1,603 | 1,563 | 343,064 | 40,693 | 0 | 70 |
-| 2014 | 244 | 384,547 | 366,370 | 18,177 | 1,601 | 1,556 | 356,580 | 17,596 | 0 | 66 |
-| 2015 | 248 | 388,616 | 369,708 | 18,908 | 1,662 | 1,604 | 358,665 | 17,844 | 0 | 86 |
-| 2016 | 247 | 399,679 | 383,076 | 16,603 | 1,689 | 1,625 | 370,498 | 14,527 | 0 | 81 |
-| 2017 | 248 | 413,218 | 396,376 | 16,842 | 1,742 | 1,676 | 382,894 | 14,778 | 0 | 99 |
-| 2018 | 246 | 420,648 | 406,387 | 14,261 | 1,755 | 1,682 | 390,934 | 13,167 | 0 | 78 |
-| 2019 | 245 | 423,735 | 408,521 | 15,214 | 1,805 | 1,720 | 390,799 | 14,192 | 0 | 65 |
-| 2020 | 252 | 444,415 | 428,336 | 16,079 | 1,863 | 1,750 | 406,991 | 15,515 | 0 | 56 |
-| 2021 | 248 | 459,300 | 445,386 | 13,914 | 2,019 | 1,873 | 419,500 | 13,712 | 0 | 101 |
-| 2022 | 248 | 494,930 | 481,855 | 13,075 | 2,121 | 1,939 | 447,792 | 13,001 | 0 | 144 |
-| 2023 | 246 | 519,239 | 505,879 | 13,360 | 2,256 | 2,031 | 463,675 | 12,804 | 0 | 136 |
-| 2024 | 249 | 561,207 | 547,291 | 13,916 | 2,420 | 2,135 | 494,619 | 13,783 | 0 | 201 |
-| 2025 | 249 | 606,819 | 594,690 | 12,129 | 2,653 | 2,291 | 529,152 | 11,951 | 0 | 177 |
-| 2026 | 205 | 561,493 | 555,140 | 6,353 | 3,044 | 2,647 | 487,265 | 6,181 | 0 | 120 |
+| 2012 | 251 | 390,856 | 379,051 | 11,805 | 1,596 | 1,557 | 370,384 | 11,357 | 0 | 460 |
+| 2013 | 250 | 393,249 | 352,115 | 41,134 | 1,602 | 1,562 | 343,064 | 40,702 | 0 | 573 |
+| 2014 | 244 | 384,573 | 366,370 | 18,203 | 1,599 | 1,554 | 356,580 | 17,622 | 0 | 306 |
+| 2015 | 248 | 388,616 | 369,708 | 18,908 | 1,662 | 1,604 | 358,665 | 17,844 | 0 | 271 |
+| 2016 | 247 | 399,688 | 383,076 | 16,612 | 1,688 | 1,624 | 370,498 | 14,536 | 0 | 217 |
+| 2017 | 248 | 413,218 | 396,376 | 16,842 | 1,742 | 1,676 | 382,894 | 14,778 | 0 | 182 |
+| 2018 | 246 | 420,674 | 406,387 | 14,287 | 1,752 | 1,679 | 390,934 | 13,193 | 0 | 190 |
+| 2019 | 245 | 423,746 | 408,521 | 15,225 | 1,804 | 1,719 | 390,799 | 14,203 | 0 | 294 |
+| 2020 | 252 | 444,439 | 428,336 | 16,103 | 1,861 | 1,748 | 406,991 | 15,539 | 0 | 300 |
+| 2021 | 248 | 459,300 | 445,386 | 13,914 | 2,019 | 1,873 | 419,500 | 13,712 | 0 | 246 |
+| 2022 | 248 | 494,930 | 481,855 | 13,075 | 2,121 | 1,939 | 447,792 | 13,001 | 0 | 338 |
+| 2023 | 246 | 519,239 | 505,879 | 13,360 | 2,256 | 2,031 | 463,675 | 12,804 | 0 | 294 |
+| 2024 | 249 | 561,207 | 547,291 | 13,916 | 2,420 | 2,135 | 494,619 | 13,783 | 0 | 282 |
+| 2025 | 249 | 606,819 | 594,690 | 12,129 | 2,653 | 2,291 | 529,152 | 11,951 | 0 | 277 |
+| 2026 | 205 | 561,493 | 555,140 | 6,353 | 3,044 | 2,647 | 487,265 | 6,181 | 0 | 253 |
 
 ## Checks against the source files
 
@@ -129,16 +129,43 @@ Raw 2012 has 379,065 rows and adjusted 2012 has 379,065. Different values in all
 
 ## Stock identity
 
-4,891 pairs of symbol and ISIN became 3,819 stocks. 432 stocks had more than one symbol and 526 had more than one ISIN.
+4,891 pairs of symbol and ISIN became 3,804 stocks. 441 stocks had more than one symbol and 539 had more than one ISIN.
+
+Links made:
+
+| reason | links |
+|---|---|
+| new ISIN, same symbol | 568 |
+| same company code, new symbol and ISIN | 15 |
+
+Companies that came back with a new symbol and a new ISIN, and were joined:
+
+| old_symbol | old_isin | old_last | new_symbol | new_isin | new_first | gap_calendar_days |
+|---|---|---|---|---|---|---|
+| NANDAN | INE875G01022 | 2012-03-06 | NANDANEXIM | INE875G01030 | 2012-03-23 | 17 |
+| PROVOGUE | INE968G01025 | 2012-03-06 | PROVOGE | INE968G01033 | 2012-03-26 | 20 |
+| ARL | INE211C01029 | 2012-05-11 | ARVINDREM | INE211C01037 | 2012-06-08 | 28 |
+| CINEMAX | INE704H01014 | 2012-05-16 | CINEPRO | INE704H01022 | 2012-06-13 | 28 |
+| RESURGERE | INE774I01023 | 2012-06-13 | RMMIL | INE774I01031 | 2012-06-27 | 14 |
+| FUTUREVENT | INE220J01017 | 2013-06-20 | FVIL | INE220J01025 | 2013-07-04 | 14 |
+| CASTROL | INE172A01019 | 2014-02-26 | CASTROLIND | INE172A01027 | 2014-03-14 | 16 |
+| GULFOILCOR | INE077F01027 | 2014-06-03 | GULFCORP | INE077F01035 | 2014-06-26 | 23 |
+| PALREDTECH | INE218G01025 | 2016-04-25 | PALREDTEC | INE218G01033 | 2016-05-09 | 14 |
+| ESL | INE481K01013 | 2018-06-11 | ELECTROSL | INE481K01021 | 2018-06-19 | 8 |
+| SIGNET | INE529F01027 | 2018-08-10 | SIGIND | INE529F01035 | 2018-08-29 | 19 |
+| MONNETISPA | INE743C01013 | 2018-08-28 | AIONJSW | INE743C01021 | 2018-09-14 | 17 |
+| OCLINDIA | INE00R701017 | 2019-01-04 | DALBHARAT | INE00R701025 | 2019-01-22 | 18 |
+| ALOKTEXT | INE270A01011 | 2020-01-30 | ALOKINDS | INE270A01029 | 2020-02-19 | 20 |
+| SUBEX | INE754A01014 | 2020-10-21 | SUBEXLTD | INE754A01055 | 2020-11-05 | 15 |
 
 These pairs look related but do not meet the rule. They were **not** linked:
 
 | reason | pairs |
 |---|---|
-| same company code, new symbol and ISIN, gap too long | 52 |
+| same company code, new symbol and ISIN, gap too long | 51 |
 | same symbol and company code, gap too long | 6 |
 | same symbol, different company code | 8 |
-| symbol and ISIN changed together | 51 |
+| symbol and ISIN changed together | 36 |
 
 | reason | old_symbol | old_isin | old_last | new_symbol | new_isin | new_first | gap_calendar_days |
 |---|---|---|---|---|---|---|---|
@@ -152,7 +179,6 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | same company code, new symbol and ISIN, gap too long | PEACOCKIND | INE600A01019 | 2013-07-05 | PILIND | INE600A01027 | 2013-10-09 | 96 |
 | same company code, new symbol and ISIN, gap too long | CILNOVA | INE672K01017 | 2013-12-04 | CNOVAPETRO | INE672K01025 | 2014-02-03 | 61 |
 | same company code, new symbol and ISIN, gap too long | PALRED | INE218G01017 | 2015-07-07 | PALREDTECH | INE218G01025 | 2015-10-07 | 92 |
-| same company code, new symbol and ISIN, gap too long | PALRED | INE218G01017 | 2015-07-07 | PALREDTEC | INE218G01033 | 2016-05-09 | 307 |
 | same company code, new symbol and ISIN, gap too long | UTTAMVALUE | INE292A01015 | 2016-03-23 | UVSL | INE292A01023 | 2016-06-24 | 93 |
 | same company code, new symbol and ISIN, gap too long | NGCT | INE970N01019 | 2016-08-24 | SPCENET | INE970N01027 | 2017-01-10 | 139 |
 | same company code, new symbol and ISIN, gap too long | BHAGYNAGAR | INE458B01028 | 2017-03-09 | BHAGYANGR | INE458B01036 | 2017-05-17 | 69 |
@@ -165,8 +191,8 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | same company code, new symbol and ISIN, gap too long | RAJOIL | INE294G01018 | 2018-06-27 | ROML | INE294G01026 | 2020-10-07 | 833 |
 | same company code, new symbol and ISIN, gap too long | ORCHIDPHAR | INE191A01019 | 2019-07-24 | ORCHPHARMA | INE191A01027 | 2020-11-03 | 468 |
 | same company code, new symbol and ISIN, gap too long | ORTINLABSS | INE749B01012 | 2021-01-11 | ORTINLAB | INE749B01020 | 2021-03-30 | 78 |
-| same company code, new symbol and ISIN, gap too long | PROSEED | INE217G01027 | 2021-02-01 | PROINDIA | INE217G01035 | 2021-05-20 | 108 |
 | same company code, new symbol and ISIN, gap too long | NORTHGATE | INE217G01019 | 2012-07-11 | PROINDIA | INE217G01035 | 2021-05-20 | 3,235 |
+| same company code, new symbol and ISIN, gap too long | PROSEED | INE217G01027 | 2021-02-01 | PROINDIA | INE217G01035 | 2021-05-20 | 108 |
 | same company code, new symbol and ISIN, gap too long | CHEMPLAST | INE488A01027 | 2012-06-15 | CHEMPLASTS | INE488A01050 | 2021-08-24 | 3,357 |
 | same company code, new symbol and ISIN, gap too long | ABMINTLTD | INE251C01017 | 2021-07-26 | ABMINTLLTD | INE251C01025 | 2021-09-13 | 49 |
 | same company code, new symbol and ISIN, gap too long | DIGJAMLTD | INE731U01010 | 2021-03-02 | DIGJAMLMTD | INE731U01028 | 2021-10-18 | 230 |
@@ -208,42 +234,27 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | same symbol, different company code | KOTAKGOLD | INF373I01049 | 2021-07-22 | KOTAKGOLD | INF174KA1HJ8 | 2021-07-23 | 1 |
 | same symbol, different company code | LICMFGOLD | INF397L01554 | 2026-03-05 | LICMFGOLD | INF767K01SM1 | 2026-03-06 | 1 |
 | same symbol, different company code | PSUBANK | INF373I01023 | 2026-07-09 | PSUBANK | INF174KA1A86 | 2026-07-10 | 1 |
-| symbol and ISIN changed together | NANDAN | INE875G01022 | 2012-03-06 | NANDANEXIM | INE875G01030 | 2012-03-23 | 17 |
-| symbol and ISIN changed together | PROVOGUE | INE968G01025 | 2012-03-06 | PROVOGE | INE968G01033 | 2012-03-26 | 20 |
-| symbol and ISIN changed together | ARL | INE211C01029 | 2012-05-11 | ARVINDREM | INE211C01037 | 2012-06-08 | 28 |
-| symbol and ISIN changed together | CINEMAX | INE704H01014 | 2012-05-16 | CINEPRO | INE704H01022 | 2012-06-13 | 28 |
-| symbol and ISIN changed together | RESURGERE | INE774I01023 | 2012-06-13 | RMMIL | INE774I01031 | 2012-06-27 | 14 |
-| symbol and ISIN changed together | FUTUREVENT | INE220J01017 | 2013-06-20 | FVIL | INE220J01025 | 2013-07-04 | 14 |
-| symbol and ISIN changed together | CASTROL | INE172A01019 | 2014-02-26 | CASTROLIND | INE172A01027 | 2014-03-14 | 16 |
-| symbol and ISIN changed together | GULFOILCOR | INE077F01027 | 2014-06-03 | GULFCORP | INE077F01035 | 2014-06-26 | 23 |
-| symbol and ISIN changed together | PALREDTECH | INE218G01025 | 2016-04-25 | PALREDTEC | INE218G01033 | 2016-05-09 | 14 |
 | symbol and ISIN changed together | IGOLD | INF109K01FV4 | 2016-06-09 | INV20 | INF109KB1WY5 | 2016-06-28 | 19 |
 | symbol and ISIN changed together | BHARATIWIN | INF109KB15Y7 | 2018-04-18 | ICICI500 | INF109KC1CZ3 | 2018-05-16 | 28 |
-| symbol and ISIN changed together | ESL | INE481K01013 | 2018-06-11 | ELECTROSL | INE481K01021 | 2018-06-19 | 8 |
-| symbol and ISIN changed together | SIGNET | INE529F01027 | 2018-08-10 | SIGIND | INE529F01035 | 2018-08-29 | 19 |
-| symbol and ISIN changed together | MONNETISPA | INE743C01013 | 2018-08-28 | AIONJSW | INE743C01021 | 2018-09-14 | 17 |
-| symbol and ISIN changed together | OCLINDIA | INE00R701017 | 2019-01-04 | DALBHARAT | INE00R701025 | 2019-01-22 | 18 |
 | symbol and ISIN changed together | IPRU5008 | INF109KC1E27 | 2019-07-18 | ICICIBANKP | INF109KC1E35 | 2019-08-14 | 27 |
 | symbol and ISIN changed together | NETFNV20 | INF204KA17D8 | 2019-12-19 | BANKBEES | INF204KB15I9 | 2019-12-20 | 1 |
 | symbol and ISIN changed together | NETFNV20 | INF204KA17D8 | 2019-12-19 | GOLDBEES | INF204KB17I5 | 2019-12-20 | 1 |
 | symbol and ISIN changed together | NETFNV20 | INF204KA17D8 | 2019-12-19 | HNGSNGBEES | INF204KB19I1 | 2019-12-20 | 1 |
 | symbol and ISIN changed together | NETFNV20 | INF204KA17D8 | 2019-12-19 | NIFTYBEES | INF204KB14I2 | 2019-12-20 | 1 |
 | symbol and ISIN changed together | NETFNV20 | INF204KA17D8 | 2019-12-19 | PSUBNKBEES | INF204KB16I7 | 2019-12-20 | 1 |
-| symbol and ISIN changed together | ALOKTEXT | INE270A01011 | 2020-01-30 | ALOKINDS | INE270A01029 | 2020-02-19 | 20 |
-| symbol and ISIN changed together | SUBEX | INE754A01014 | 2020-10-21 | SUBEXLTD | INE754A01055 | 2020-11-05 | 15 |
 | symbol and ISIN changed together | ICICI500 | INF109KC1CZ3 | 2021-10-28 | ICICICONSU | INF109KC1V42 | 2021-11-02 | 5 |
-| symbol and ISIN changed together | MOMOMENTUM | INF247L01AX7 | 2022-08-11 | MOQUALITY | INF247L01BH8 | 2022-08-26 | 15 |
 | symbol and ISIN changed together | MOLOWVOL | INF247L01BA3 | 2022-08-11 | MOQUALITY | INF247L01BH8 | 2022-08-26 | 15 |
-| symbol and ISIN changed together | MOMOMENTUM | INF247L01AX7 | 2022-08-11 | MOVALUE | INF247L01BE5 | 2022-08-26 | 15 |
+| symbol and ISIN changed together | MOMOMENTUM | INF247L01AX7 | 2022-08-11 | MOQUALITY | INF247L01BH8 | 2022-08-26 | 15 |
 | symbol and ISIN changed together | MOLOWVOL | INF247L01BA3 | 2022-08-11 | MOVALUE | INF247L01BE5 | 2022-08-26 | 15 |
-| symbol and ISIN changed together | HDFCSENSEX | INF179KC1973 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
-| symbol and ISIN changed together | HDFCNIFIT | INF179KC1DX1 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
+| symbol and ISIN changed together | MOMOMENTUM | INF247L01AX7 | 2022-08-11 | MOVALUE | INF247L01BE5 | 2022-08-26 | 15 |
 | symbol and ISIN changed together | HDFCNIFBAN | INF179KC1AN8 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
+| symbol and ISIN changed together | HDFCNIFIT | INF179KC1DX1 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
 | symbol and ISIN changed together | HDFCPVTBAN | INF179KC1DW3 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
-| symbol and ISIN changed together | NIFTY50ADD | INF740KA1CL0 | 2025-12-12 | MIDCAPADD | INF740KA1WW5 | 2025-12-18 | 6 |
+| symbol and ISIN changed together | HDFCSENSEX | INF179KC1973 | 2024-02-01 | HDFCPSUBK | INF179KC1HW4 | 2024-02-07 | 6 |
 | symbol and ISIN changed together | BANKETFADD | INF740KA1RX3 | 2025-12-12 | MIDCAPADD | INF740KA1WW5 | 2025-12-18 | 6 |
 | symbol and ISIN changed together | GOLDETFADD | INF740KA1SW3 | 2025-12-12 | MIDCAPADD | INF740KA1WW5 | 2025-12-18 | 6 |
 | symbol and ISIN changed together | ITETFADD | INF740KA1SX1 | 2025-12-12 | MIDCAPADD | INF740KA1WW5 | 2025-12-18 | 6 |
+| symbol and ISIN changed together | NIFTY50ADD | INF740KA1CL0 | 2025-12-12 | MIDCAPADD | INF740KA1WW5 | 2025-12-18 | 6 |
 | symbol and ISIN changed together | BANKETFADD | INF740KA1RX3 | 2025-12-12 | SMALLADD | INF740KA1WX3 | 2025-12-18 | 6 |
 | symbol and ISIN changed together | GOLDETFADD | INF740KA1SW3 | 2025-12-12 | SMALLADD | INF740KA1WX3 | 2025-12-18 | 6 |
 | symbol and ISIN changed together | ITETFADD | INF740KA1SX1 | 2025-12-12 | SMALLADD | INF740KA1WX3 | 2025-12-18 | 6 |
@@ -264,14 +275,14 @@ These pairs look related but do not meet the rule. They were **not** linked:
 
 | security_type | stocks | real trades | the study can use it |
 |---|---|---|---|
-| company | 3,197 | 6,212,812 | yes |
+| company | 3,182 | 6,212,812 | yes |
 | dvr | 5 | 14,161 | no |
-| fund | 385 | 391,615 | no |
+| fund | 385 | 391,601 | no |
 | rights_entitlement | 232 | 1,607 | no |
 
 ## Calendar
 
-3,677 sessions from 2012-01-02 to 2026-10-30. These are unusual. None was removed.
+3,676 trading days from 2012-01-02 to 2026-10-30. On these 28 the session was short or on a weekend. Companies traded, so they stay:
 
 | date | weekday | instruments | companies | turnover / usual day | weekend | short_session |
 |---|---|---|---|---|---|---|
@@ -279,7 +290,6 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | 2012-03-03 | Saturday | 1,374 | 1,345 | 0.09 | True | True |
 | 2012-04-28 | Saturday | 1,315 | 1,286 | 0.09 | True | True |
 | 2012-09-08 | Saturday | 1,355 | 1,326 | 0.11 | True | True |
-| 2012-11-11 | Sunday | 14 | 0 | 0.14 | True | True |
 | 2012-11-13 | Tuesday | 1,491 | 1,455 | 0.31 | False | True |
 | 2013-05-11 | Saturday | 1,249 | 1,219 | 0.09 | True | True |
 | 2013-11-03 | Sunday | 1,279 | 1,241 | 0.19 | True | True |
@@ -305,6 +315,12 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | 2025-10-21 | Tuesday | 2,460 | 2,180 | 0.2 | False | True |
 | 2026-02-01 | Sunday | 2,541 | 2,230 | 0.94 | True | False |
 
+On these dates no company traded, so they are not trading days. 14 source rows, all of funds or other instruments, were left out of the panel:
+
+| date | weekday | instruments | companies | turnover / usual day | weekend | short_session |
+|---|---|---|---|---|---|---|
+| 2012-11-11 | Sunday | 14 | 0 | 0.14 | True | True |
+
 ## Corporate actions
 
 | type | adjusted | not_adjusted | unclear |
@@ -313,7 +329,7 @@ These pairs look related but do not meet the rule. They were **not** linked:
 | bonus | 506 | 0 | 12 |
 | buyback | 0 | 351 | 0 |
 | demerger | 143 | 21 | 0 |
-| dividend | 18,677 | 0 | 422 |
+| dividend | 18,678 | 0 | 421 |
 | merger | 0 | 2 | 0 |
 | other | 0 | 111 | 0 |
 | rights | 0 | 325 | 0 |
@@ -324,8 +340,8 @@ How the stock was found:
 | matched_by | actions |
 |---|---|
 | conflict | 2 |
-| isin | 28,729 |
-| isin_outside_history | 288 |
+| isin | 28,731 |
+| isin_outside_history | 286 |
 | symbol | 1,455 |
 | unmatched | 627 |
 
@@ -363,7 +379,9 @@ Adjusted actions of companies that still leave a large step. 1 means no step is 
 |---|---|---|---|---|
 | FEL | 2013-06-21 | demerger | 0.670748 | 1.342 |
 | GULFPETRO | 2013-07-09 | bonus | 0.452381 | 1.816 |
+| LAKSHVILAS | 2014-07-25 | dividend | 0.991047 | 0.755 |
 | ADANIENT | 2015-06-03 | demerger | 0.172292 | 5.224 |
+| PKTEA | 2015-10-06 | dividend | 0.994294 | 2.41 |
 
 ## Price breaks
 
@@ -371,15 +389,15 @@ A tiny price is a last close of Rs 0.5 or less.
 
 | year | companies, tiny price | companies, other | not companies | all |
 |---|---|---|---|---|
-| 2012 | 0 | 2 | 0 | 2 |
+| 2012 | 1 | 6 | 0 | 7 |
 | 2013 | 136 | 4 | 0 | 140 |
-| 2014 | 128 | 2 | 0 | 130 |
+| 2014 | 128 | 3 | 0 | 131 |
 | 2015 | 296 | 2 | 0 | 298 |
-| 2016 | 315 | 1 | 1 | 317 |
+| 2016 | 315 | 2 | 1 | 318 |
 | 2017 | 192 | 0 | 0 | 192 |
-| 2018 | 162 | 0 | 0 | 162 |
+| 2018 | 162 | 1 | 0 | 163 |
 | 2019 | 500 | 2 | 0 | 502 |
-| 2020 | 228 | 1 | 4 | 233 |
+| 2020 | 228 | 2 | 4 | 234 |
 | 2021 | 15 | 8 | 3 | 26 |
 | 2022 | 1 | 3 | 10 | 14 |
 | 2023 | 1 | 2 | 28 | 31 |
@@ -399,18 +417,18 @@ The 20 largest company breaks:
 | 2022-12-23 | PARASPETRO | 2017-07-24 | 1.5 | 15 |  |
 | 2021-11-01 | KRITI | 2015-01-29 | 118.75 | 14.571 |  |
 | 2026-08-17 | LANCER | 2023-04-28 | 10.91 | 0.073 |  |
+| 2012-06-08 | ARVINDREM | 2012-05-11 | 26.5 | 10.642 |  |
+| 2012-06-27 | RMMIL | 2012-06-13 | 2.1 | 10.5 |  |
 | 2024-09-10 | SHEKHAWATI | 2024-08-27 | 86.43 | 9.799 |  |
+| 2018-08-29 | SIGIND | 2018-08-10 | 66 | 9.146 |  |
 | 2024-09-03 | CCCL | 2023-05-24 | 10.9 | 7.267 |  |
 | 2014-01-14 | COROENGG | 2014-01-10 | 53.7 | 0.16 | rights |
 | 2025-12-18 | VIVIMEDLAB | 2023-07-31 | 28 | 5.657 |  |
 | 2026-04-20 | BATLIBOI | 2012-06-20 | 85 | 5.414 |  |
+| 2020-02-19 | ALOKINDS | 2020-01-30 | 17.7 | 5.364 |  |
 | 2015-06-03 | ADANIENT | 2015-06-02 | 573.3 | 5.224 | demerger |
 | 2016-11-15 | KINGFA | 2015-01-29 | 1,103.9 | 4.072 |  |
 | 2026-08-18 | LAKSHMIMIL | 2015-01-29 | 8,505 | 3.609 |  |
-| 2024-03-26 | TIL | 2024-03-21 | 157.15 | 0.282 | rights |
-| 2024-05-27 | UEL | 2024-05-21 | 153.3 | 3.5 | demerger |
-| 2026-02-18 | SADHNANIQ | 2026-02-17 | 1.66 | 0.296 | rights |
-| 2021-07-22 | PVP | 2019-10-29 | 5.5 | 3.235 |  |
 
 ## Top-500 list
 
@@ -424,18 +442,21 @@ Missing values stay empty.
 |---|---|---|
 | BE | 541,723 | 541,723 |
 | BZ | 68,494 | 68,494 |
-| EQ | 6,009,978 | 1 |
+| EQ | 6,009,964 | 1 |
 
 ## Last trade
 
-| silent trading days | companies |
-|---|---|
-| 0 (traded on the last day) | 2,593 |
-| 1 to 5 | 35 |
-| 6 to 60 | 6 |
-| more than 60 | 563 |
+How each company's history ends. 'stopped' means at least 60 silent trading days up to the end of the data. A stop is a mass stop if at least 10 companies share the last trade date. These labels use the future and must never be a feature.
 
-Dates on which several companies had their last trade:
+| stop_label | mass_stop | companies |
+|---|---|---|
+| came_back_later | False | 55 |
+| stop_unconfirmed | False | 40 |
+| stopped | False | 476 |
+| stopped | True | 18 |
+| trading | False | 2,593 |
+
+Dates on which several companies had their last trade, leaving out those that may still trade:
 
 | last_traded_date | companies | symbols |
 |---|---|---|
@@ -467,15 +488,15 @@ A weekly trader here has at least 8 gaps of 5 to 9 calendar days in the year. Th
 
 | year | company stocks | weekly traders | long gaps ended |
 |---|---|---|---|
-| 2012 | 1,562 | 55 | 26 |
-| 2013 | 1,563 | 214 | 247 |
-| 2014 | 1,556 | 112 | 87 |
+| 2012 | 1,557 | 55 | 26 |
+| 2013 | 1,562 | 214 | 247 |
+| 2014 | 1,554 | 112 | 87 |
 | 2015 | 1,604 | 86 | 72 |
-| 2016 | 1,625 | 74 | 44 |
+| 2016 | 1,624 | 74 | 44 |
 | 2017 | 1,676 | 57 | 70 |
-| 2018 | 1,682 | 51 | 85 |
-| 2019 | 1,720 | 62 | 58 |
-| 2020 | 1,750 | 62 | 23 |
+| 2018 | 1,679 | 51 | 85 |
+| 2019 | 1,719 | 62 | 58 |
+| 2020 | 1,748 | 62 | 23 |
 | 2021 | 1,873 | 60 | 33 |
 | 2022 | 1,939 | 70 | 12 |
 | 2023 | 2,031 | 60 | 15 |

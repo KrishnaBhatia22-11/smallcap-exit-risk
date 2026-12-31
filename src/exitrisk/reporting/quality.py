@@ -145,9 +145,10 @@ def raw_section(config: DataConfig, raw_dir: Path) -> str:
 def identity_section(built: Built) -> str:
     """Report the links made and list every doubtful one."""
     links = built.overview.links
-    doubtful = links.doubtful.sort("reason", "new_first", "new_symbol")
+    pair = ["new_first", "new_symbol", "new_isin", "old_symbol", "old_isin", "old_last"]
+    doubtful = links.doubtful.sort("reason", *pair)
     made = links.linked.group_by("reason").len("links").sort("reason")
-    joined = links.linked.filter(pl.col("reason") == JOINED).sort("new_first", "new_symbol")
+    joined = links.linked.filter(pl.col("reason") == JOINED).sort(pair)
     reasons = doubtful.group_by("reason").len("pairs").sort("reason")
     renamed = built.stocks.filter(pl.col("all_symbols").str.contains(", ")).height
     new_code = built.stocks.filter(pl.col("all_isins").str.contains(", ")).height
@@ -212,7 +213,8 @@ def action_section(config: DataConfig, built: Built) -> str:
     statuses = (
         built.actions.group_by("type", "status")
         .len("n")
-        .pivot("status", index="type", values="n")
+        .sort("type", "status")
+        .pivot("status", index="type", values="n", sort_columns=True)
         .fill_null(0)
         .sort("type")
     )
@@ -486,7 +488,8 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
             "can be real moves. The others include share consolidations and rights issues with no "
             f"adjustment. All {f['rights']} rights issues of companies are unadjusted.",
             "A consolidation would look like a huge jump and a rights issue like a crash. The "
-            "rules leave these windows out. Steps under 1.5 times are not caught.",
+            "rules leave these windows out. Steps under 1.5 times are caught "
+            "only on the day of an adjusted action.",
         ),
         (
             "An adjustment can be made and still be wrong",

@@ -33,6 +33,9 @@ uv run pytest
 ```
 """
 
+# phase_01_brief.md is the owner's text, not a record.
+PHASE_RECORDS = [p for p in sorted(Path("docs/phases").glob("*.md")) if "brief" not in p.name]
+
 
 def test_word_file_has_every_heading_table_and_code_block(tmp_path: Path) -> None:
     source = tmp_path / "sample.md"
@@ -54,7 +57,7 @@ def test_word_file_has_every_heading_table_and_code_block(tmp_path: Path) -> Non
     assert "Dot one" in body and "2. Second" in body
 
 
-@pytest.mark.parametrize("path", sorted(Path("docs/phases").glob("phase_[0-9][0-9].md")))
+@pytest.mark.parametrize("path", PHASE_RECORDS)
 def test_real_phase_records_match_their_word_files(path: Path) -> None:
     blocks = parse_markdown(path.read_text(encoding="utf-8"))
     document = Document(str(path.with_suffix(".docx")))

@@ -100,9 +100,10 @@ delivered. BZ is for companies that broke listing rules.
    ISIN. Both are before the study starts in 2012.
 10. **14 ETF splits in 2024 were worked out by the publisher** from a price step, not from a notice.
 
-11. **Silence is not failure.** 563 companies stopped more than 60 trading days before the end, and
-    the data does not say why.
-12. **70 companies are cut in two** by a new symbol and ISIN or a long gap.
+11. **Silence is not failure.** 494 companies stopped 60 or more trading days before the end, and the
+    data does not say why.
+12. **55 companies are cut in two** by a gap of more than 30 calendar days. 15 more changed symbol and
+    ISIN together within 30 days and are joined.
 13. **Many stocks vanish on one day.** On 2015-01-29, 19 ended and 21 paused.
 14. **April 2013 to early 2014 has many missing days** for small companies, and there are no BZ rows
     before July 2014.
