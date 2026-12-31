@@ -73,7 +73,7 @@ There are no study results: jump rate [X], crash rate [X], trapped rate [X].
 | added no-trade rows | 243,243 |
 | stocks | 3,819, of which 3,197 are companies |
 | trading days | 3,677, from 2012-01-02 to 2026-10-30 |
-| weekend or short sessions | 28, all kept |
+| weekend or short sessions | 29, all kept |
 | raw and adjusted 2012 | equal in all 379,065 rows and 11 columns |
 | first possible jump day | 2012-05-09, the 90th trading day |
 | company price breaks | 2,031, of which 1,974 follow a price of Rs 0.50 or less |

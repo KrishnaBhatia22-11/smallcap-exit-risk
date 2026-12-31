@@ -145,7 +145,7 @@ results.
 
 ### 21. The session without any company, and the short sessions
 
-- **Question.** On Sunday 2012-11-11 only 14 funds traded. In all, 28 sessions were short or on a
+- **Question.** On Sunday 2012-11-11 only 14 funds traded. In all, 29 sessions were short or on a
   weekend.
 - **Choice.** All stay in the calendar, as you asked. Each one is a trading day in every count.
 - **Why.** You said not to remove them.
