@@ -43,7 +43,15 @@ def test_the_report_has_every_part_and_no_unfilled_name(ran: Path) -> None:
     assert "{" not in text
     assert "None" not in text
     assert "nan" not in text
-    for part in ("Summary", "guesses", "Gate", "second method", "future test", "Price limits"):
+    for part in (
+        "Summary",
+        "guesses",
+        "Gate",
+        "second method",
+        "future test",
+        "Price limits",
+        "added after",
+    ):
         assert part in text
     assert text.count("c" * 40) == 2
     assert "- yes: the second method agrees" in text

@@ -76,6 +76,11 @@ jumps:
   frequent_stocks: 10
   extreme_days: 5
 
+  # Added after the first real run, for the extra questions in section 11 of the report.
+  price_bands: [5, 10, 20, 50, 100]
+  tiny_price: 0.50              # One price step of Rs 0.05 is 10% or more here.
+  large_adjustment: 0.10        # Look at price adjustments above this size inside the 30 days.
+
   future_samples: 200           # This many jumps, and this many ordinary stock-days.
   charts: 10
 

@@ -102,6 +102,9 @@ class JumpCheckSettings(BaseModel):
     busiest_months: int = Field(gt=0)
     frequent_stocks: int = Field(gt=0)
     extreme_days: int = Field(gt=0)
+    price_bands: list[float]
+    tiny_price: float = Field(gt=0)
+    large_adjustment: float = Field(gt=0, lt=1)
     future_samples: int = Field(gt=0)
     charts: int = Field(gt=0)
     gate: GateSettings

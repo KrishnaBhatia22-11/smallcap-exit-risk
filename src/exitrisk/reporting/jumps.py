@@ -14,6 +14,13 @@ from typing import Annotated
 import polars as pl
 import typer
 
+from exitrisk.checks.after_first_run import (
+    MarketLine,
+    adjusted_inside,
+    market_line,
+    price_bands,
+    sure_locked_jumps,
+)
 from exitrisk.checks.agreement import Agreement, compare
 from exitrisk.checks.charts import pick_jumps, write_charts
 from exitrisk.checks.evidence import (
@@ -83,6 +90,10 @@ class Findings:
     spread: Spread
     sensitivity: pl.DataFrame
     quality: MatchQuality
+    line: MarketLine
+    bands: pl.DataFrame
+    adjusted: pl.DataFrame
+    locked: tuple[int, int]
     charts: list[str]
     sampled: pl.DataFrame
 
@@ -633,6 +644,64 @@ def match_section(found: Findings, rules: Definitions) -> str:
     )
 
 
+def later_section(found: Findings, rules: Definitions, settings: JumpCheckSettings) -> str:
+    """Questions that nobody planned. They came up when the first results were read."""
+    line, level = found.line, rules.jump.excess_threshold
+    unknown = found.beyond.filter(pl.col("cause") == "not explained")
+    tiny = unknown.filter(pl.col("prev_close") <= settings.tiny_price).height
+    all_locked, sure = found.locked
+    return "\n\n".join(
+        [
+            "These checks were not planned. They came up when the first results were read. They "
+            "change no rule and no jump.",
+            f"**A. The market line runs too low.** The rule links the middle return of each day. "
+            f"Over {rules.jump.return_days} days this gives {percent(line.linked)} on average. The "
+            f"middle {rules.jump.return_days}-day return of the same kind of stocks was "
+            f"{percent(line.direct)}. The linked line was the lower one on "
+            f"{percent(line.linked_too_low)} of {line.days:,} days. Why: on most days a few stocks "
+            "rise a lot and many fall a little. The middle stock of each day misses the big rises, "
+            "and linking adds up that miss. So the yearly returns in section 5 are not what an "
+            "owner of small stocks earned.",
+            to_markdown(
+                pl.DataFrame(
+                    {
+                        "question": [
+                            "jumps with the locked rule",
+                            "of these, the stock itself rose less than " + percent(level, 0),
+                            "jumps if the middle 30-day return were used",
+                            "same stock and same day in both",
+                        ],
+                        "train and tune jumps": [
+                            f"{line.jumps:,}",
+                            f"{line.own_rise_below:,}",
+                            f"{line.jumps_direct:,}",
+                            f"{line.in_both:,}",
+                        ],
+                    }
+                )
+            ),
+            "The rule is unchanged. It is locked, and a change is the owner's decision. See "
+            "`docs/open_decisions.md`.",
+            "**B. Where the lucky limit matches come from.** The same test as in section 4, split "
+            "finer by price. This split was chosen after the first run, so it does not change the "
+            "verdict.",
+            table(found.bands),
+            f"Of the {unknown.height:,} moves beyond 20% without an explanation, {tiny:,} started "
+            f"from Rs {settings.tiny_price:.2f} or less, where one price step of Rs 0.05 is 10% or "
+            "more.",
+            f"**C. Jumps that count as heavy because of locked days.** {all_locked:,} jumps have "
+            f"{rules.activity.upper_locked_days} or more upper-locked days. {sure:,} still have "
+            f"them if days under Rs {rules.price_limit.low_confidence_below_rupees:g} are left "
+            "out.",
+            f"**D. Large adjustments inside the 30 days.** A wrong adjustment for a split would "
+            f"look like a jump. These jumps have an adjustment above "
+            f"{settings.large_adjustment:.0%}. The last column is the largest one-day move left "
+            "after the adjustment. Near 20% or less is normal.",
+            table(found.adjusted),
+        ]
+    )
+
+
 def build_report(
     found: Findings, result: OpenResult, rules: Definitions, settings: JumpCheckSettings
 ) -> str:
@@ -682,6 +751,8 @@ def build_report(
         "They are "
         "**not checked yet**: that is the owner's job, in `phase3_manual_check.csv`.",
         charts,
+        "## 11. Questions added after the first run",
+        later_section(found, rules, settings),
     ]
     return "\n\n".join(parts) + "\n"
 
@@ -749,6 +820,12 @@ def investigate(
         spread=spread(doubted, rules, settings),
         sensitivity=sensitivity_counts(result, open_calendar, rules),
         quality=match_quality(result.jumps, result.every_jump, result.matches, result.table, rules),
+        line=market_line(result.table, open_calendar, rules),
+        bands=price_bands(moves, rules, settings),
+        adjusted=adjusted_inside(
+            result.jumps, result.table, actions, rules, settings.large_adjustment
+        ),
+        locked=sure_locked_jumps(result.jumps, result.table, rules),
         charts=names,
         sampled=picked,
     )

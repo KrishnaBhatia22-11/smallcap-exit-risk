@@ -97,6 +97,6 @@ def write_dataset(folder: Path, panel: pl.DataFrame) -> None:
     events.with_columns(ex_date=pl.lit(None, dtype=pl.Date)).select(
         "stock_id", "date", "day", "kind", "ex_date"
     ).write_parquet(folder / "events.parquet")
-    pl.DataFrame({"stock_id": ["RISER00"], "effective_date": [date(2019, 6, 3)]}).write_parquet(
-        folder / "actions.parquet"
-    )
+    pl.DataFrame(
+        {"stock_id": ["RISER00"], "effective_date": [date(2019, 6, 3)], "type": ["split"]}
+    ).write_parquet(folder / "actions.parquet")
