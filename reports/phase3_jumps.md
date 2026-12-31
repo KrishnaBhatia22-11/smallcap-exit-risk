@@ -1,6 +1,6 @@
 # Phase 3: can we trust the list of jumps?
 
-Made by `uv run exitrisk jumps` with rules version 1.1.0-rc1. Code commit `f48459acfbe4c1f101feecafd271777eb44c77f0`. The first run with this version used commit `f48459acfbe4c1f101feecafd271777eb44c77f0` and started at 2026-12-31T15:12:00+00:00. The rules were changed after the first jump counts had been seen, and before any outcome was calculated.
+Made by `uv run exitrisk jumps` with rules version 1.1.0-rc1. Code commit `9eb4a55a2745c5955822a6f42a16ca32886cdb46`. The first run with this version used commit `f48459acfbe4c1f101feecafd271777eb44c77f0` and started at 2026-12-31T15:12:00+00:00. The rules were changed after the first jump counts had been seen, and before any outcome was calculated.
 
 ## Summary
 
@@ -11,15 +11,15 @@ Made by `uv run exitrisk jumps` with rules version 1.1.0-rc1. Code commit `f4845
 3. **A second program**, written separately, finds 4,029 jumps, with the dropped ones. Our list has 4,029. Only in ours: 0. Only in the second: 0.
 4. **No look into the future.** We cut the data after 358 days and worked out 200 jumps and 200 ordinary stock-days again. 0 answers changed.
 5. **Worked-out price limits: weak** for all prices together. For every 100 one-price days that match a real limit, 46 match a fake one. From Rs 10 up the rate is 4.5%. So main trapped results will use jumps from Rs 10 up.
-6. **Doubtful jumps.** 4 jumps have a problem inside their 30 days and will stay out of the main rates. 3,310 jumps carry no doubt mark. That does not prove that they are right.
+6. **Doubtful jumps.** 4 jumps have a problem inside their 30 days and will stay out of the main rates. 133 jumps are seen late: the stock was already high the day before. 3,249 jumps carry no doubt mark. That does not prove that they are right.
 7. **Not as much evidence as it looks.** The jumps lie in 108 different months, and the busiest 3 hold 7.7% of them. Jumps of one month can share one cause, so they may not be separate pieces of evidence.
-8. **Warning signs written in advance: 1 of 12 went off.** Fake limits match at least a third as often as real ones. Then locked days would be mostly noise.
+8. **Warning signs written in advance: 1 of 10 went off.** Fake limits match at least a third as often as real ones. Then locked days would be mostly noise.
 
 We found out nothing about what happened after a jump. That is Phase 4.
 
 ## Our guesses against the results
 
-**Guesses for this version**, written before its first run. The first one is not a real guess: an extra check of the first run had already counted 3,634.
+**Guesses for this version**, written before its first run. The one for train and tune together is not a real guess: an extra check of the first run had already counted 3,634.
 
 | question | our guess | found | guess was |
 |---|---|---|---|
@@ -76,7 +76,7 @@ The last two were written before the first run of this version, and all others b
 | There are fewer than 300 train and tune jumps, or they come from fewer than 150 stocks. | 3,634 jumps | fine |
 | There are fewer than 300 train and tune jumps, or they come from fewer than 150 stocks. | 1,256 stocks | fine |
 | More than 20% of the jumps rose less than 50% themselves. | 11.5% | fine |
-| The old rule, worked out again, does not give the list of the first run. | the same yearly counts | fine |
+| The old rule, worked out again, does not give the list of the first run. | the same list | fine |
 
 ## Old rule against new rule
 
@@ -84,8 +84,7 @@ Only the market return changed. Before, the middle one-day return of each day wa
 
 - average market return over 30 days: old **-6.1%**, new **0.3%**, on the same 2,390 days. The old line was the lower one on 100.0% of these days
 - same stock and same day in both lists: **1,496** jumps stayed, 3,529 left and 2,138 joined
-- of the 3,529 that left, 3,414 beat the new market return by less than 50% on that day. The others were still above it, but the new rule was waiting after an earlier jump of that stock
-- the old rule, worked out again, gives the yearly counts of the first run: **yes**
+- the old rule, worked out again, gives exactly the list of the first run: **yes**
 
 | count | train | tune | train and tune |
 |---|---|---|---|
@@ -121,9 +120,9 @@ Test period, counts only:
 | 2025 | 423 | 375 | 312 | 279 |
 | 2026 | 229 | 224 | 165 | 160 |
 
-A jump that left one day can be a jump on another day. We do not count how often, because looking for a later jump would use prices after a jump day.
+A jump that left one day can be a jump on another day. We do not count how often, because looking for a later jump would use prices after a jump day. An earlier copy of this report broke this once, with a sentence about jumps that left. It is out, and `docs/run_log.md` tells the story.
 
-The report, charts and check file of the first run are unchanged in `reports/phase3_rules_1.0.0/`. **That report has a mistake:** it says that 0 of 5 warning signs went off. It left one out, the fake price limits, and that one did go off. The right count is 1 of 6.
+The report, charts and check file of the first run are unchanged in `reports/phase3_rules_1.0.0/`. **That report has a mistake:** it says that 0 of 5 warning signs went off. Its table had 5 rows and left out the fake price limits, which did go off. The right count is 1 of 6. To be exact, 8 lines had been written in advance. The other 3 (the second method, the future test, enough jumps) were not called warning signs there. They stood in its gate, and were fine.
 
 ## 1. Jumps by period and year
 
@@ -161,7 +160,9 @@ Heavy activity in train and tune:
 | heavy activity at 5 times | 922 | 25.4% | 0 |
 | 5 or more upper-locked days | 348 | 9.6% | 0 |
 
-Of the 348 jumps with enough upper-locked days, 227 still have enough if days under Rs 10 are left out. **82 jumps count as heavy only because of locked days under Rs 10**, at 3 times.
+Of the 348 jumps with enough upper-locked days, 227 still have enough if days under Rs 10 are left out. **82 jumps count as heavy only because of locked days under Rs 10**, at 3 times. By group for trapped results: main 38, cheap 35, earlier 9.
+
+The rule looks at the price on the jump day only. 329 main jumps were still under Rs 10 when their rise began, so some of their locked days are doubtful too.
 
 ## 2. The second method
 
@@ -180,7 +181,7 @@ Of the 348 jumps with enough upper-locked days, 227 still have enough if days un
 | days with another number of stocks | 0 |
 | largest difference in the market return | 0.0e+00 |
 
-Both methods start from the same clean dataset. So this proves the rule, not the prices.
+Both methods start from the same clean dataset. So this shows that the code does what the rule says. It cannot show that the prices are right, or that the rule is a good one: both programs also agreed on the old rule.
 
 ## 3. The future test
 
@@ -336,7 +337,8 @@ Biggest falls:
 | a day moved more than 20% although its limit counts as known | 0 | 0.0% | 0 |
 | raw close under Rs 10 | 191 | 5.3% | 150 |
 | within 60 trading days of the first possible day | 118 | 3.2% | 118 |
-| in none of these groups | 3,310 | 91.1% | 1,186 |
+| seen late: already high the day before, but not yet allowed to be a jump | 133 | 3.7% | 124 |
+| in none of these groups | 3,249 | 89.4% | 1,168 |
 
 One jump can be in several groups. No jump was removed.
 
@@ -349,7 +351,7 @@ One jump can be in several groups. No jump was removed.
 | VASCONEQ | 2015-06-22 | 2015-08-03 | 70.7% | 55.5% | 33.7% | 0 | 25.95 |
 | NEULANDLAB | 2014-08-06 | 2014-09-19 | 59.9% | 50.6% | 32.2% | 0 | 503.1 |
 
-**An adjusted demerger or a buyback in the 30 days.** The size of a demerger adjustment is an estimate, so the rise may be a little wrong. The rules keep these jumps in and only mark them.
+**An adjusted demerger or a buyback in the 30 days.** The size of a demerger adjustment is an estimate, so the rise may be a little wrong. A buyback is an offer by the company, which can push the price up. The rules keep these jumps in and only mark them.
 
 | symbol | start_date | date | stock_return | excess_return | one_day_share | no_trade_days | last_raw_close |
 |---|---|---|---|---|---|---|---|
@@ -410,6 +412,16 @@ One jump can be in several groups. No jump was removed.
 | ROML | 2020-12-31 | 2021-02-12 | 186.0% | 184.4% | 4.6% | 0 | 137.85 |
 | HOTELRUGBY | 2012-03-27 | 2012-05-10 | 157.0% | 159.4% | 5.2% | 0 | 15.55 |
 
+**Seen late: already high the day before, but not yet allowed to be a jump.** The rise had passed the line earlier, but 30 days before that the stock did not count as small: it was too cheap, too new or too much traded. So the jump day is only the day on which our rule woke up, and a buyer on that day comes late. Rule 7 names this weakness. This group was added after a review of version 1.1.0.
+
+| symbol | start_date | date | stock_return | excess_return | one_day_share | no_trade_days | last_raw_close |
+|---|---|---|---|---|---|---|---|
+| ORCHPHARMA | 2021-01-28 | 2021-03-12 | 331.7% | 323.3% | 3.3% | 0 | 1,340.9 |
+| ELECTROSL | 2018-08-06 | 2018-09-21 | 303.0% | 311.4% | 3.5% | 0 | 20.35 |
+| BIRLATYRE | 2020-05-12 | 2020-06-24 | 317.0% | 290.8% | 3.4% | 0 | 37.95 |
+| MAGNUM | 2017-06-01 | 2017-07-14 | 288.7% | 285.2% | 6.6% | 0 | 20.6 |
+| RUCHINFRA | 2020-05-13 | 2020-06-25 | 303.0% | 278.9% | 3.5% | 0 | 20.35 |
+
 Problems inside the 30 days, by kind. A jump can have more than one:
 
 | problem | jumps |
@@ -425,23 +437,23 @@ Problems inside the 30 days, by kind. A jump can have more than one:
 | symbol | date | stock_return | excess_return | marks |
 |---|---|---|---|---|
 | SIGIND | 2018-08-29 | 852.0% | 847.5% | a price break, rights issue, unadjusted demerger or merger in the 30 days; the source's previous close is not the last close we have; one day gave 80% or more of the rise; 10 or more days without a trade in the 30 days |
-| ORCHPHARMA | 2021-03-12 | 331.7% | 323.3% | within 60 trading days of the first possible day |
-| ELECTROSL | 2018-09-21 | 303.0% | 311.4% | none found by the checks |
-| BIRLATYRE | 2020-06-24 | 317.0% | 290.8% | within 60 trading days of the first possible day |
-| MAGNUM | 2017-07-14 | 288.7% | 285.2% | none found by the checks |
-| RUCHINFRA | 2020-06-25 | 303.0% | 278.9% | none found by the checks |
+| ORCHPHARMA | 2021-03-12 | 331.7% | 323.3% | within 60 trading days of the first possible day; seen late: already high the day before, but not yet allowed to be a jump |
+| ELECTROSL | 2018-09-21 | 303.0% | 311.4% | seen late: already high the day before, but not yet allowed to be a jump |
+| BIRLATYRE | 2020-06-24 | 317.0% | 290.8% | within 60 trading days of the first possible day; seen late: already high the day before, but not yet allowed to be a jump |
+| MAGNUM | 2017-07-14 | 288.7% | 285.2% | seen late: already high the day before, but not yet allowed to be a jump |
+| RUCHINFRA | 2020-06-25 | 303.0% | 278.9% | seen late: already high the day before, but not yet allowed to be a jump |
 | UNIPLY | 2015-06-26 | 236.7% | 239.7% | none found by the checks |
-| RASOYPR | 2012-10-26 | 242.3% | 236.8% | none found by the checks |
+| RASOYPR | 2012-10-26 | 242.3% | 236.8% | seen late: already high the day before, but not yet allowed to be a jump |
 | KIRIINDUS | 2013-11-19 | 240.9% | 234.0% | none found by the checks |
 | SKMEGGPROD | 2014-11-07 | 232.4% | 232.1% | none found by the checks |
 | DIGISPICE | 2021-03-02 | 226.1% | 223.0% | none found by the checks |
-| LAMBODHARA | 2015-06-16 | 208.1% | 217.5% | within 60 trading days of the first possible day |
+| LAMBODHARA | 2015-06-16 | 208.1% | 217.5% | within 60 trading days of the first possible day; seen late: already high the day before, but not yet allowed to be a jump |
 | UNIPLY | 2015-03-27 | 200.9% | 212.6% | none found by the checks |
-| OPTOCIRCUI | 2020-06-30 | 236.6% | 209.8% | none found by the checks |
-| ROML | 2021-02-12 | 186.0% | 184.4% | within 60 trading days of the first possible day |
+| OPTOCIRCUI | 2020-06-30 | 236.6% | 209.8% | seen late: already high the day before, but not yet allowed to be a jump |
+| ROML | 2021-02-12 | 186.0% | 184.4% | within 60 trading days of the first possible day; seen late: already high the day before, but not yet allowed to be a jump |
 | GROBTEA | 2018-01-02 | 191.0% | 180.5% | none found by the checks |
-| SORILINFRA | 2018-09-17 | 166.6% | 168.2% | none found by the checks |
-| CTE | 2015-01-09 | 166.9% | 168.0% | none found by the checks |
+| SORILINFRA | 2018-09-17 | 166.6% | 168.2% | seen late: already high the day before, but not yet allowed to be a jump |
+| CTE | 2015-01-09 | 166.9% | 168.0% | seen late: already high the day before, but not yet allowed to be a jump |
 | BALAXI | 2020-09-03 | 177.6% | 166.6% | none found by the checks |
 | GOODLUCK | 2021-08-05 | 169.1% | 160.0% | none found by the checks |
 
@@ -453,7 +465,7 @@ Problems inside the 30 days, by kind. A jump can have more than one:
 - left after the problems in the 30 days: 3,630 jumps from 1,256 stocks
 - from 2014-07-01 on, when the main trapped results start: 3,003 jumps, 2,999 without a problem
 
-**100 jumps in one hot month are not 100 separate pieces of evidence.** They can share the same news and the same mood of the market. So the real evidence is smaller than the number of jumps, and it cannot be read from this table. The 108 separate months are a more careful number to think with. Phase 4 must show how much its rates change when whole months are left out.
+**100 jumps in one hot month are not 100 separate pieces of evidence.** They can share the same news and the same mood of the market. So the real evidence is smaller than the number of jumps, and it cannot be read from this table. The 108 months are a more careful number to think with, but a rise of 30 days can cross into the next month, so even months are not fully separate. Phase 4 must show how much its rates change when whole months are left out.
 
 **Where trapped results will belong.** `main`: from 2014-07-01 on and a raw close of Rs 10 or more on the jump day. `cheap`: the same years, under Rs 10. `earlier`: before that date, at any price. Crash results use all three.
 
