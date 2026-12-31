@@ -40,7 +40,7 @@ def test_numbers_are_the_approved_ones() -> None:
     assert rules.outcome.mass_stop_companies == 10
     assert str(rules.periods.trapped_main_from) == "2014-07-01"
     assert rules.periods.trapped_main_min_raw_close == 10
-    assert rules.version == "1.1.0-rc2"
+    assert rules.version == "1.1.0"
     assert rules.jump.own_threshold == 0.50
     assert rules.corporate_actions.exclude == [
         *("adjusted_demerger", "unadjusted_demerger", "unclear_demerger"),

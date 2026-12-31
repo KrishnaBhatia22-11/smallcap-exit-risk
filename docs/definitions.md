@@ -1,13 +1,16 @@
 # Definitions
 
-**Version `1.1.0-rc2`.** `rc` means release candidate: it is not locked yet. Any other change needs a new version, a
-reason in `docs/decisions.md` and the owner's approval.
+**The rules are LOCKED. Version `1.1.0`, tag `definitions-v1.1.0`, locked on 2026-12-31.**
+
+**No rule changes after the first outcome is seen.** The only way to change one is a new version, with a reason in
+`docs/decisions.md` and the owner's approval, and the results of the old version stay visible next to the new ones.
 
 | version | what the owner approved | what we had seen by then |
 |---|---|---|
 | `1.0.0`, tag `definitions-v1` | the first locked rules | nothing. No rule had been run on real data |
 | `1.1.0-rc1` | the market return (rule 6) and cheap shares (rule 14) | the number of jumps, but no outcome |
 | `1.1.0-rc2` | the stock's own rise (rules 7 and 8), doubtful days (rule 18), all demergers (rule 19), and results that are always shown (rule 26) | the number of jumps, but no outcome |
+| `1.1.0`, tag `definitions-v1.1.0` | the lock. No rule and no number differs from `1.1.0-rc2` | the number of jumps, but no outcome |
 
 Every number lives in `config/definitions.yaml`. The owner's answers are in `docs/open_decisions.md`.
 

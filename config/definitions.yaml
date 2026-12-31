@@ -1,6 +1,6 @@
 # Every number the study rules use. The rules are explained in docs/definitions.md.
 # A "day" always means a trading day unless the name says calendar days.
-version: 1.1.0-rc2
+version: 1.1.0
 
 security:
   # Where to look in the ISIN, counting from 0.

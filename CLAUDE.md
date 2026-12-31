@@ -12,7 +12,7 @@ not investment advice. Explain choices in simple words.
   pump-and-dump-like pattern use the future.
 - Never say that a stock was manipulated.
 - Never drop stocks that stopped trading without recording them.
-- Never change locked definitions silently. The rules are locked as version 1.0.0, tag `definitions-v1`. A change
+- Never change locked definitions silently. The rules are locked as version 1.1.0, tag `definitions-v1.1.0`. A change
   needs a new version, a reason and the owner's approval.
 - Never invent results. Write [X] for anything not measured.
 - Never commit files from `data/`, secrets, API keys, email addresses, internship details or
