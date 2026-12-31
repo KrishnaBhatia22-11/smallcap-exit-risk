@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 
 from exitrisk.clean.build import build_panel, first_look, read_prices, read_yearly
+from exitrisk.clean.build_mark import check_built_with
 from exitrisk.clean.corporate import action_status, match_actions
 from exitrisk.clean.identity import identity_segments, link_identities
 from exitrisk.clean.sessions import describe_sessions
@@ -286,11 +287,21 @@ def test_doubtful_days_are_saved_and_say_if_they_were_a_break_already(built: Pat
     ]
 
 
+def test_the_events_say_which_rules_made_them(built: Path) -> None:
+    check_built_with(built, RULES)
+
+
 def test_a_doubtful_day_changes_no_price(built: Path, raw_dir: Path, tmp_path: Path) -> None:
     build_panel(CONFIG, RULES, raw_dir, tmp_path, DOUBTFUL.clear())
     for name in ("panel/panel_2012.parquet", "panel/panel_2013.parquet", "stocks.parquet"):
         assert (built / name).read_bytes() == (tmp_path / name).read_bytes()
     assert (built / "events.parquet").read_bytes() != (tmp_path / "events.parquet").read_bytes()
+
+
+def test_a_doubtful_day_without_a_trade_stops_the_build(raw_dir: Path, tmp_path: Path) -> None:
+    silent = DOUBTFUL.head(1).with_columns(isin=pl.lit(BONUS), date=pl.lit(DAYS[40]))
+    with pytest.raises(ValueError, match="without a trade"):
+        build_panel(CONFIG, RULES, raw_dir, tmp_path, silent)
 
 
 def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:

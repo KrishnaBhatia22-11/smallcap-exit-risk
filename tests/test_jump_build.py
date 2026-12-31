@@ -186,6 +186,24 @@ def test_every_jump_carries_the_marks_of_rule_26(result: OpenResult) -> None:
     assert result.every_jump.filter(only & ~pl.col("heavy_by_locked_days")).is_empty()
 
 
+def test_the_marks_are_saved_as_they_were_worked_out(data: Path, result: OpenResult) -> None:
+    # The made-up market has no marked jump, so put the marks in by hand.
+    odd = pl.col("day") % 2 == 1
+    table = result.table.with_columns(
+        late=odd,
+        turnover_multiple=pl.lit(1.0),
+        upper_locked_days=pl.lit(RULES.activity.upper_locked_days),
+        sure_locked_days=pl.when(odd).then(RULES.activity.upper_locked_days).otherwise(0),
+    )
+    calendar = result.market.select("date", "day")
+    events = pl.read_parquet(data / "events.parquet")
+    found = result.every_jump.select("stock_id", "day")
+    marked = describe(found, table, events, period_table(calendar, RULES), RULES)
+    assert set(marked["late"]) == {True, False}
+    assert marked["late"].equals(marked.select(late=odd)["late"])
+    assert marked["heavy_only_cheap_locks"].equals(marked.select(x=~odd)["x"].alias("late"))
+
+
 def test_the_sealed_file_holds_every_test_jump(data: Path, result: OpenResult) -> None:
     sealed = read_sealed(
         data / "jumps" / SEALED, data / "log.md", unseal=True, reason="made-up data"

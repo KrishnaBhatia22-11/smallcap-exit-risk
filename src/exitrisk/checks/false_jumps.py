@@ -92,7 +92,8 @@ def groups(settings: JumpCheckSettings) -> dict[str, str]:
         "beyond_limit": "a day moved more than 20% although its limit counts as known",
         "low_price": f"raw close under Rs {settings.low_price:g}",
         "early": f"within {settings.early_days} trading days of the first possible day",
-        "late": "seen late: already in a jump the day before, but not yet allowed to have one",
+        "late": "seen late: already in a jump on its last traded day before, but not "
+        "allowed to have one",
     }
 
 

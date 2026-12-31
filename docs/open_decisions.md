@@ -1,7 +1,7 @@
 # Open decisions
 
-Choices Claude made while the owner was away. **1 to 35 are answered. 36 to 43 are open** and come from Phase 3.
-The answers to 1 to 35 gave version `1.0.0`. The text under an answered item is kept as it was written, so
+Choices Claude made while the owner was away. **1 to 43 are answered. 44 and 45 are open** and come before Phase 4.
+The answers to 1 to 35 gave version `1.0.0`, and 36 to 43 gave `1.1.0`. The text under an answered item is kept as it was written, so
 "Choice" there can be the old one. The rule for choosing was: use the reading that is most careful
 about future information and least flattering to our results.
 
@@ -430,3 +430,27 @@ outcome was known when these were written, and none when they were answered.
   who wants to can still open it, or calculate the test jumps from the clean dataset.
 - **Why.** All data is public, so real secrecy is not possible. The guard stops accidents.
 - **Alternative.** Do not write the file at all until the final test. The counts per year would stay.
+
+## Before Phase 4
+
+These two came from the last review. Nothing in the rules was changed for them. A change would need a new version,
+and it must come **before** the first outcome is seen.
+
+### 44. Should "seen late" also cover jumps that had to wait?
+
+- **Question.** After a jump, the next one must wait 61 trading days. If the stock is in a jump again after 40 days,
+  the new jump is dated on day 61, although the rise is 21 days old. Rule 26 does not call that late. The same is
+  true for jumps on 2012-05-09, the first day with a known market return.
+- **Choice so far.** Named as a weakness in rule 26. Not marked.
+- **Recommendation.** Leave the rule, and count these jumps in Phase 4 as an extra check.
+- **Alternative.** Widen the mark in a new version.
+
+### 45. The group `earlier` holds every price
+
+- **Question.** You said that one trapped rate for all prices must never be shown. Rule 14 puts all jumps before
+  July 2014 into one group, `earlier`, at any price. It has 607 jumps, and 27 of them are under Rs 10.
+- **Choice so far.** The group stays, is never mixed with `main`, and its trapped results must say that it holds
+  every price.
+- **Recommendation.** Do not show a trapped rate for `earlier` at all, only the counts. Its trapped cases are
+  doubtful anyway, because NSE's files hide BZ trading in those years.
+- **Alternative.** Split it at Rs 10, in a new version.

@@ -49,6 +49,7 @@ from exitrisk.checks.limits import (
 from exitrisk.checks.old_rules import SavedRun, VersionComparison, compare_versions
 from exitrisk.checks.provenance import committed_version, first_run
 from exitrisk.checks.second_method import recount
+from exitrisk.clean.build_mark import check_built_with
 from exitrisk.config import DEFINITIONS_PATH, Definitions, load_definitions
 from exitrisk.ingest.download import JumpCheckSettings, load_data_config
 from exitrisk.ingest.markdown import to_markdown
@@ -494,8 +495,8 @@ def summary(found: Findings, rules: Definitions, settings: JumpCheckSettings) ->
             f"their 30 days and will stay out of the main rates. {found.affected.either:,} of them "
             f"have a doubtful day or a demerger there. "
             f"{int(found.doubted['late'].sum()):,} jumps are seen late: the stock was already in a "
-            f"jump the day before. {clean:,} jumps carry no doubt mark. That does not prove that "
-            "they are right.",
+            f"jump on its last traded day before. {clean:,} jumps carry no doubt mark. That does "
+            "not prove that they are right.",
             f"7. **Not as much evidence as it looks.** The jumps lie in {s.months_with_jumps:,} "
             f"different months, and the busiest {settings.busiest_months} hold "
             f"{percent(s.busiest_share)} of them. Jumps of one month can share one cause, so they "
@@ -543,7 +544,9 @@ def versions_section(found: Findings, rules: Definitions) -> str:
             to_markdown(changes),
             f"{v.left_for_own_rise:,} jumps of {before} rose less than {own} themselves. All of "
             "them left. A jump can also leave or join because an earlier jump of the same stock "
-            "did, since that moves the 61-day wait. A jump that left one day can be a jump on "
+            "did, since that moves the 61-day wait. It can also join because now either "
+            "return can end a rise, so the next jump can come sooner. A jump that left one day "
+            "can be a jump on "
             "another day. We do not count how often, because looking for a later jump would use "
             "prices after a jump day.",
             "Train and tune by year:",
@@ -563,8 +566,9 @@ def affected_section(found: Findings, rules: Definitions) -> str:
     wanted = rules.price_break.doubtful_days
     return "\n\n".join(
         [
-            f"`{wanted.file}` lists {wanted.rows:,} days from 2012 to 2026 on which a price check "
-            "found that our adjustment or our list of actions is probably wrong. Each one counts "
+            f"`{wanted.file}` lists {wanted.rows:,} days from 2012 to 2026 on which a price "
+            "check found that our adjustment or our list of actions is wrong or may be wrong. Most "
+            "of the evidence is weak, and that is enough here. Each one counts "
             "as a price break now. Every demerger keeps a jump out of the main results too, also "
             "one that the publisher adjusted. No price was changed, and no jump left the list.",
             to_markdown(found.affected.groups),
@@ -811,7 +815,8 @@ def false_section(found: Findings, settings: JumpCheckSettings) -> str:
         "early": "The stock is new here. Rises soon after a listing may differ from others, and in "
         "2012 every stock is new because the data starts there.",
         "late": "The rise had passed the line earlier, but 30 days before that the stock did not "
-        "count as small: it was too cheap, too new or too much traded. So the jump day is only the "
+        "count as small: it was too cheap, too new, traded on too few days or was too much traded. "
+        "So the jump day is only the "
         "day on which our rule woke up, and a buyer on that day comes late. Rule 7 names this "
         "weakness, and rule 26 says that every main result is shown with and without these jumps.",
     }
@@ -969,6 +974,9 @@ def build_report(
         "The last three were written before the first run of 1.1.0-rc2, the two before them before "
         "the first run of 1.1.0-rc1, and all others before the very first run.",
         distrust_table(warning_signs(found, rules, settings)),
+        "The line about a price break, a rights issue, an unadjusted demerger or a merger was "
+        "written when an adjusted demerger did not count as a problem. It counts now, so the share "
+        "holds adjusted ones too.",
         "## The three versions side by side",
         versions_section(found, rules),
         "## Doubtful days and demergers",
@@ -1106,6 +1114,7 @@ def jumps(
     """Find the jumps, check them, and write the report."""
     commit = committed_version()
     settings, rules = load_data_config(CONFIG_PATH).jumps, load_definitions()
+    check_built_with(data_dir, rules)
     folder = data_dir / "jumps"
     first_run(FIRST_RUN, commit, rules.version)
     metadata = {"code_commit": commit, "rules_version": rules.version}

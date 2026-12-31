@@ -353,8 +353,9 @@ adjustment is applied. On the day of an adjusted action the limit is stricter: a
 or below 1/1.25, is a break too. The first day after a join under a new symbol and ISIN is always a break,
 whatever the step (rule 4). Every day on the **list of doubtful days**, `config/doubtful_days_v1.csv`, is a break
 too, whatever the step. That list has 134 days from 2012 to 2026 on which a price check found that our adjustment
-or our list of actions is probably wrong (`reports/price_audit.md`). No price is changed because of it. The rules
-hold the checksum of the file, so another list needs a new version.
+or our list of actions is wrong or may be wrong (`reports/price_audit.md`). 50
+days have strong evidence and 84 weak. No price is changed because of it. The rules hold the checksum of the file,
+so another list needs a new version.
 
 A jump is left out of the main rates if there is a price break from the first day of its
 return to the end of its outcome window. We count these jumps and also show results with them.
@@ -380,7 +381,7 @@ everything put back. A jump with both problems is counted once as left out, and 
 problem.
 
 **Reason.** These events move the price without a real gain or loss for holders. The adjustment for a demerger is an
-estimate from one opening price. A price check found that 3 to 6 of 98 are probably wrong.
+estimate from one opening price. A price check found that 3 of 98 look wrong, and that up to 6 may be.
 
 **Changed in 1.1.0.** Before, a jump with an adjusted demerger stayed in and was only flagged.
 
@@ -423,7 +424,8 @@ at a time.
 
 **Example.** The run "crash 0.3" keeps the jump at 0.50 and the window at 60.
 
-**Weakness.** It does not test two changes at once. With 0.40, jumps are added only where the market itself rose.
+**Weakness.** It does not test two changes at once. With 0.40, a jump is added only if the market
+itself rose, or if an earlier jump moved the 61-day wait. The mark for late jumps (rule 26) always uses 0.50.
 
 ## 23. Comparison group
 
@@ -498,6 +500,7 @@ ending is known only later, so the pattern is an outcome and must never be a fea
   matters for the pattern (rule 25).
 
 We never show one trapped rate for all prices together. `main`, `cheap` and `earlier` (rule 14) are always separate.
+`earlier` is the one group that holds every price, so its trapped results must always say so.
 
 **Reason.** A buyer on the day of a late jump comes long after the rise began, and a locked day under Rs 10 can be an
 accident of rounding. Taking them out would be a choice made to look better. Hiding them would be worse.
@@ -506,4 +509,5 @@ accident of rounding. Taking them out would be a choice made to look better. Hid
 90th day. That jump is late.
 
 **Weakness.** The marks are only as good as the two definitions above. A stock that fell back for one day before the
-jump day is not marked late.
+jump day is not marked late. Two more kinds of jump come long after their rise began and are not marked: a new jump
+that had to wait for the 61 days of rule 8, and a jump on the very first day on which the market return is known.

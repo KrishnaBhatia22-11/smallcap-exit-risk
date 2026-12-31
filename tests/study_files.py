@@ -6,7 +6,8 @@ from pathlib import Path
 
 import polars as pl
 
-from tests.helpers import weekdays
+from exitrisk.clean.build_mark import KEY, rules_mark
+from tests.helpers import RULES, weekdays
 
 FIRST = date(2019, 1, 1)
 DAYS = 1100  # Until March 2023, so every period has some days.
@@ -91,6 +92,7 @@ def made_up_panel(seed: int = 5, wild: int = 14) -> pl.DataFrame:
 def write_dataset(folder: Path, panel: pl.DataFrame) -> None:
     """Save the panel by year, with a calendar, events and actions."""
     (folder / "panel").mkdir(parents=True)
+    mark = {KEY: rules_mark(RULES)}
     for year, rows in panel.group_by(pl.col("date").dt.year()):
         rows.sort("stock_id", "date").write_parquet(folder / "panel" / f"panel_{year[0]}.parquet")
     panel.select("date", "day").unique().sort("day").write_parquet(folder / "calendar.parquet")
@@ -105,7 +107,7 @@ def write_dataset(folder: Path, panel: pl.DataFrame) -> None:
     ).join(days, on="day")
     events.with_columns(ex_date=pl.lit(None, dtype=pl.Date)).select(
         "stock_id", "date", "day", "kind", "ex_date"
-    ).write_parquet(folder / "events.parquet")
+    ).write_parquet(folder / "events.parquet", metadata=mark)
     # The price break on day 120 is also a doubtful day. The other ones are new.
     doubtful = pl.DataFrame(
         {
@@ -116,7 +118,7 @@ def write_dataset(folder: Path, panel: pl.DataFrame) -> None:
         }
     ).join(days, on="day")
     doubtful.select("stock_id", "date", "day", "type", "already_a_break").write_parquet(
-        folder / "doubtful_days.parquet"
+        folder / "doubtful_days.parquet", metadata=mark
     )
     pl.DataFrame(
         {"stock_id": ["RISER00"], "effective_date": [date(2019, 6, 3)], "type": ["split"]}

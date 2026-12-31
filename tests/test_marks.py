@@ -64,6 +64,11 @@ def test_a_stock_that_could_have_jumped_the_day_before_is_not_late() -> None:
     assert late(eligible=[True] * 5) is False
 
 
+def test_a_day_with_an_unknown_market_is_not_late_and_does_not_keep_an_older_mark() -> None:
+    could = [True, True, False, False, True]
+    assert late(eligible=could, excess_return=[0.0, 0.0, 0.9, None, 0.9]) is False
+
+
 def test_the_last_traded_day_decides_if_the_day_before_had_no_trade() -> None:
     silent = [True, True, True, False, True]
     assert late(eligible=[True, True, False, True, True], traded=silent) is True
@@ -148,6 +153,20 @@ def test_results_are_given_with_and_without_the_marked_jumps() -> None:
     heavy = [True, True, True]
     assert pattern_table(jumps, heavy).pattern_share == pytest.approx(1 / 3)
     assert pattern_table(jumps, heavy, version="without_cheap_locks").pattern_share == 0.5
+
+
+def test_the_two_marks_are_counted_apart_and_only_in_the_rates() -> None:
+    gone = outcome([100.0] * 80, marks=["late"], event="rights")
+    late_ones = [outcome([100.0] * 80, marks=["late"]) for _ in range(2)]
+    found = summarise([gone, *late_ones, outcome([100.0] * 80, marks=["cheap_locks"])])
+    assert (found.late_jumps, found.cheap_lock_jumps) == (2, 1)
+    back = summarise([gone, *late_ones], version="with_corporate_actions")
+    assert back.late_jumps == 3
+
+
+def test_only_complete_jumps_are_counted_as_jumps_with_a_demerger() -> None:
+    jumps = [outcome([100.0] * days, event="adjusted_demerger") for days in (30, 80)]
+    assert (summarise(jumps).incomplete, summarise(jumps).any_demerger) == (1, 1)
 
 
 def test_a_misspelled_mark_is_an_error() -> None:

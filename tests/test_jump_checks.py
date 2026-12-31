@@ -22,7 +22,7 @@ from exitrisk.checks.evidence import (
     usable_days,
 )
 from exitrisk.checks.false_jumps import add_doubts, group_counts, groups, reasons
-from exitrisk.checks.future import cut_after, differences, future_test, sample_days
+from exitrisk.checks.future import FACTS, cut_after, differences, future_test, sample_days
 from exitrisk.checks.limits import (
     all_groups,
     beyond_the_limit,
@@ -152,6 +152,10 @@ def test_the_second_method_ends_a_rise_if_either_return_falls(
     stock = History(first=0, traded=[True] * length, adjusted=adjusted)
     days = [day for day, _ in stock_jumps(stock, [True] * length, market, SECOND_RULE)]
     assert days == ([30, 91] if second else [30])
+
+
+def test_the_future_test_looks_at_both_marks() -> None:
+    assert {"late", "sure_locked_days"} <= set(FACTS)
 
 
 def test_the_second_method_takes_the_middle_of_30_day_returns() -> None:

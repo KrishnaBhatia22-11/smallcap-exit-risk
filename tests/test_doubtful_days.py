@@ -45,6 +45,13 @@ def test_a_changed_list_is_refused(tmp_path: Path, damage: str) -> None:
         load_doubtful_days(RULES, tmp_path)
 
 
+def test_a_list_with_another_number_of_rows_is_refused() -> None:
+    wanted = RULES.price_break.doubtful_days.model_copy(update={"rows": 135})
+    breaks = RULES.price_break.model_copy(update={"doubtful_days": wanted})
+    with pytest.raises(ValueError, match="rows"):
+        load_doubtful_days(RULES.model_copy(update={"price_break": breaks}))
+
+
 def test_a_day_is_placed_on_its_stock_also_under_a_later_code() -> None:
     placed = place_doubtful_days(listed(), IDS, TRADED)
     assert placed.rows() == [("I1", DAY, "x")]

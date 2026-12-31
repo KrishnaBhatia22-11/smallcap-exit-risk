@@ -15,6 +15,7 @@ from exitrisk.checks.old_rules import (
     fingerprint,
     old_lists,
     old_market,
+    side_by_side,
 )
 from exitrisk.jumps.build import OpenResult, load_companies, open_part
 from exitrisk.jumps.detect import jumps_in
@@ -143,6 +144,13 @@ def test_the_two_old_lists_have_no_test_for_the_own_rise(result: OpenResult) -> 
     assert found.left_for_own_rise == before.filter(low).height == found.changes[1].left
 
 
+def test_an_old_jump_could_even_have_a_falling_stock(result: OpenResult) -> None:
+    fallen = result.table.with_columns(excess_return=pl.col("stock_return") + 0.9)
+    periods = period_table(result.market.select("date", "day"), RULES)
+    old = old_lists(fallen, periods, RULES)["1.1.0-rc1"]
+    assert old.filter(pl.col("stock_return") < 0).height > 0
+
+
 def test_left_counts_old_jumps_and_joined_counts_new_ones(result: OpenResult) -> None:
     whole = compared(result, result.table, result.jumps).changes[1]
     old = whole.stayed + whole.left
@@ -198,6 +206,14 @@ def test_every_old_version_needs_its_first_run(result: OpenResult) -> None:
     runs = saved_runs(result, result.table)
     with pytest.raises(ValueError, match="rc1"):
         compared(result, result.table, result.jumps, runs[:1])
+
+
+def test_a_year_that_only_one_version_has_gets_a_zero_and_its_place() -> None:
+    def counts(years: list[int]) -> pl.DataFrame:
+        return pl.DataFrame({"year": years, "jumps": [5] * len(years), "stocks": [4] * len(years)})
+
+    both = side_by_side({"a": counts([2013, 2014]), "b": counts([2012, 2014])}, ["year"])
+    assert both.rows() == [(2012, 0, 0, 5, 4), (2013, 5, 4, 0, 0), (2014, 5, 4, 5, 4)]
 
 
 def test_the_fingerprint_knows_the_list_and_not_only_its_size() -> None:

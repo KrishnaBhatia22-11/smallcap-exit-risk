@@ -11,14 +11,17 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
+from exitrisk.checks.affected import affected_jumps
 from exitrisk.checks.old_rules import VersionComparison
 from exitrisk.checks.second_method import Recount, recount
+from exitrisk.clean.build_mark import check_built_with
 from exitrisk.cli import app
 from exitrisk.config import Definitions
 from exitrisk.ingest.download import JumpCheckSettings, load_data_config
 from exitrisk.jumps.build import SEALED, OpenResult
 from exitrisk.jumps.seal import read_sealed
 from exitrisk.reporting import jumps as command
+from tests.helpers import RULES
 from tests.study_files import made_up_panel, write_dataset
 
 SEEN: dict[str, Any] = {}
@@ -267,6 +270,65 @@ def test_no_warning_sign_that_was_written_in_advance_is_missing(ran: Path) -> No
     assert f"{off} of 13 went off" in report
 
 
+def test_only_jumps_that_count_are_looked_at_for_doubtful_days(ran: Path) -> None:
+    until = date(2021, 12, 31)
+    names = ("events", "doubtful_days")
+    events, listed = (pl.read_parquet(ran / "data" / f"{n}.parquet") for n in names)
+    events, listed = (some.filter(pl.col("date") <= until) for some in (events, listed))
+    result, shown = SEEN["result"], SEEN["found"].affected
+    for jumps, same in ((result.jumps, True), (result.every_jump, False)):
+        again = affected_jumps(jumps, events, listed, SEEN["rules"])
+        assert again.groups.equals(shown.groups) is same
+
+
+def test_the_command_starts_nothing_with_events_of_other_rules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_dataset(tmp_path, made_up_panel(wild=1))
+    pl.read_parquet(tmp_path / "events.parquet").write_parquet(tmp_path / "events.parquet")
+    monkeypatch.setattr(command, "committed_version", lambda: "c" * 40)
+    monkeypatch.setattr(command, "FIRST_RUN", tmp_path / "first.json")
+    done = CliRunner().invoke(app, ["jumps", "--data-dir", str(tmp_path)])
+    assert done.exit_code == 1
+    assert isinstance(done.exception, ValueError)
+    assert not (tmp_path / "first.json").exists()
+    assert not (tmp_path / "jumps").exists()
+
+
+@pytest.mark.parametrize("name", ["events", "doubtful_days"])
+def test_data_built_with_other_rules_is_refused(tmp_path: Path, name: str) -> None:
+    write_dataset(tmp_path, made_up_panel(wild=1))
+    check_built_with(tmp_path, RULES)
+    check_built_with(tmp_path, RULES.model_copy(update={"version": "9.9.9"}))
+    pl.read_parquet(tmp_path / f"{name}.parquet").write_parquet(tmp_path / f"{name}.parquet")
+    with pytest.raises(ValueError, match="exitrisk panel"):
+        check_built_with(tmp_path, RULES)
+
+
+def test_another_list_of_doubtful_days_needs_a_new_build(tmp_path: Path) -> None:
+    write_dataset(tmp_path, made_up_panel(wild=1))
+    listed = RULES.price_break.doubtful_days.model_copy(update={"sha256": "0" * 64})
+    breaks = RULES.price_break.model_copy(update={"doubtful_days": listed})
+    with pytest.raises(ValueError, match="exitrisk panel"):
+        check_built_with(tmp_path, RULES.model_copy(update={"price_break": breaks}))
+
+
+def test_the_guess_about_late_jumps_shows_the_late_ones(ran: Path) -> None:
+    some = SEEN["found"].doubted.with_columns(late=pl.int_range(pl.len()) == 0, early=True)
+    text = command.guess_table(
+        replace(SEEN["found"], doubted=some), SEEN["rules"], {"late_share": (0.0, 1.0)}
+    )
+    assert f"| {1 / some.height:.1%} |" in text
+
+
+def test_doubtful_days_of_the_test_period_are_never_loaded(ran: Path) -> None:
+    listed = SEEN["found"].affected.groups
+    days = listed.filter(pl.col("kind of day") == "doubtful day")["days in train and tune"].item()
+    every = pl.read_parquet(ran / "data" / "doubtful_days.parquet")
+    open_days = every.filter(pl.col("date") < date(2022, 1, 1))
+    assert days == open_days.height < every.height
+
+
 @pytest.mark.parametrize(("name", "words"), [("1.0.0", "The old rule"), ("1.1.0-rc1", "rc1")])
 def test_the_signs_about_the_old_lists_say_what_was_found(ran: Path, name: str, words: str) -> None:
     for same, answer in ((True, "the same list"), (False, "another list")):
@@ -387,7 +449,7 @@ def test_the_command_ends_well_only_if_the_gate_is_passed(
     monkeypatch.setattr(command, "gate_lines", lambda *_: [("one", True), ("two", passes)])
     for name in ("REPORT", "MANUAL", "FIRST_RUN"):
         monkeypatch.setattr(command, name, tmp_path / getattr(command, name).name)
-    done = CliRunner().invoke(app, ["jumps", "--data-dir", str(tmp_path)])
+    done = CliRunner().invoke(app, ["jumps", "--data-dir", str(ran / "data")])
     assert done.exit_code == code, done.output
     assert ("NOT passed" in done.output) is not passes
     text = (tmp_path / "phase3_jumps.md").read_text(encoding="utf-8")

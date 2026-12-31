@@ -102,6 +102,9 @@ mergers and meetings are always `not_adjusted`, because the publisher never adju
 A `price_break` event is one of four things: a step of 1.5 times or more, a `leftover_break`, the first day after a
 join under a new symbol and ISIN, or a day in `config/doubtful_days_v1.csv`.
 
+Both `events.parquet` and `doubtful_days.parquet` hold a checksum of the rules that made them. `exitrisk jumps`
+refuses to run if it does not fit the rules of today.
+
 If a stock never traded again, the event sits on the first trading day from its ex-date.
 
 ## `doubtful_days.parquet`: one row per day of the error list

@@ -12,6 +12,7 @@ import polars as pl
 
 from exitrisk.clean.actions import effective_days, limit_unknown_days
 from exitrisk.clean.breaks import leftover_breaks, price_steps
+from exitrisk.clean.build_mark import KEY, rules_mark
 from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
 from exitrisk.clean.corporate import action_status, add_demerger_decisions, match_actions
 from exitrisk.clean.doubtful import place_doubtful_days
@@ -449,6 +450,7 @@ def build_panel(
     )
     overview.calendar.write_parquet(out_dir / "calendar.parquet")
     actions.write_parquet(out_dir / "actions.parquet")
-    events.write_parquet(out_dir / "events.parquet")
-    doubtful.write_parquet(out_dir / "doubtful_days.parquet")
+    mark = {KEY: rules_mark(rules)}
+    events.write_parquet(out_dir / "events.parquet", metadata=mark)
+    doubtful.write_parquet(out_dir / "doubtful_days.parquet", metadata=mark)
     stocks.write_parquet(out_dir / "stocks.parquet")
