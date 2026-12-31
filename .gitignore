@@ -1,0 +1,25 @@
+# Data is never committed. This rule was written before the first download.
+/data/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Editors, operating system
+.vscode/
+.idea/
+Thumbs.db
+~$*

@@ -1,0 +1,44 @@
+{
+  "revision": "627518cf9afbce750ebb25e9c4ef8e222f369585",
+  "dates": {
+    "prices_adjusted": {
+      "first": "2010-01-04",
+      "last": "2026-10-30"
+    },
+    "delivery": {
+      "first": "2010-01-04",
+      "last": "2026-10-30"
+    },
+    "actions": {
+      "first": "2010-01-04",
+      "last": "2026-10-30"
+    },
+    "universe (list dates)": {
+      "first": "2010-05-03",
+      "last": "2026-10-01"
+    },
+    "universe (last list valid to)": {
+      "first": "2010-05-03",
+      "last": "2026-11-01"
+    },
+    "symbol_history": {
+      "first": "2010-01-04",
+      "last": "2026-12-30"
+    },
+    "demerger_factors": {
+      "first": "2010-03-04",
+      "last": "2026-10-08"
+    }
+  },
+  "trading_days_in_last_year": 205,
+  "last_jump_day_with_full_window": {
+    "60": {
+      "entry_on_last_allowed_day": "2026-07-28",
+      "entry_on_next_day": "2026-08-03"
+    },
+    "90": {
+      "entry_on_last_allowed_day": "2026-06-15",
+      "entry_on_next_day": "2026-06-19"
+    }
+  }
+}

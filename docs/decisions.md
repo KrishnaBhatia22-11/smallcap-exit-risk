@@ -1,0 +1,23 @@
+# Decisions
+
+Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_approved_decisions.md`.
+
+| date | choice | reason | rejected option |
+|---|---|---|---|
+| 2026-12-31 | Pin the dataset to commit `627518cf` | The publisher updates it often; a fixed version gives the same files every time | Always use the newest version |
+| 2026-12-31 | Read the file list first and stop if a wanted file is missing | A guessed name fails late or fetches the wrong file | Build web addresses from guessed names |
+| 2026-12-31 | Check SHA-256 against the published value on every run | A file can be damaged and keep the same size | Compare file size only |
+| 2026-12-31 | Refuse to mix two dataset versions in `data/raw` | Mixed versions would give results nobody can repeat | Overwrite old files quietly |
+| 2026-12-31 | Download the raw 2024 prices once | Matching column names do not prove matching values | Trust the column names |
+| 2026-12-31 | Keep both price files for 2024. Proposal, not yet approved: skip raw files in Phase 2 | All 547,291 rows match in every shared column, but only 2024 was checked | Skip raw files without telling the owner |
+| 2026-12-31 | Read only the date columns of the 2010 and 2026 files | Gives the true first and last dates without downloading more years | Report 2024 dates as if they were the dataset's dates |
+| 2026-12-31 | Add `demerger_factors` | Shows which demergers were adjusted | Judge demergers from price moves |
+| 2026-12-31 | Leave the demerger decision unchanged and mark it "to be confirmed in Phase 1" | Evidence disagrees with it, but the owner decides | Change it silently |
+| 2026-12-31 | Read the kind of security from the ISIN | EQ and BE rows include funds and rights entitlements | Guess from the symbol's ending |
+| 2026-12-31 | Estimate nothing for missing rows | "No trade" and "bad row removed" cannot be told apart | Invent a split between the two |
+| 2026-12-31 | Keep numbers used by data checks in `config/data.yaml` | They are easy to see and change; they are not study definitions | Type them into the code |
+| 2026-12-31 | Keep list numbers as plain text in Word files | Word's own numbering runs on from one list to the next | Word automatic numbering |
+| 2026-12-31 | Run pre-commit hooks from the project's own tools | Same versions as `uv.lock` | Download separate hook versions |
+| 2026-12-31 | Add `types-PyYAML` (approved) and a mypy exception for pyarrow | PyYAML has a types package; pyarrow ships none | Turn off strict checking |
+| 2026-12-31 | Run the GitHub checks on Windows | The project is built and used on Windows | Linux only |
+| 2026-12-31 | Use a GitHub no-reply address for this repo only | Commits store an email address forever | Use the personal address |

@@ -1,0 +1,41 @@
+{
+  "files": {
+    "actions/nse_2024.parquet": {
+      "downloaded_at": "2026-12-31T10:10:41+00:00",
+      "sha256": "4644423341cd0089b171eeec9962aeb61fa5899534bbe83f812683a6f5b1c24f",
+      "size": 69812
+    },
+    "delivery/nse/year=2024/nse_2024.parquet": {
+      "downloaded_at": "2026-12-31T10:10:39+00:00",
+      "sha256": "98fadaecfb013af16af64e2433f514f314c7ab5178458b59e6c35d9a627872e1",
+      "size": 4421022
+    },
+    "demerger_factors/nse.parquet": {
+      "downloaded_at": "2026-12-31T10:10:52+00:00",
+      "sha256": "73500455fdb1bbc0d47b248d823434c453804cff7697ea4788e1a40f35128231",
+      "size": 16497
+    },
+    "nse/year=2024/nse_2024.parquet": {
+      "downloaded_at": "2026-12-31T10:10:44+00:00",
+      "sha256": "639bc37d5a1b230190bfcc04a06fccf53d5e0c4baeb32014eff7723f3a699f38",
+      "size": 15882341
+    },
+    "prices_adjusted/nse_2024.parquet": {
+      "downloaded_at": "2026-12-31T10:10:36+00:00",
+      "sha256": "ce42afafe1a9f651149f0504a5c94eaa3d9c6ba9fbec72f23a1123f8de1656dc",
+      "size": 18929981
+    },
+    "symbol_history/nse.parquet": {
+      "downloaded_at": "2026-12-31T10:10:49+00:00",
+      "sha256": "c41fe3cc62dd9ea8959f205b42b1ac70e1c0664ead37f41169a9eeb1ac54b0df",
+      "size": 75221
+    },
+    "universe/nse_liquid.parquet": {
+      "downloaded_at": "2026-12-31T10:10:47+00:00",
+      "sha256": "ec0b8fd095a5ad1905f2528c4b1a0b34e6eee9481f0b06341e631cb8bae0bcf6",
+      "size": 1044636
+    }
+  },
+  "repo_id": "tejhq/indian-markets",
+  "revision": "627518cf9afbce750ebb25e9c4ef8e222f369585"
+}

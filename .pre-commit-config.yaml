@@ -1,0 +1,25 @@
+# Local hooks only, so they use the exact versions in uv.lock.
+repos:
+  - repo: local
+    hooks:
+      - id: no-data-files
+        name: no files from data/
+        entry: "Files from data/ must never be committed"
+        language: fail
+        files: ^data/
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --check --force-exclude
+        language: system
+        types_or: [python, pyi]
+      - id: mypy
+        name: mypy
+        entry: uv run mypy
+        language: system
+        pass_filenames: false
+        types_or: [python, pyi]

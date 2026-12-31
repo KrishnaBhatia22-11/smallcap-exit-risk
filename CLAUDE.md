@@ -1,0 +1,56 @@
+# Rules for this project
+
+Small-Cap Exit Risk is a historical study with a live demo. It is not a prediction service and
+not investment advice. Explain choices in simple words.
+
+## Permanent rules
+
+- At the start of every session, read `docs/PROJECT_STATE.md`.
+- One phase at a time. Never start the next phase without approval.
+- Show a plan before large changes.
+- Never use information from after the jump day in a feature.
+- Never drop stocks that stopped trading without recording them.
+- Never change locked definitions silently.
+- Never invent results. Write [X] for anything not measured.
+- Never commit files from `data/`, secrets, API keys, email addresses, internship details or
+  personal plans.
+- Do not scrape NSE or BSE websites.
+- Use only public data and code in this repo. No broker or employer tool, account, data or code.
+- Use type hints, small functions and a test for every rule.
+- Commands must work in Windows PowerShell.
+- Run ruff, mypy and pytest before saying a task is finished.
+- Log choices in `docs/decisions.md` with date, choice and reason.
+- A phase is finished only when its phase records are committed.
+
+## Phase records
+
+Every phase ends with these, committed together:
+
+1. `docs/phases/phase_NN.md`: goal and gate result, what was built, files and their purpose, how
+   it works, decisions and rejected options, real results with sources, real check output,
+   problems and fixes, limits, 5 interview questions with answers, commands, next step.
+2. `docs/phases/phase_NN.docx`, made with `uv run exitrisk word docs/phases/phase_NN.md`.
+3. `docs/PROJECT_STATE.md`, updated and under 300 lines.
+
+Include failures and mistakes, not only successes.
+
+## Report format at the end of a phase
+
+1. What was built
+2. Folder tree, two levels deep
+3. Real output of ruff, mypy and pytest
+4. Key numbers
+5. Answers to the questions the phase asked
+6. Problems found, worst first
+7. Anything that did not match the instructions
+8. Choices made and why
+9. Questions for the owner
+10. Exact commands to run it again
+
+Then stop.
+
+## Other rules agreed so far
+
+- If something fails, show the exact error. Never replace it with fake data.
+- Ask before adding any package.
+- Commit locally. Push only when asked.

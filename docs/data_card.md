@@ -1,0 +1,125 @@
+# Data card
+
+## Source
+
+| item | value |
+|---|---|
+| dataset | `tejhq/indian-markets` on Hugging Face |
+| pinned commit | `627518cf9afbce750ebb25e9c4ef8e222f369585` |
+| made by | TejHQ, from the daily files NSE and BSE publish |
+| what we use | NSE only |
+| downloaded so far | 2024, plus the files that cover all years |
+| checksums | `reports/data_manifest.json` |
+| evidence for this page | `reports/phase0_data_profile.md` |
+
+**Rights.** The publisher's MIT licence covers its code, not the data. The authors hold no exchange
+licence and cannot grant rights on behalf of the exchanges. They describe the data as free for
+personal and research use, and ask people to check NSE and BSE terms before redistribution or
+commercial use. For that reason no data file is committed to this repo.
+
+## Dates
+
+| file type | first date | last date |
+|---|---|---|
+| adjusted prices | 2010-01-04 | 2026-10-30 |
+| delivery | 2010-01-04 | 2026-10-30 |
+| corporate actions | 2010-01-04 | 2026-10-30 |
+| universe, start of list | 2010-05-03 | 2026-10-01 |
+| symbol history | 2010-01-04 | 2026-12-30 |
+| demerger factors | 2010-03-04 | 2026-10-08 |
+
+The last universe list is valid until 2026-11-01. Symbol history runs two months past the prices,
+so it must never be used to learn that a stock was still trading later.
+
+**The data does not fully cover the test period.** A jump can need 65 trading days after it: up to 5
+to enter and 60 for the outcome. With prices ending on 2026-10-30:
+
+| outcome window | last jump day that always has a full window | last jump day if entry is on the next day |
+|---|---|---|
+| 60 trading days | 2026-07-28 | 2026-08-03 |
+| 90 trading days | 2026-06-15 | 2026-06-19 |
+
+With the 60-day window, a jump from 2026-07-29 to 2026-08-03 may be "incomplete", and any later
+jump always is. The test period ends in September 2026, so its last two months cannot give full
+outcomes. These jumps must be counted and kept out of the rates.
+
+## Files and columns
+
+### Adjusted prices (one row per stock per day it traded)
+
+| column | meaning |
+|---|---|
+| `date`, `symbol`, `series` | the day, the ticker, and the market section (EQ, BE or BZ) |
+| `isin`, `name` | the official security code, and the name (sometimes empty) |
+| `open`, `high`, `low`, `close`, `last` | raw prices of that day in rupees |
+| `prev_close` | the previous close the exchange reported, not adjusted |
+| `volume`, `turnover`, `trades` | shares traded, rupees traded, number of trades |
+| `adj_factor_cumulative` | the number that makes old prices comparable with new ones |
+| `adj_close` | `close` times the factor, checked on every 2024 row |
+
+EQ is the normal section. BE and BZ are trade-to-trade sections, where every trade must be
+delivered. BZ is for companies that broke listing rules.
+
+### Other files
+
+| file | what it holds |
+|---|---|
+| delivery | `delivery_qty` and `delivery_pct`: shares really handed over, EQ rows only |
+| actions | dividends, splits, bonuses, rights, buybacks, demergers and meetings, with the original text |
+| universe | the 500 most traded securities, one list per month, based on the 63 trading days before it |
+| symbol history | which symbol each ISIN used, and between which dates |
+| demerger factors | each demerger, the factor used, and whether it was applied or skipped |
+
+## Which actions are adjusted
+
+| action | adjusted in 2024? |
+|---|---|
+| split, bonus | yes, on every ex-date with a price row |
+| dividend | yes, on all but 1 ex-date (SIYSIL, 2024-07-15), so `adj_close` returns include dividends |
+| demerger | mostly: 166 of 193 in all years, 10 of 11 in 2024 |
+| rights issue | no |
+| buyback | no |
+| merger | not known: no 2024 action has this type |
+
+## Known problems
+
+1. **Some price breaks are not adjusted.** KAUSHALYA goes from 9.85 to 965.50 and SHEKHAWATI from
+   8.82 to 86.43 with no matching action and no factor change. These would look like huge jumps.
+2. **The table is not only companies.** In 2024 it holds 251 fund or ETF symbols and 54 rights
+   entitlements, inside the EQ and BE series.
+3. **`prev_close` shows the old price on split and bonus ex-dates.** Price limits worked out from it
+   are wrong on those days. It is also unreliable after long gaps for a few stocks.
+4. **A missing row has two possible meanings.** See the next section.
+5. **Some stocks trade about once a week.** 60 symbols did so for 8 or more weeks in 2024.
+6. **The actions file sometimes uses a later name.** 65 actions in 2024 are filed under a symbol the
+   stock did not use yet. Match by ISIN and date, not by symbol alone.
+7. **A split usually changes the ISIN.** 564 symbols had more than one ISIN, so neither symbol nor
+   ISIN alone follows a stock through time.
+8. **Delivery data stops when a stock moves to BE or BZ.** Missing delivery is not zero delivery.
+9. **There are no universe lists for July to September 2011**, and lists up to June 2011 have no
+   ISIN. Both are before the study starts in 2012.
+10. **14 ETF splits in 2024 were worked out by the publisher** from a price step, not from a notice.
+
+## What a missing row means
+
+A missing row can mean "no trade" or "bad row removed by the publisher". The publisher says it drops
+zero-volume rows and rows whose close is outside the low-high range. Our checks fit that: there are
+none of either in 2024.
+
+We cannot tell the two apart:
+
+- The publisher's raw file does not help. It has exactly the same rows as the adjusted file.
+- `prev_close` on the next row is only a weak hint. For VISESHINFO it stayed at 0.50 while the
+  closes were 0.35 to 0.45.
+- The original exchange files might show it, but they are not in this dataset, and this project does
+  not scrape exchange websites.
+
+We estimate nothing. This is a limit of the study: some "no-trade" days may be removed rows.
+
+## What is not in the data
+
+- **Price limits (circuit bands).** They have to be inferred from prices.
+- **Company size.** There is no market value or share count. The top-500 list ranks trading value,
+  not size, so "small" really means "less traded".
+- **SME stocks.** Series SM and ST have 0 rows in 2024.
+- **Why a stock stopped trading.** There is no reason for a suspension, delisting or merger.
