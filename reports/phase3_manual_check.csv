@@ -1,0 +1,11 @@
+symbol,start_date,jump_date,stock_return,market_return,excess_return,reason_to_doubt,my_result,my_notes
+PRAENG,2012-06-12,2012-07-24,0.4874,-0.0161,0.5035,raw close under Rs 10; within 60 trading days of the first possible day,,
+SUVEN,2012-07-11,2012-08-24,0.489,-0.0774,0.5664,none found by the checks,,
+SUDAR,2013-08-06,2013-09-20,0.5391,0.0139,0.5252,raw close under Rs 10,,
+HGS,2013-08-23,2013-10-08,0.5911,0.0014,0.5897,none found by the checks,,
+INDOTHAI,2014-04-30,2014-06-12,0.7667,0.2592,0.5075,none found by the checks,,
+UNITEDTEA,2015-07-22,2015-09-02,0.5124,-0.1654,0.6779,none found by the checks,,
+NUCLEUS,2016-10-18,2016-11-30,0.4702,-0.1327,0.6029,none found by the checks,,
+RAMKY,2017-08-22,2017-10-05,0.6121,-0.0393,0.6514,none found by the checks,,
+KMSUGAR,2018-08-01,2018-09-17,0.6429,-0.0683,0.7111,none found by the checks,,
+SANCO,2019-03-25,2019-05-10,0.4339,-0.1008,0.5347,none found by the checks,,
