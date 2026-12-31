@@ -11,7 +11,8 @@ def match_actions(actions: pl.DataFrame, segments: pl.DataFrame) -> pl.DataFrame
     """Add stock_id and matched_by to each action.
 
     The ISIN is tried first, then the symbol. Both must belong to a stock that existed on the
-    ex-date. An ISIN match outside the stock's history is used last and marked as such.
+    ex-date. If they point to two different stocks, the symbol is used and the match is marked as a
+    conflict. An ISIN match outside the stock's history is used last and marked as such.
     """
     numbered = actions.with_row_index("order")
     by_isin = segments.group_by("isin").agg(pl.col("stock_id").first())
@@ -37,17 +38,20 @@ def match_actions(actions: pl.DataFrame, segments: pl.DataFrame) -> pl.DataFrame
         pl.col("symbol_stock").is_not_null(),
         pl.col("isin_stock").is_not_null(),
     )
+    conflict = inside & (pl.col("symbol_stock") != pl.col("isin_stock")).fill_null(False)
     return (
         numbered.join(from_isin, on="order", how="left")
         .join(from_symbol, on="order", how="left")
         .sort("order")
         .with_columns(
-            stock_id=pl.when(inside)
+            stock_id=pl.when(inside & ~conflict)
             .then("isin_stock")
             .when(has_symbol)
             .then("symbol_stock")
             .otherwise("isin_stock"),
-            matched_by=pl.when(inside)
+            matched_by=pl.when(conflict)
+            .then(pl.lit("conflict"))
+            .when(inside)
             .then(pl.lit("isin"))
             .when(has_symbol)
             .then(pl.lit("symbol"))

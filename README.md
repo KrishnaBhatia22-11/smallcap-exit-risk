@@ -7,8 +7,15 @@ This is a historical study with a planned live demo.
 
 ## Status
 
-Phase 0 is done: the project is set up and the data has been checked. There are no study results
-yet. See `docs/PROJECT_STATE.md`.
+| phase | state |
+|---|---|
+| 0. Set up and check the data | done |
+| 1. Define and test the rules | done; waiting for the owner's review before they are locked |
+| 2. Clean dataset, 2012 to 2026 | done, except the manual price check |
+| 3 and later | not started |
+
+There are **no study results yet**. No jump, crash or trapped case has been counted. See
+`docs/PROJECT_STATE.md`.
 
 ## Run it (Windows PowerShell)
 
@@ -16,21 +23,40 @@ You need [uv](https://docs.astral.sh/uv/).
 
 ```powershell
 uv sync
-uv run exitrisk download --years 2024 --raw
-uv run exitrisk coverage
-uv run exitrisk profile --years 2024
+uv run exitrisk download --years 2012-2026
+uv run exitrisk download --years 2012,2024 --raw
+uv run exitrisk panel
 ```
 
-`download` skips files you already have. `--years` also accepts `2012-2026` or `2020,2024`. Leave
-out `--raw` to skip the raw price files, which hold the same values as the adjusted ones in 2024.
+This downloads about 290 MB and builds the clean dataset in `data/processed`. The build takes about
+10 seconds and up to 2.5 GB of memory on the owner's computer. `download` skips files you already
+have and checks every checksum. `--raw` also gets the raw price files, which are only needed to
+compare them with the adjusted ones.
+
+The Phase 0 profile of one year: `uv run exitrisk coverage`, then
+`uv run exitrisk profile --years 2024`.
 
 Run the checks:
 
 ```powershell
 uv run ruff check
+uv run ruff format --check
 uv run mypy
 uv run pytest
 ```
+
+## Where things are
+
+| folder | what is inside |
+|---|---|
+| `config/` | the rule numbers and the data settings |
+| `src/exitrisk/` | the code |
+| `tests/` | tests on tiny made-up tables |
+| `docs/` | rules, decisions, data card, phase records |
+| `reports/` | reports made by the commands |
+| `data/` | downloaded and built files; never in Git |
+
+Each folder has its own README. The columns of the clean dataset are in `docs/panel_schema.md`.
 
 ## Data
 

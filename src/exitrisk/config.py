@@ -43,6 +43,7 @@ class SecurityRules(Section):
     rights_entitlement_kind: str
     fund_prefix: str
     dvr_prefix: str
+    dvr_isins: list[str]
 
 
 class IdentityRules(Section):

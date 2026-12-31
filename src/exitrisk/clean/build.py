@@ -18,6 +18,7 @@ from exitrisk.clean.identity import (
     IdentityLinks,
     identity_segments,
     join_segments,
+    later_stocks,
     link_identities,
 )
 from exitrisk.clean.security import security_type
@@ -207,6 +208,7 @@ def build_year(
             "factor_change",
             effective_date="date",
             last_raw_close="close_before",
+            step_left="open_step",
         )
     )
     state.breaks.append(
@@ -370,6 +372,9 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions = actions.sort(order, maintain_order=True, nulls_last=True)
     events = make_events(actions, pl.concat(state.breaks), overview.calendar)
     stocks = describe_stocks(config, raw_dir, overview).with_columns(security_type(rules.security))
+    stocks = stocks.join(
+        later_stocks(stocks, rules), on="stock_id", how="left", maintain_order="left"
+    )
     overview.calendar.write_parquet(out_dir / "calendar.parquet")
     actions.write_parquet(out_dir / "actions.parquet")
     events.write_parquet(out_dir / "events.parquet")

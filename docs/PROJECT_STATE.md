@@ -12,94 +12,111 @@ investment advice.
 
 | item | value |
 |---|---|
-| current phase | Phase 2, build the clean dataset (approved in advance by the owner) |
-| last gate | Phase 1: passed. Tag `definitions-v1-rc1`. The rules are not locked until the owner reviews them |
-| next phase | Phase 3. **Not approved** |
+| Phase 0, set up and check the data | passed |
+| Phase 1, define and test the rules | passed. Tag `definitions-v1-rc1`. **Not locked** until the owner reviews the rules |
+| Phase 2, clean dataset 2012 to 2026 | **passed except manual price check** |
+| Phase 3 | not started and **not approved** |
+
+Phases 1 and 2 were built while the owner was away, with approval given in advance for that run only.
+From now on the normal rule applies again: one phase at a time, with a plan and an approval first.
 
 ## Exact next step
 
-1. The owner reviews the Phase 0 report and answers the open questions below.
-2. Start Phase 1 from `docs/phases/phase_01_brief.md`. Where it differs,
-   `docs/phase1_approved_decisions.md` wins.
-3. Show a plan and wait for approval before writing anything.
+1. The owner compares the 20 rows in `reports/phase2_manual_check.csv` with another source by hand and
+   fills in the `my_` columns.
+2. The owner reviews `docs/definitions.md` and answers `docs/open_decisions.md` (25 items). The most
+   important are 1, 2, 18, 19 and 20.
+3. Claude Code applies the answers, logs them, and tags the rules `definitions-v1`.
+4. Only then: a plan for Phase 3, and approval.
 
-## Locked decisions
+## Rules and their version
 
-No definitions are locked yet. The approved Phase 1 decisions are in
-`docs/phase1_approved_decisions.md`. The demerger part is marked "to be confirmed in Phase 1".
+The rules are in `docs/definitions.md`. Every number is in `config/definitions.yaml`, version
+`1.0.0-rc2`. The only change since the tag `definitions-v1-rc1` is that one DVR, GATECHDVR, is named so
+that it is left out. The owner's answers are at the top of `docs/phase1_approved_decisions.md`.
+
+The jump, outcome and rate rules have **never been run on real data**.
 
 ## Dataset version
 
-`tejhq/indian-markets` at commit `627518cf9afbce750ebb25e9c4ef8e222f369585`. NSE 2024 is downloaded,
-plus the universe, symbol history and demerger files for all years. Checksums are in
-`reports/data_manifest.json`. Prices run from 2010-01-04 to 2026-10-30.
+`tejhq/indian-markets` at commit `627518cf9afbce750ebb25e9c4ef8e222f369585`. Downloaded: adjusted
+prices, delivery and actions for 2012 to 2026, raw prices for 2012 and 2024, and the universe, symbol
+history and demerger files. Checksums are in `reports/data_manifest.json`. Prices run to 2026-10-30.
 
 ## Folder map
 
 | path | what is there |
 |---|---|
-| `config/data.yaml` | dataset version, file names, settings for data checks |
-| `data/` | downloaded files; never in Git |
-| `docs/data_card.md` | what the data is, its problems and limits |
-| `docs/decisions.md` | every choice with its reason |
-| `docs/phases/` | one record per phase, plus the Phase 1 brief |
-| `reports/` | generated reports; do not edit by hand |
-| `src/exitrisk/ingest/` | download, coverage, checks, 6a-6g answers, profile |
-| `src/exitrisk/reporting/` | Markdown to Word |
-| `src/exitrisk/clean`, `jumps`, `outcomes`, `features`, `models`, `evaluate` | empty, for later |
+| `config/` | `definitions.yaml` (rule numbers) and `data.yaml` (dataset version, check settings) |
+| `data/` | downloaded and built files; never in Git |
+| `docs/` | rules, decisions, data card, panel schema, phase records; see `docs/README.md` |
+| `reports/` | reports made by commands |
+| `src/exitrisk/ingest/` | download and first checks |
+| `src/exitrisk/clean/` | builds and checks the clean dataset |
+| `src/exitrisk/jumps`, `outcomes`, `evaluate` | the study rules, tested on made-up tables only |
+| `src/exitrisk/reporting/` | quality report and Word files |
+| `src/exitrisk/features`, `models` | empty |
 | `tests/` | tests on tiny made-up tables, no internet |
 | `api`, `web`, `agent`, `mcp_server` | a one-line README each |
 
 ## Key results
 
 These describe the data only. There are no study results: jump rate [X], crash rate [X], trapped
-rate [X].
+rate [X]. Source: `reports/phase2_data_quality.md`.
 
-| fact, NSE 2024 | value |
+| fact, 2012 to 2026 | value |
 |---|---|
-| price rows | 547,291 |
-| symbols | 2,437 (2,129 company shares, 251 funds or ETFs, 54 rights entitlements, 3 DVR) |
-| trading days | 249, of which 3 are weekend sessions |
-| rows by series | EQ 467,396, BE 74,144, BZ 5,751, SM 0, ST 0 |
-| duplicate rows, impossible prices, zero-volume rows | 0, 0, 0 |
-| differences between raw and adjusted files | 0 |
+| rows in the clean dataset | 6,863,438 |
+| real trades, equal to the source in every year | 6,620,195 |
+| added no-trade rows, marked | 243,243 |
+| stocks | 3,819: 3,197 companies, 385 funds, 232 rights entitlements, 5 DVRs |
+| trading days | 3,677, from 2012-01-02 to 2026-10-30 |
+| first possible jump day | 2012-05-09 |
+| splits, bonuses and demergers adjusted | 570, 506 and 143 |
+| splits, bonuses and demergers not adjusted or unclear | 2, 12 and 21 |
+| raw against adjusted 2012 | no difference |
 
 ## Open problems, worst first
 
-1. **Unadjusted price breaks** would look like huge jumps or crashes (KAUSHALYA 9.85 to 965.50).
-   Phase 1 or 2 needs a rule for them.
-2. **Late jumps have no full outcome.** After 2026-07-28 a full 60-day window is not certain; after
-   2026-08-03 it is impossible.
-3. **Funds and rights entitlements** are mixed with company shares and must be removed by a rule.
-4. **`prev_close` shows the old price** on split and bonus ex-dates, so price limits fail there.
-5. **Weekly traders.** 60 symbols traded about once a week for 8 or more weeks, which affects the
-   "trapped" and "45 of 60 days" rules.
-6. **Missing rows** can mean "no trade" or "bad row removed". We cannot tell which.
-7. **Following a stock through time** needs both symbol and ISIN.
-8. **Mergers** are not marked in the 2024 actions.
-9. INFIBEAM and VERTOZ have an adjustment factor near 10 in 2024, from a later event. Not checked: [X].
+1. **Silence is not failure.** 563 companies stopped more than 60 trading days before the end. The
+   data does not say why, and only 2 mergers are marked.
+2. **70 companies are cut in two** by a new symbol and ISIN or a long gap. The first half looks
+   stopped.
+3. **Many companies vanish on one day:** 2015-01-29, 19 ended and 21 paused. Cause not proven.
+4. **April 2013 to early 2014 has many missing days** for small companies.
+5. **No BZ rows before July 2014,** so companies moved there look silent.
+6. **Late jumps have no full outcome.** After 2026-07-28 a full 60-day window is not certain.
+7. **Large steps without an adjustment.** 57 company breaks are not tiny prices; 30 follow a long gap.
+8. **Price limits are doubtful after large dividends** on 334 company ex-dates.
+9. **Delivery is missing for all BE and BZ rows,** so "missing" is itself information.
 10. The GitHub workflow has never run, because nothing has been pushed.
-
-## Open questions for the owner
-
-1. Should Phase 1 exclude all demergers, or only the ones the publisher skipped?
-2. Should only company shares (ISIN starting INE, with 01 in places 8 and 9) count as small stocks?
-3. How should unadjusted price breaks be treated: exclude and count, or fix by hand with a log?
-4. Should weekly traders be excluded, or reported separately?
-5. Can Phase 2 skip the raw price files for other years?
-6. Which GitHub account should own the commits? Two are logged in; the active one was used.
 
 ## Corrections
 
 | date | what was wrong | what is right |
 |---|---|---|
 | 2026-12-31 | Claude said data to October 2026 covers the test period | It does not; late jumps are incomplete. The owner spotted this |
-| 2026-12-31 | The approved decision assumed demergers are never adjusted | 166 of 193 are adjusted. To be confirmed in Phase 1 |
-| 2026-12-31 | The dataset README says the actions file uses the ticker of the ex-date | 65 actions in 2024 use a different name |
+| 2026-12-31 | The approved decision assumed demergers are never adjusted | 166 of 193 are adjusted |
+| 2026-12-31 | The dataset README says the actions file uses the ticker of the ex-date | Some actions use a later name |
+| 2026-12-31 | The data card said the top-500 list uses the 63 days before it | It includes the list's own first day |
+| 2026-12-31 | Claude's first quality report said 15 companies are cut in two | 70 are. A reviewer spotted this |
+| 2026-12-31 | Claude's first quality report said tiny-price breaks could lower the rates | They cannot remove any jump under the rules |
 
 ## How we work
 
-- Plan in Claude chat, build in Claude Code.
+- Plan and review in Claude chat, build in Claude Code. One prompt at a time.
 - One phase at a time. A plan comes first, then approval, then the build.
 - Every phase ends with a report, a phase record (`.md` and `.docx`) and an update to this file.
-- Commits stay local until the owner says to push.
+- Commits stay local until the owner says to push. The GitHub account is KrishnaBhatia22-11.
+
+## Commands
+
+```powershell
+uv sync
+uv run exitrisk download --years 2012-2026
+uv run exitrisk panel
+uv run ruff check
+uv run ruff format --check
+uv run mypy
+uv run pytest
+```

@@ -1,0 +1,116 @@
+# The clean dataset: schema and data dictionary
+
+Made by `uv run exitrisk panel` from the files in `data/raw`. It is saved in `data/processed` and is
+never committed. Building it twice gives identical files.
+
+| file | one row is | key |
+|---|---|---|
+| `panel/panel_YYYY.parquet` (one per year, 2012 to 2026) | one stock on one trading day | `stock_id`, `date` |
+| `calendar.parquet` | one trading day | `date` |
+| `stocks.parquet` | one stock | `stock_id` |
+| `actions.parquet` | one corporate action from the source | none; the source can repeat a notice |
+| `events.parquet` | one event that can keep a jump out of the main rates | `stock_id`, `date`, `kind`, `ex_date` |
+
+**Two kinds of panel row.** `traded = true` is a real row from the source, unchanged. `traded = false`
+is a row we added, because the market was open and this stock has no row. An added row is not proof
+that the stock could not trade: the source may have left the row out.
+
+## Panel
+
+"Empty" means null. It never means 0.
+
+| column | type | meaning | on an added row |
+|---|---|---|---|
+| `stock_id` | text | our own name for the stock: its first ISIN. It stays the same after a rename or a new ISIN | filled |
+| `date` | date | trading day | filled |
+| `day` | whole number | number of the trading day; 2012-01-02 is 0. Use it to count days | filled |
+| `traded` | true/false | true for a real trade row | false |
+| `symbol`, `isin` | text | as they were on that day | carried from the last trade |
+| `series` | text | EQ, BE or BZ | empty |
+| `security_type` | text | company, fund, rights_entitlement, dvr or other | filled |
+| `is_company` | true/false | the study uses only rows where this is true | filled |
+| `open`, `high`, `low`, `close`, `last` | number | raw prices in rupees | empty |
+| `prev_close` | number | previous close given by the exchange, not adjusted | empty |
+| `volume` | whole number | shares traded | 0 |
+| `turnover`, `trades` | number | rupees traded and number of trades | empty |
+| `adj_factor_cumulative` | number | makes old prices comparable with new ones | empty |
+| `adj_close` | number | `close` times the factor. Includes dividends | last real value, carried |
+| `last_raw_close` | number | the last real raw close, up to and including this day | last real value, carried |
+| `in_top_list` | true/false | in the top-500 list valid that day. Empty if no list is valid | filled |
+| `top_list_rank` | whole number | place in that list; empty if not in it | filled |
+| `delivery_qty`, `delivery_pct` | number | shares really handed over. Empty for every BE and BZ row | empty |
+| `last_traded_date` | date | the trade before this one | empty |
+| `open_step` | number | adjusted open divided by the last adjusted close | empty |
+| `price_break` | true/false | `open_step` is at least 1.5, or at most 1/1.5 | false |
+| `limit_known` | true/false | false when a split, bonus, demerger or rights issue takes effect that day | filled |
+
+## Calendar
+
+| column | meaning |
+|---|---|
+| `day`, `date` | number and date of the session |
+| `instruments`, `companies` | how many securities and company shares traded |
+| `turnover` | total rupees traded |
+| `company_session` | false if no company traded (only 2012-11-11) |
+| `weekend` | Saturday or Sunday |
+| `turnover_share` | turnover divided by the middle value of the 21 sessions around it |
+| `short_session` | `turnover_share` is under 0.35 |
+
+## Stocks
+
+| column | meaning |
+|---|---|
+| `stock_id`, `symbol`, `name`, `isin` | our name, and the latest symbol, name and ISIN |
+| `all_symbols`, `all_isins` | every symbol and ISIN it used |
+| `first_traded_date`, `last_traded_date` | first and last real trade in this dataset |
+| `traded_days`, `no_trade_days` | real rows and added rows |
+| `silent_days_at_end` | trading days after its last trade. **Not** a sign of failure by itself |
+| `security_type` | as in the panel |
+
+## Actions
+
+The source columns are kept. These were added:
+
+| column | meaning |
+|---|---|
+| `stock_id` | the stock it belongs to; empty if not found |
+| `matched_by` | `isin`, `symbol`, `isin_outside_history` (the stock did not trade in this data around the ex-date) or `unmatched` |
+| `source` | `actions`, or `demerger_factors` if only that file has it |
+| `demerger_factor`, `demerger_status` | the publisher's own decision |
+| `effective_date` | the first real trade on or after the ex-date |
+| `last_raw_close` | the raw close before it |
+| `factor_change` | how much the adjustment factor really changed that day |
+| `expected_change`, `expected_together` | the change this action should cause, and all actions of that day together |
+| `status` | `adjusted`, `not_adjusted` or `unclear` |
+
+`status` is `adjusted` when the real change is within 1% of the expected one. Rights issues, buybacks,
+mergers and meetings are always `not_adjusted`, because the publisher never adjusts them.
+
+## Events
+
+| column | meaning |
+|---|---|
+| `stock_id`, `date`, `day` | the stock and the day the event reaches its price |
+| `kind` | `adjusted_demerger`, `unadjusted_demerger`, `unclear_demerger`, `rights`, `merger`, `buyback` or `price_break` |
+| `ex_date` | the official date; empty for a price break |
+
+If a stock never traded again, the event sits on the first trading day from its ex-date.
+
+## Columns that know the future
+
+Never use these as an input to a rule or a model:
+
+- Everything in `stocks.parquet`. The last trade date and the latest name are only known later.
+- `turnover_share` and `short_session` in the calendar. They look at days after the session.
+- `status` and `factor_change` in actions, before the action's effective date.
+- **The added rows themselves.** An added row exists only if the stock traded again later. On the day
+  itself, nobody could know that. So "days without a trade so far" may be counted, but the fact that
+  a row exists must not be used as a sign that the stock survived.
+- The level of `adj_close` and `adj_factor_cumulative`. Later splits change old values. Only ratios
+  between two days are safe, and the Rs 5 rule must use raw prices.
+
+## Read it
+
+```powershell
+uv run python -c "import polars as pl; print(pl.scan_parquet('data/processed/panel/*.parquet').filter(pl.col('is_company') & pl.col('traded')).select(pl.len()).collect())"
+```

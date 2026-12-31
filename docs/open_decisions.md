@@ -111,3 +111,77 @@ results.
 
 - **Choice.** Events on these days also exclude a jump. **Why.** The price is doubtful there too.
 - **Alternative.** Ignore them. **What would change.** Very few jumps.
+
+## From building the dataset (Phase 2)
+
+### 18. Should companies cut in two be joined?
+
+- **Question.** 70 companies are followed later by a new stock with the same company code. They changed
+  symbol and ISIN together, or came back after more than 30 calendar days. Your rule links neither.
+- **Choice.** Not linked. All are listed in `reports/phase2_data_quality.md`, and `stocks.parquet` has a
+  column `later_stock_id` for reports only.
+- **Why.** Your rule says so, and linking makes fewer stocks look stopped, which flatters the results.
+- **Alternative.** Link them if the company code is the same and the gap is at most 30 days (15 pairs),
+  or at any gap (70 companies).
+- **What would change.** 70 of the 563 silent companies would no longer look as if they had stopped.
+
+### 19. How should mass disappearances be treated?
+
+- **Question.** On 2015-01-29, 19 companies had their last trade and 21 more began a long gap. The data
+  does not say why.
+- **Choice.** Nothing is removed or marked as failed.
+- **Why.** Guessing the reason would be inventing data.
+- **Alternative.** Show the results with and without stops that share a date with many others.
+- **What would change.** The stopped-trading and trapped rates, mostly in the training period.
+
+### 20. Can the years 2013 and 2014 be trusted for "could not sell"?
+
+- **Question.** Company no-trade rows jump from 12,817 in 2012 to 40,693 in 2013. BZ rows are missing
+  before July 2014.
+- **Choice.** The rows are kept and marked `traded = false`.
+- **Why.** We cannot tell a day without trades from a row that the source left out.
+- **Alternative.** Report trapped rates by year, or leave April 2013 to June 2014 out of the main rate.
+- **What would change.** The training period's trapped rate could fall.
+
+### 21. The session without any company, and the short sessions
+
+- **Question.** On Sunday 2012-11-11 only 14 funds traded. In all, 28 sessions were short or on a
+  weekend.
+- **Choice.** All stay in the calendar, as you asked. Each one is a trading day in every count.
+- **Why.** You said not to remove them.
+- **Alternative.** Leave out 2012-11-11, because no company could trade.
+- **What would change.** On that day every company gets an added no-trade row, and no market return can
+  be calculated for it.
+
+### 22. Large dividends and price limits
+
+- **Question.** On 334 company ex-dates a dividend moved the price by more than 5%, and the exchange's
+  previous close was still the old price. Your rule does not cover dividends.
+- **Choice.** The limit stays "known", as the rule says.
+- **Why.** Changing a rule needs your approval.
+- **Alternative.** Mark the limit unknown on these days too.
+- **What would change.** A few false locked days would go away.
+
+### 23. One DVR has an ordinary ISIN
+
+- **Question.** GATECHDVR (`INE224E01036`) looks like an ordinary share by its ISIN.
+- **Choice.** It is named in `config/definitions.yaml` as a DVR. This made the rules version
+  `1.0.0-rc2`. The tag `definitions-v1-rc1` still points to the older version.
+- **Why.** You said DVRs must be left out.
+- **Alternative.** Use only the ISIN pattern. **What would change.** One stock.
+
+### 24. Rename and ISIN conflicts in the actions file
+
+- **Question.** Two dividends of DTIL are filed under another company's ISIN.
+- **Choice.** If ISIN and symbol point to two different trading stocks, the symbol wins and the action
+  is marked `conflict`.
+- **Why.** The text of the notice names DTIL. **Alternative.** Mark both as unmatched.
+- **What would change.** Nothing now. Dividends create no event.
+
+### 25. An adjusted action that leaves a step under 1.5 times
+
+- **Question.** FEL's demerger on 2013-06-21 is marked adjusted but still leaves a step of 1.34 times.
+- **Choice.** It stays in, because adjusted demergers stay in and the step is under 1.5.
+- **Why.** That is what the approved rules say. **Alternative.** Exclude adjusted actions with a step
+  of 1.25 times or more. **What would change.** Only this one case is new; the other two are already
+  price breaks.

@@ -8,6 +8,7 @@ import polars as pl
 from exitrisk.clean.security import issuer_code, security_type
 from exitrisk.config import Definitions
 
+LONG_GAP = "same company code, new symbol and ISIN, gap too long"
 ID_SCHEMA = {"symbol": pl.String, "isin": pl.String, "stock_id": pl.String}
 CHANGE_SCHEMA = {
     "reason": pl.String,
@@ -158,16 +159,45 @@ def link_identities(table: pl.DataFrame, rules: Definitions) -> IdentityLinks:
 def changed_together(
     segments: list[Segment], groups: Groups, limit: int
 ) -> list[tuple[object, ...]]:
-    """List cases where one company's symbol and ISIN seem to have changed on the same day."""
+    """List cases where one company seems to have come back with a new symbol and a new ISIN."""
     by_issuer: dict[tuple[str, str], list[Segment]] = {}
     for segment in segments:
         by_issuer.setdefault((segment.issuer, segment.kind), []).append(segment)
+    last_day: dict[str, date] = {}
+    for segment in segments:
+        stock = groups.find(segment.isin)
+        last_day[stock] = max(segment.last, last_day.get(stock, segment.last))
     found: list[tuple[object, ...]] = []
     for family in by_issuer.values():
         for old in family:
             for new in family:
-                close = 0 < (new.first - old.last).days <= limit
+                gap = (new.first - old.last).days
                 apart = groups.find(old.isin) != groups.find(new.isin)
-                if close and apart and old.symbol != new.symbol and groups.is_new(new):
+                if gap <= 0 or not apart or old.symbol == new.symbol or not groups.is_new(new):
+                    continue
+                if gap <= limit:
                     found.append(describe_change("symbol and ISIN changed together", old, new))
+                elif old.kind == "company" and old.last == last_day[groups.find(old.isin)]:
+                    found.append(describe_change(LONG_GAP, old, new))
     return found
+
+
+def later_stocks(stocks: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
+    """For each company, find the next stock with the same company code that starts after it ends.
+
+    This looks into the future. It is for reports only, never for a rule or a model.
+    """
+    companies = stocks.filter(pl.col("security_type") == "company").select(
+        "stock_id",
+        "first_traded_date",
+        "last_traded_date",
+        issuer_code(rules.security, "stock_id").alias("issuer"),
+    )
+    later = companies.select("issuer", later_stock_id="stock_id", later_first="first_traded_date")
+    return (
+        companies.join(later, on="issuer")
+        .filter(pl.col("later_first") > pl.col("last_traded_date"))
+        .sort("stock_id", "later_first", "later_stock_id")
+        .group_by("stock_id", maintain_order=True)
+        .agg(pl.col("later_stock_id").first())
+    )

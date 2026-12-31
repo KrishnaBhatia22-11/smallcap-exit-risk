@@ -36,7 +36,10 @@ def read_panel(out_dir: Path, year: int) -> pl.DataFrame:
 
 
 def check_year(source: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame) -> dict[str, int]:
-    """Count the problems in one year. Every number should be 0."""
+    """Count the problems in one year. Every number should be 0.
+
+    A carried price can only be compared here once the stock has traded in the same year.
+    """
     traded, added = panel.filter(pl.col("traded")), panel.filter(~pl.col("traded"))
     source_rows = source.select(SOURCE_VALUES)
     kept_rows = traded.select(SOURCE_VALUES)
@@ -56,6 +59,11 @@ def check_year(source: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame) -
             pl.col("date") <= pl.col("last_traded_date"),
         )
     ).height
+    known = pl.col("traded")
+    carried = panel.sort("stock_id", "date").with_columns(
+        pl.when(known).then(value).forward_fill().over("stock_id").alias(f"right_{name}")
+        for name, value in (("adj_close", "adj_close"), ("last_raw_close", "close"))
+    )
     looks_real = pl.any_horizontal(pl.col(name).is_not_null() for name in RAW_ONLY)
     return {
         "difference in row count": abs(source.height - traded.height),
@@ -73,6 +81,13 @@ def check_year(source: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame) -
         ).height,
         "added rows without a carried price": added.filter(
             pl.col("adj_close").is_null() | pl.col("last_raw_close").is_null()
+        ).height,
+        "added rows with a wrong carried price": carried.filter(
+            ~known
+            & (
+                (pl.col("adj_close") != pl.col("right_adj_close"))
+                | (pl.col("last_raw_close") != pl.col("right_last_raw_close"))
+            )
         ).height,
     }
 

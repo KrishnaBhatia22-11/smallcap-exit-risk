@@ -1,6 +1,6 @@
 # Definitions
 
-Version `1.0.0-rc1`. **Not locked yet:** the owner must review these rules first. Every number lives
+Version `1.0.0-rc2`. **Not locked yet:** the owner must review these rules first. Every number lives
 in `config/definitions.yaml`. Choices made without the owner are in `docs/open_decisions.md`.
 
 Words used everywhere:
@@ -76,7 +76,8 @@ jumps and of the market return, and are counted.
 
 **Example.** `INE753W20010` has `20` in those places. It is a rights entitlement, so it is left out.
 
-**Weakness.** It reads a code pattern, not an official list.
+**Weakness.** It reads a code pattern, not an official list. One DVR, GATECHDVR (`INE224E01036`), has an
+ordinary-looking ISIN, so it is named in the config. Others could exist.
 
 ## 4. Stock identity
 

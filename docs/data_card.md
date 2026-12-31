@@ -8,9 +8,9 @@
 | pinned commit | `627518cf9afbce750ebb25e9c4ef8e222f369585` |
 | made by | TejHQ, from the daily files NSE and BSE publish |
 | what we use | NSE only |
-| downloaded so far | 2024, plus the files that cover all years |
+| downloaded so far | adjusted prices, delivery and actions for 2012 to 2026; raw prices for 2012 and 2024; the files that cover all years |
 | checksums | `reports/data_manifest.json` |
-| evidence for this page | `reports/phase0_data_profile.md` |
+| evidence for this page | `reports/phase0_data_profile.md` (2024) and `reports/phase2_data_quality.md` (2012 to 2026) |
 
 **Rights.** The publisher's MIT licence covers its code, not the data. The authors hold no exchange
 licence and cannot grant rights on behalf of the exchanges. They describe the data as free for
@@ -66,20 +66,20 @@ delivered. BZ is for companies that broke listing rules.
 |---|---|
 | delivery | `delivery_qty` and `delivery_pct`: shares really handed over, EQ rows only |
 | actions | dividends, splits, bonuses, rights, buybacks, demergers and meetings, with the original text |
-| universe | the 500 most traded securities, one list per month, based on the 63 trading days before it |
+| universe | the 500 most traded securities, one list per month, based on 63 trading days, **including the day the list starts** |
 | symbol history | which symbol each ISIN used, and between which dates |
 | demerger factors | each demerger, the factor used, and whether it was applied or skipped |
 
 ## Which actions are adjusted
 
-| action | adjusted in 2024? |
+| action | adjusted? |
 |---|---|
-| split, bonus | yes, on every ex-date with a price row |
-| dividend | yes, on all but 1 ex-date (SIYSIL, 2024-07-15), so `adj_close` returns include dividends |
-| demerger | mostly: 166 of 193 in all years, 10 of 11 in 2024 |
+| split, bonus | yes. 2012 to 2026: 570 splits and 506 bonuses; 14 stay unclear, 12 of them bonus debentures or preference shares |
+| dividend | yes, on every one we could check. 24 on traded days stay unclear, mostly because a notice gives no amount. So `adj_close` returns include dividends |
+| demerger | mostly: 166 of 193 in all years; 143 of 164 since 2012 |
 | rights issue | no |
 | buyback | no |
-| merger | not known: no 2024 action has this type |
+| merger | no. Only 2 merger actions exist from 2012 to 2026, so most mergers are not marked |
 
 ## Known problems
 
@@ -99,6 +99,18 @@ delivered. BZ is for companies that broke listing rules.
 9. **There are no universe lists for July to September 2011**, and lists up to June 2011 have no
    ISIN. Both are before the study starts in 2012.
 10. **14 ETF splits in 2024 were worked out by the publisher** from a price step, not from a notice.
+
+11. **Silence is not failure.** 563 companies stopped more than 60 trading days before the end, and
+    the data does not say why.
+12. **70 companies are cut in two** by a new symbol and ISIN or a long gap.
+13. **Many stocks vanish on one day.** On 2015-01-29, 19 ended and 21 paused.
+14. **April 2013 to early 2014 has many missing days** for small companies, and there are no BZ rows
+    before July 2014.
+15. **INFIBEAM and VERTOZ have factors near 10 for a good reason.** Both later joined 10 shares into
+    1: INFIBEAM (now CCAVENUE) on 2026-10-19, which the publisher worked out from the price step, and
+    VERTOZ on 2025-06-25, from an official notice. Old prices are multiplied by 10
+    to compare with today's.
+16. **One DVR looks like an ordinary share:** GATECHDVR, `INE224E01036`.
 
 ## What a missing row means
 

@@ -8,11 +8,11 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from exitrisk.clean.build import build_panel, first_look, read_prices
+from exitrisk.clean.build import build_panel, first_look, read_prices, read_yearly
 from exitrisk.clean.corporate import action_status, match_actions
 from exitrisk.clean.identity import identity_segments, link_identities
 from exitrisk.clean.sessions import describe_sessions
-from exitrisk.clean.verify import check_panel, manual_check_rows
+from exitrisk.clean.verify import check_panel, check_year, manual_check_rows
 from exitrisk.config import load_definitions
 from exitrisk.ingest.download import DataConfig, load_data_config
 from exitrisk.reporting.quality import build_report, gather, write_manual_check
@@ -30,6 +30,10 @@ BONUS, RENAME, REUSE_1, REUSE_2 = "INE111A01011", "INE222B01011", "INE333C01011"
 SPLIT_OLD, SPLIT_NEW = "INE555E01011", "INE555E01029"
 MARKET, FUND, BROKEN = "INE999Z01011", "INF666F01011", "INE777G01011"
 
+CUT_OLD, CUT_NEW = "INE888H01011", "INE888H01029"
+PARTED, KEPT = "INE121J01011", "INE131K01011"
+REAL_DVR = "INE224E01036"
+
 Row = tuple[date, str, str, float, float]
 
 
@@ -42,7 +46,13 @@ def source_rows() -> list[Row]:
     gap = range(CUT - 3, CUT + 2)  # A gap across the new year.
     return [
         *stock("MKT", MARKET, range(end), 50.0),
-        *stock("BON", BONUS, range(100), 100.0, 0.5),
+        *[r for n, r in enumerate(stock("BON", BONUS, range(100), 100.0, 0.5)) if n != 40],
+        *stock("CUT", CUT_OLD, range(50), 10.0),
+        *stock("CUTNEW", CUT_NEW, range(150, end), 10.0),
+        *stock("DEMA", PARTED, range(100), 100.0, 0.7),
+        *stock("DEMA", PARTED, range(100, end), 70.0),
+        *stock("DEMB", KEPT, range(end), 40.0),
+        *stock("GATECHDVR", REAL_DVR, range(end), 5.0),
         *stock("BON", BONUS, range(100, end), 50.0),
         *[row for n, row in enumerate(stock("OLDNAME", RENAME, range(200), 20.0)) if n != 150],
         *stock("NEWNAME", RENAME, range(200, end), 20.0),
@@ -90,6 +100,7 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
             ("BON", BONUS, DAYS[100], "bonus", 1, 1, None, None, None),
             ("SPL", SPLIT_NEW, DAYS[120], "split", None, None, None, 10.0, 1.0),
             ("NEWNAME", RENAME, DAYS[150], "rights", 1, 2, None, None, None),
+            ("DEMA", PARTED, DAYS[100], "demerger", None, None, None, None, None),
             ("OTHER", REUSE_1, DAYS[55], "merger", None, None, None, None, None),
             ("NOBODY", "INE000X01011", DAYS[10], "dividend", None, None, 1.0, None, None),
         ],
@@ -128,13 +139,18 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     write(raw / CONFIG.single["universe"], universe)
     demergers = pl.DataFrame(
+        [
+            (PARTED, "DEMA", DAYS[100], 0.7, "adjusted"),
+            (KEPT, "DEMB", DAYS[110], 0.9, "skipped"),  # Only this file knows about it.
+        ],
+        orient="row",
         schema={
             "isin": pl.String,
             "symbol": pl.String,
             "ex_date": pl.Date,
             "factor": pl.Float64,
             "status": pl.String,
-        }
+        },
     )
     write(raw / CONFIG.single["demerger_factors"], demergers)
     return raw
@@ -226,12 +242,22 @@ def test_missing_delivery_stays_empty(panel: pl.DataFrame) -> None:
 def test_limit_is_unknown_on_ex_dates_and_moves_to_the_next_trade(panel: pl.DataFrame) -> None:
     unknown = panel.filter(~pl.col("limit_known")).select("stock_id", "date").rows()
     # The rights issue of the renamed stock fell on day 150, when it did not trade.
-    assert sorted(unknown) == [(BONUS, DAYS[100]), (RENAME, DAYS[151]), (SPLIT_OLD, DAYS[120])]
+    assert sorted(unknown) == sorted(
+        [
+            (BONUS, DAYS[100]),
+            (PARTED, DAYS[100]),
+            (KEPT, DAYS[110]),
+            (RENAME, DAYS[151]),
+            (SPLIT_OLD, DAYS[120]),
+        ]
+    )
 
 
 def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
     events = pl.read_parquet(built / "events.parquet")
     assert events.select("stock_id", "date", "kind").rows() == [
+        (PARTED, DAYS[100], "adjusted_demerger"),
+        (KEPT, DAYS[110], "unadjusted_demerger"),
         (RENAME, DAYS[151], "rights"),
         (REUSE_1, DAYS[55], "merger"),  # After the last trade on day 49, so it must be kept.
         (BROKEN, DAYS[80], "price_break"),
@@ -245,6 +271,8 @@ def test_actions_are_marked_and_unmatched_ones_are_kept(built: Path) -> None:
         "BON": ("isin", "adjusted"),
         "SPL": ("isin", "adjusted"),
         "NEWNAME": ("isin", "not_adjusted"),
+        "DEMA": ("isin", "adjusted"),
+        "DEMB": ("isin", "not_adjusted"),
         "OTHER": ("isin_outside_history", "not_adjusted"),
         "NOBODY": ("unmatched", "unclear"),
     }
@@ -371,7 +399,11 @@ def test_demerger_uses_the_publishers_decision() -> None:
 
 def test_action_prefers_the_isin_but_only_if_the_stock_existed_then() -> None:
     segments = pl.DataFrame(
-        [("AAA", "I1", DAYS[0], DAYS[50], "S1"), ("BBB", "I2", DAYS[60], DAYS[90], "S2")],
+        [
+            ("AAA", "I1", DAYS[0], DAYS[50], "S1"),
+            ("BBB", "I2", DAYS[60], DAYS[90], "S2"),
+            ("CCC", "I3", DAYS[0], DAYS[50], "S3"),
+        ],
         schema=["symbol", "isin", "first", "last", "stock_id"],
         orient="row",
     )
@@ -381,6 +413,7 @@ def test_action_prefers_the_isin_but_only_if_the_stock_existed_then() -> None:
             ("AAA", "I2", DAYS[10]),  # The ISIN belongs to a stock that did not exist yet.
             ("ZZZ", "I2", DAYS[95]),  # After the last trade.
             ("ZZZ", "I9", DAYS[10]),
+            ("CCC", "I1", DAYS[10]),  # Two different live stocks. The symbol is trusted.
         ],
         schema=["symbol", "isin", "ex_date"],
         orient="row",
@@ -391,6 +424,7 @@ def test_action_prefers_the_isin_but_only_if_the_stock_existed_then() -> None:
         ("S1", "symbol"),
         ("S2", "isin_outside_history"),
         (None, "unmatched"),
+        ("S3", "conflict"),
     ]
 
 
@@ -419,7 +453,9 @@ def test_report_counts_the_data_and_never_overwrites_the_owners_notes(
     assert result.years["real trades"].sum() == len(source_rows())
     assert result.breaks["stock_id"].to_list() == [BROKEN]
     assert result.breaks["last_close"].to_list() == [10.0]
-    report = build_report(CONFIG, result, check_panel(CONFIG, raw_dir, built), raw_dir, "none")
+    report = build_report(
+        CONFIG, RULES, result, check_panel(CONFIG, raw_dir, built), raw_dir, "none"
+    )
     assert "not measured: [X]" in report  # There is no raw file in the fake download.
     assert "| 2012 |" in report
     path = tmp_path / "check.csv"
@@ -440,3 +476,74 @@ def test_identities_do_not_depend_on_reading_the_data_year_by_year(raw_dir: Path
     assert overview.links.ids.equals(expected.ids)
     assert overview.links.linked.equals(expected.linked)
     assert overview.links.doubtful.equals(expected.doubtful)
+
+
+# --- Cases a reviewer found untested ---
+
+
+def test_added_row_carries_raw_and_adjusted_prices_separately(panel: pl.DataFrame) -> None:
+    added = one(panel, BONUS).filter(~pl.col("traded"))
+    assert added.select("date", "last_raw_close", "adj_close").rows() == [(DAYS[40], 100.0, 50.0)]
+
+
+def test_check_finds_a_wrong_carried_price(built: Path, raw_dir: Path) -> None:
+    year = pl.read_parquet(built / "panel" / "panel_2012.parquet")
+    wrong = year.with_columns(
+        last_raw_close=pl.when(pl.col("traded")).then("last_raw_close").otherwise("adj_close")
+    )
+    spans = pl.read_parquet(built / "stocks.parquet")
+    source = read_yearly(CONFIG, raw_dir, "prices_adjusted", 2012)
+    name = "added rows with a wrong carried price"
+    assert check_year(source, year, spans)[name] == 0
+    assert check_year(source, wrong, spans)[name] == 1
+
+
+def test_actions_on_one_day_are_checked_together() -> None:
+    kinds = {name: pl.Float64 for name in ("cash_amount", "demerger_factor")}
+    actions = pl.DataFrame(
+        {
+            "stock_id": ["A", "A"],
+            "effective_date": [DAYS[1]] * 2,
+            "type": ["split", "bonus"],
+            "ratio_num": [None, 1.0],
+            "ratio_den": [None, 1.0],
+            "cash_amount": [None, None],
+            "face_value_from": [10.0, None],
+            "face_value_to": [1.0, None],
+            "demerger_factor": [None, None],
+            "demerger_status": [None, None],
+        },
+        schema_overrides={**kinds, "demerger_status": pl.String},
+    )
+    changes = pl.DataFrame(
+        {
+            "stock_id": ["A"],
+            "effective_date": [DAYS[1]],
+            "factor_change": [0.05],
+            "last_raw_close": [100.0],
+        }
+    )
+    assert action_status(actions, changes, CONFIG.panel)["status"].to_list() == ["adjusted"] * 2
+
+
+def test_a_company_cut_in_two_is_listed_whatever_the_gap(built: Path, raw_dir: Path) -> None:
+    doubtful = first_look(CONFIG, RULES, raw_dir).links.doubtful
+    assert doubtful.select("reason", "old_isin", "new_isin").rows() == [
+        ("same symbol, different company code", REUSE_1, REUSE_2),
+        ("same company code, new symbol and ISIN, gap too long", CUT_OLD, CUT_NEW),
+    ]
+    stocks = pl.read_parquet(built / "stocks.parquet")
+    later = stocks.filter(pl.col("later_stock_id").is_not_null())
+    assert later.select("stock_id", "later_stock_id").rows() == [(CUT_OLD, CUT_NEW)]
+
+
+def test_a_dvr_with_an_ordinary_isin_is_not_a_company(panel: pl.DataFrame) -> None:
+    assert one(panel, REAL_DVR)["security_type"].unique().to_list() == ["dvr"]
+
+
+def test_the_step_left_after_an_adjustment_is_kept(built: Path) -> None:
+    actions = pl.read_parquet(built / "actions.parquet")
+    left = dict(actions.select("symbol", "step_left").iter_rows())
+    assert left["BON"] == pytest.approx(1.0)
+    assert left["DEMA"] == pytest.approx(1.0)
+    assert left["NOBODY"] is None

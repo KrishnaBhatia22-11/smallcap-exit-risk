@@ -29,3 +29,12 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2026-12-31 | An identity link uses only what was known on the new ISIN's first day | A later row must not change an earlier jump | Compare the full histories of both ISINs |
 | 2026-12-31 | Event names come from a fixed list; anything else is an error | A misspelled name would quietly exclude nothing | Accept any text |
 | 2026-12-31 | Stop with an error on two rows for one stock and day, on a missing ISIN, or on a missing security type | A quiet mistake would shift every day count | Drop or guess |
+| 2026-12-31 | Skip the raw files of 2013 to 2026 | Raw and adjusted 2012 match in all 379,065 rows and 11 columns, as in 2024 | Download 14 more years |
+| 2026-12-31 | Build one year at a time and carry the last row of each stock forward | Less memory, and gaps across a new year are still filled | Load all years at once |
+| 2026-12-31 | Leave prices empty on added rows | They can never be mistaken for real trades | Copy the last price into open, high, low and close |
+| 2026-12-31 | Call an action adjusted only if the factor moved within 1% of what the notice says | The word of the source is not proof | Trust the type of action |
+| 2026-12-31 | Keep an action dated after a stock's last trade as an event | A merger often comes after the last trade | Drop it |
+| 2026-12-31 | Name GATECHDVR as a DVR in the rules; version is now 1.0.0-rc2 | Its ISIN looks like an ordinary share, but the owner excluded DVRs | Trust the ISIN alone |
+| 2026-12-31 | List companies that come back under a new symbol and ISIN, whatever the gap | A reviewer found 49 that were listed nowhere | List only gaps up to 30 days |
+| 2026-12-31 | When ISIN and symbol point to two trading stocks, use the symbol | Two notices for DTIL carry another company's ISIN | Always trust the ISIN |
+| 2026-12-31 | Never overwrite the manual check file | It may hold the owner's notes | Write it again on each build |

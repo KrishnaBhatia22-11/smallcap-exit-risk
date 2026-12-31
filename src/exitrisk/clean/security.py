@@ -16,7 +16,9 @@ def security_type(rules: SecurityRules) -> pl.Expr:
     kind = pl.col("isin").str.slice(rules.kind_start, rules.kind_length)
     is_share_family = prefix == rules.company_prefix
     return (
-        pl.when(is_share_family & (kind == rules.company_kind))
+        pl.when(pl.col("isin").is_in(rules.dvr_isins))
+        .then(pl.lit("dvr"))
+        .when(is_share_family & (kind == rules.company_kind))
         .then(pl.lit("company"))
         .when(is_share_family & (kind == rules.rights_entitlement_kind))
         .then(pl.lit("rights_entitlement"))

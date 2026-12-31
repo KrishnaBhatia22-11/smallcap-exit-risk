@@ -1,6 +1,6 @@
 # Every number the study rules use. The rules are explained in docs/definitions.md.
 # A "day" always means a trading day unless the name says calendar days.
-version: 1.0.0-rc1
+version: 1.0.0-rc2
 
 security:
   # Where to look in the ISIN, counting from 0.
@@ -14,6 +14,7 @@ security:
   rights_entitlement_kind: "20"
   fund_prefix: INF
   dvr_prefix: IN9
+  dvr_isins: [INE224E01036]   # DVRs whose ISIN looks like an ordinary share (GATECHDVR).
 
 identity:
   max_gap_calendar_days: 30
