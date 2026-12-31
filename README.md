@@ -5,8 +5,8 @@ The repo keeps its short name, `smallcap-exit-risk`.
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
 holders even sell?
 
-This is a historical study with a planned live demo. The machine learning part comes in a later phase
-and is not built yet.
+This is a historical study. The machine learning part and the web application are **planned and not built
+yet**.
 
 **What "small" means here.** Small means *less traded*: a company share outside the monthly list of the
 500 most traded securities. We have no company size, so a big company that trades little can count as
@@ -16,15 +16,27 @@ small. The full rule is in `docs/definitions.md`.
 busy rise that ends in a crash or in days on which holders could not sell. That is a description of
 prices. It never says that anybody manipulated a stock.
 
-## Status
+## What is built and what is planned
 
-| phase | state |
+`docs/problem_statement.md` describes the finished project. Today only the groundwork exists.
+
+**Built**
+
+| part | state |
 |---|---|
-| 0. Set up and check the data | done |
-| 1. Define and test the rules | done; version `1.0.0-rc3`, waiting for the owner's approval before they are locked |
-| 2. Clean dataset, 2012 to 2026 | done, except the manual price check |
-| 2b. Finish the rules: owner's answers, comparison group, pattern | done |
-| 3 and later | not started |
+| Download at a fixed version, with checksums | built |
+| Clean dataset, 2012 to 2026 | built. It matches its source. **Not yet done:** the owner's price check by hand against another source |
+| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested on made-up tables and **locked** as version `1.0.0`. Never run on real data |
+
+**Planned, not built**
+
+| part | state |
+|---|---|
+| Price limits and jumps on real data | planned, next |
+| Crash and exit rates, compared with similar stocks | planned |
+| Machine learning models, tested on later data against a simple rule | planned |
+| Check on stocks named in SEBI orders | planned |
+| Web application | planned |
 
 There are **no study results yet**. No jump, crash or trapped case has been counted. See
 `docs/PROJECT_STATE.md`.

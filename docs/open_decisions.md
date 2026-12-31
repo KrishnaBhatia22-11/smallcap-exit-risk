@@ -1,9 +1,9 @@
 # Open decisions
 
-Choices Claude made while the owner was away. The owner answered 1 to 25 on 2026-12-31. **26 to 35 are
-new and need a yes or a change.** The text under an answered item is kept as it was written, so "Choice"
-there can be the old one. The rule for choosing was: use the reading that is most careful about future information and least flattering to our
-results.
+Choices Claude made while the owner was away. **All 35 are answered.** The owner answered 1 to 25 and then 26 to
+35 on 2026-12-31, and the rules are locked as version `1.0.0`. The text under an answered item is kept as it was
+written, so "Choice" there can be the old one. The rule for choosing was: use the reading that is most careful
+about future information and least flattering to our results.
 
 ## Most important
 
@@ -243,9 +243,11 @@ price break.
   of 1.25 times or more. **What would change.** Only this one case is new; the other two are already
   price breaks.
 
-## From finishing the rules (Phase 2b): not answered yet
+## From finishing the rules (Phase 2b)
 
 ### 26. Prices on both sides of a join under a new symbol and ISIN
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Question.** 15 companies are now joined across a new symbol and ISIN. Their prices before and after
   the join cannot be compared, for two reasons:
@@ -267,11 +269,15 @@ price break.
 
 ### 27. The threshold for comparison stocks in the sensitivity runs
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** A run with a jump threshold of 0.40 or 0.75 uses the same number for "had an excess return
   below". **Why.** Otherwise a stock could be a jump and a match at once, or neither.
 - **Alternative.** Always 0.50. **What would change.** Only the two jump runs.
 
 ### 28. A match that is later left out
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** It is counted and not replaced by the sixth-nearest stock. If all matches of a jump are left
   out, the jump is counted apart and not compared. **Why.** The reason lies after day t, so replacing it
@@ -279,17 +285,23 @@ price break.
 
 ### 29. What starts on 2014-07-01 besides trapped
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** Also the exit gap, the weekly flag and the runs made only of no-trade days. The jump date
   decides. **Why.** They depend on the same doubtful no-trade days. **Alternative.** Only the trapped rate.
 - **What would change.** The exit gap of early jumps is shown separately.
 
 ### 30. Which stocks can be joined under a new symbol
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** Only companies. **Why.** In a fund's ISIN the code names the fund house, so unrelated funds
   match. Two rights entitlements of one company belong to two different issues. **Alternative.** Every
   kind. **What would change.** Nothing in the study, which uses companies only.
 
 ### 31. How a mass stop is counted
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** Every company with that last trade date counts towards the 10, but only confirmed stops get
   the label. So on 2015-01-29, 19 companies share the date and 18 are labelled; one came back later.
@@ -298,17 +310,23 @@ price break.
 
 ### 32. Dividends without an amount, and several on one day
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** Dividends of one day are added together. If an amount is missing, the limit is unknown.
 - **Why.** We cannot rule out a large one. **Alternative.** Keep the limit known.
 - **What would change.** 19 dividends of companies reach a price and have no amount.
 
 ### 33. Do dividends count as adjusted actions in decision 25?
 
+**Answered 2026-12-31: approved as it is.**
+
 - **Choice.** Yes, every adjusted action. **Why.** You wrote "an adjusted action". This adds LAKSHVILAS on
   2014-07-25 (a step of 0.755). FEL on 2013-06-21 (1.342) is the other new one.
 - **Alternative.** Only splits, bonuses and demergers. **What would change.** One event.
 
 ### 34. Heavy activity: weekly windows, doubtful locked days and zero turnover
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Choice.** The main pattern share leaves weekly windows out, like the main trapped rate; the share with
   them is reported too. Upper-locked days under Rs 10 count like any other. If the earlier median turnover
@@ -318,6 +336,8 @@ price break.
 - **What would change.** The share of jumps with the pattern.
 
 ### 35. An old ISIN that trades again after it was joined
+
+**Answered 2026-12-31: approved as it is.**
 
 - **Question.** A join is decided on the new ISIN's first day. If the old ISIN trades again later, one stock
   would have two prices on one day.

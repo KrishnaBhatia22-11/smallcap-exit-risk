@@ -1,8 +1,10 @@
 # Definitions
 
-Version `1.0.0-rc3`. **Not locked yet:** the owner approves the tag `definitions-v1` after a review. Every number lives
-in `config/definitions.yaml`. The owner's answers and the choices still open are in
-`docs/open_decisions.md`.
+**These rules are LOCKED.** Version `1.0.0`, approved by the owner on 2026-12-31, tag `definitions-v1`. Any later
+change needs a new version, a reason in `docs/decisions.md` and the owner's approval. They were locked before any
+rule was run on real data.
+
+Every number lives in `config/definitions.yaml`. The owner's answers are in `docs/open_decisions.md`.
 
 Words used everywhere:
 

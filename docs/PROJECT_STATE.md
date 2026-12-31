@@ -5,6 +5,11 @@ Price Rises in Small Indian Stocks**
 
 Last updated: 2026-12-31. Read this first in every session, then `CLAUDE.md`.
 
+**PENDING, OWNER'S JOB:** the 20-row price check in `reports/phase2_manual_check.csv` is not done. The new
+chat must remind the owner before Phase 3 starts and explain it step by step. Phase 4 results must not be
+published or used on a resume until it is done. Until then, never say that prices were checked against
+another source.
+
 ## The question
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
@@ -21,7 +26,7 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 0, set up and check the data | passed |
 | Phase 1, define and test the rules | passed |
 | Phase 2, clean dataset 2012 to 2026 | **passed except manual price check** |
-| Phase 2b, finish the rules | passed. Tag `definitions-v1-rc3`. **Not locked** until the owner approves `definitions-v1` |
+| Phase 2b, finish the rules | passed. The rules are **LOCKED**: version `1.0.0`, tag `definitions-v1` |
 | Phase 3 | not started and **not approved** |
 
 Phases 1, 2 and 2b were built while the owner was away, with approval given in advance for those runs only.
@@ -29,20 +34,18 @@ From now on the normal rule applies again: one phase at a time, with a plan and 
 
 ## Exact next step
 
-1. The owner compares the 20 rows in `reports/phase2_manual_check.csv` with another source by hand and
-   fills in the `my_` columns.
-2. The owner reviews `docs/definitions.md` and answers the new items 26 to 35 in
-   `docs/open_decisions.md`. The most important is 26.
-3. Claude Code applies the answers, logs them, and tags the rules `definitions-v1` when the owner says so.
-4. Only then: a plan for Phase 3, and approval.
+1. The new chat reminds the owner of the pending price check above and explains it step by step.
+2. The new chat writes a **plan** for Phase 3, price limits and jumps. The owner approves it before anything is
+   built.
 
 ## Rules and their version
 
-The rules are in `docs/definitions.md`. Every number is in `config/definitions.yaml`, version
-`1.0.0-rc3`, tag `definitions-v1-rc3`. Changes since `definitions-v1-rc1`: the DVR GATECHDVR is named (rc2),
-and the owner's answers to decisions 1 to 25, the comparison group, heavy activity and the
-pump-and-dump-like pattern are in (rc3). The answers are written under each item in
-`docs/open_decisions.md`.
+**The rules are LOCKED.** Version `1.0.0`, approved by the owner on 2026-12-31, tag `definitions-v1`. Any later
+change needs a new version, a reason in `docs/decisions.md` and the owner's approval.
+
+The rules are in `docs/definitions.md`. Every number is in `config/definitions.yaml`. All 35 open decisions are
+answered in `docs/open_decisions.md`. No number and no rule logic changed since `definitions-v1-rc3`. The older
+tags `definitions-v1-rc1` and `definitions-v1-rc3` exist only on the owner's computer.
 
 The jump, outcome and rate rules have **never been run on real data**.
 
@@ -100,7 +103,7 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 7. **Large steps without an adjustment.** 65 company breaks are not tiny prices; 30 follow a long gap.
 8. **Many companies vanish on one day:** 2015-01-29, 18 mass stops and 21 pauses. Cause not proven.
 9. **Delivery is missing for all BE and BZ rows,** so "missing" is itself information.
-10. The GitHub workflow has never run, because nothing has been pushed.
+10. **No licence yet.** The owner still has to choose one.
 
 ## Corrections
 

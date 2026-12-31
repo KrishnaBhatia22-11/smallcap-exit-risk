@@ -12,7 +12,8 @@ not investment advice. Explain choices in simple words.
   pump-and-dump-like pattern use the future.
 - Never say that a stock was manipulated.
 - Never drop stocks that stopped trading without recording them.
-- Never change locked definitions silently.
+- Never change locked definitions silently. The rules are locked as version 1.0.0, tag `definitions-v1`. A change
+  needs a new version, a reason and the owner's approval.
 - Never invent results. Write [X] for anything not measured.
 - Never commit files from `data/`, secrets, API keys, email addresses, internship details or
   personal plans.
@@ -60,5 +61,6 @@ Then stop.
   Find the Desktop in PowerShell with `[Environment]::GetFolderPath('Desktop')`. Never write that path
   in the repo. `1 Upload to new chat` holds the docs, phase `.md` files, data reports, the manual check
   file, `definitions.yaml`, `MASTER_CONTEXT.docx` and `LATEST_HANDOFF.md`. `3 Word copies` holds the
-  phase `.docx` files. Never edit or replace the owner's `MASTER_CONTEXT.docx`, and delete nothing.
-- Never overwrite `reports/phase2_manual_check.csv`. The owner fills it in.
+  phase `.docx` files and the problem statement. Never edit or replace the owner's `MASTER_CONTEXT.docx`, and delete nothing.
+- Never overwrite `reports/phase2_manual_check.csv`. The owner fills it in. Until it is done, never say that
+  prices were checked against another source, and never publish Phase 4 results.

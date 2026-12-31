@@ -585,7 +585,7 @@ def test_the_step_left_after_an_adjustment_is_kept(built: Path) -> None:
     assert left["NOBODY"] is None
 
 
-# --- Rules of definitions 1.0.0-rc3 ---
+# --- Rules added in Phase 2b ---
 
 
 def test_a_session_without_companies_is_left_out_and_reported(

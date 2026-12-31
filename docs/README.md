@@ -3,8 +3,9 @@
 | file | what is inside |
 |---|---|
 | `PROJECT_STATE.md` | where the project is. Read this first |
-| `definitions.md` | every rule in simple words |
-| `open_decisions.md` | choices that wait for the owner |
+| `definitions.md` | every rule in simple words, locked |
+| `problem_statement.md` | the problem and what the finished project should do; also as `.docx` |
+| `open_decisions.md` | choices put to the owner, all answered |
 | `decisions.md` | choices made, with reasons |
 | `phase1_approved_decisions.md` | the owner's answers |
 | `data_card.md` | what the data is and its limits |
