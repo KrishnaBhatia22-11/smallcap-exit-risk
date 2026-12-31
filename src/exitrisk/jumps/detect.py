@@ -62,15 +62,19 @@ def find_jumps(
     return found
 
 
-def jump_days(panel: pl.DataFrame, rules: Definitions, threshold: float) -> pl.DataFrame:
-    """Run every step from the filled panel to the list of jumps, for all stocks."""
+def daily_measures(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
+    """Add small, excess_return and eligible to every row. Each uses that day and earlier only."""
     flagged = small_stock_flags(panel, rules)
-    table = excess_returns(flagged, market_returns(flagged, rules), rules).with_columns(
+    return excess_returns(flagged, market_returns(flagged, rules), rules).with_columns(
         eligible=pl.col("small")
         .shift(rules.jump.eligibility_lag_days)
         .over("stock_id")
         .fill_null(False)
     )
+
+
+def jumps_in(table: pl.DataFrame, rules: Definitions, threshold: float) -> pl.DataFrame:
+    """List the jumps of all stocks in a table made by `daily_measures`."""
     found: list[pl.DataFrame] = []
     # Every day stays in, also days with an unknown excess, so positions count trading days.
     for stock in table.partition_by("stock_id", maintain_order=True):
@@ -84,3 +88,8 @@ def jump_days(panel: pl.DataFrame, rules: Definitions, threshold: float) -> pl.D
         found.append(stock[positions].select("stock_id", "date", "day", "excess_return"))
     empty = table.clear().select("stock_id", "date", "day", "excess_return")
     return pl.concat([empty, *found])
+
+
+def jump_days(panel: pl.DataFrame, rules: Definitions, threshold: float) -> pl.DataFrame:
+    """Run every step from the filled panel to the list of jumps, for all stocks."""
+    return jumps_in(daily_measures(panel, rules), rules, threshold)

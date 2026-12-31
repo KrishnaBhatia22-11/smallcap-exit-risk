@@ -6,7 +6,7 @@ from exitrisk.config import Definitions
 
 
 def market_returns(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
-    """Give the median one-day return per trading day, or null if no small stock qualifies.
+    """Give the median one-day return per trading day, or null if too few qualify.
 
     A stock counts on day t if it was small on the lagged list day and traded on t and t-1.
     """
@@ -27,6 +27,9 @@ def market_returns(panel: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
         )
     )
     days = panel.select(pl.col("day").unique().sort())
-    return days.join(members, on="day", how="left", maintain_order="left").with_columns(
-        pl.col("market_stocks").fill_null(0)
+    enough = pl.col("market_stocks") >= rules.market_return.min_stocks
+    return (
+        days.join(members, on="day", how="left", maintain_order="left")
+        .with_columns(pl.col("market_stocks").fill_null(0))
+        .with_columns(market_return=pl.when(enough).then("market_return"))
     )

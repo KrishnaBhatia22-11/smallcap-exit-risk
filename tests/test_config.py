@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 from exitrisk.config import DEFINITIONS_PATH, Definitions, load_definitions
 
-RULE_FOLDERS = ("clean", "jumps", "outcomes", "evaluate")
+RULE_FOLDERS = ("clean", "jumps", "outcomes", "evaluate", "features")
 
 
 @pytest.fixture
@@ -34,6 +34,16 @@ def test_numbers_are_the_approved_ones() -> None:
     assert (rules.outcome.window_days, rules.outcome.crash_fall) == (60, 0.40)
     assert (rules.outcome.trapped_run_days, rules.outcome.stop_confirm_days) == (3, 60)
     assert rules.price_break.ratio == 1.5
+    assert rules.price_break.leftover_ratio == 1.25
+    assert rules.price_limit.unknown_dividend_fraction == 0.02
+    assert rules.market_return.min_stocks == 30
+    assert rules.outcome.mass_stop_companies == 10
+    assert str(rules.periods.trapped_main_from) == "2014-07-01"
+    activity, comparison = rules.activity, rules.comparison
+    assert (activity.baseline_days, activity.rise_days) == (60, 30)
+    assert (activity.turnover_multiple, activity.upper_locked_days) == (3.0, 5)
+    assert activity.report_multiples == [2.0, 3.0, 5.0]
+    assert (comparison.no_jump_days, comparison.max_factor, comparison.max_matches) == (60, 2.0, 5)
     assert rules.periods.drop_last_days == 95
     assert rules.sensitivity.window_days == [30, 60, 90]
     assert rules.sensitivity.excess_threshold == [0.40, 0.50, 0.75]
@@ -76,6 +86,9 @@ def test_text_instead_of_a_number_is_refused(raw: dict[str, Any]) -> None:
         ("sensitivity", "window_days", [30, 90], "base value"),
         ("periods", "drop_last_days", 94, "drop_last_days"),
         ("small_stock", "min_traded_days", 61, "min_traded_days"),
+        ("activity", "turnover_multiple", 4.0, "report_multiples"),
+        ("activity", "rise_days", 29, "rise_days"),
+        ("activity", "baseline_days", 61, "baseline_days"),
     ],
 )
 def test_values_that_break_a_rule_are_refused(
@@ -109,3 +122,13 @@ def test_no_rule_number_is_typed_in_python() -> None:
     files = [path for folder in RULE_FOLDERS for path in Path("src/exitrisk", folder).rglob("*.py")]
     assert len(files) > len(RULE_FOLDERS)
     assert [found for path in files for found in numbers_in(path)] == []
+
+
+def test_features_never_import_an_outcome() -> None:
+    forbidden = ("exitrisk.outcomes", "exitrisk.evaluate")
+    for path in Path("src/exitrisk/features").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else []
+            if isinstance(node, ast.ImportFrom):
+                names = [node.module or ""]
+            assert not [name for name in names if name.startswith(forbidden)], path

@@ -1,6 +1,6 @@
 """Entry, window, crash, trapped, exit gap, stopped, weekly trading, exclusions and rates."""
 
-from collections.abc import Sequence
+from datetime import date
 
 import pytest
 
@@ -15,7 +15,7 @@ from exitrisk.outcomes.jump import JumpOutcome, evaluate_jump, overlapping
 from exitrisk.outcomes.stopped import stop_status
 from exitrisk.outcomes.trapped import find_trapped
 from exitrisk.outcomes.weekly import find_weekly
-from tests.helpers import path, weekdays
+from tests.helpers import outcome, path, weekdays
 
 RULES = load_definitions()
 WINDOW = RULES.outcome.window_days
@@ -248,12 +248,6 @@ def test_unknown_event_name_is_an_error() -> None:
 # --- One jump from start to end -------------------------------------------------------------------
 
 
-def outcome(closes: Sequence[float | None], **extra: object) -> JumpOutcome:
-    stock = path(closes, **extra)  # type: ignore[arg-type]
-    dates = weekdays(stock.market_days)
-    return evaluate_jump(stock, 0, dates, [], RULES, window_days=WINDOW, crash_fall=0.40)
-
-
 def test_window_is_exactly_60_days_after_entry() -> None:
     full = outcome([100.0] * 62)
     assert (full.status, full.entry_day, full.window_end) == ("complete", 1, 61)
@@ -462,6 +456,74 @@ def test_jumps_at_the_end_of_a_period_are_dropped_and_counted() -> None:
     calm = outcome([100.0] * 80)
     table = summarise([calm, calm], usable=[True, False])
     assert (table.jumps, table.dropped_period_end, table.in_rates) == (2, 1, 1)
+
+
+# --- Stops: mass stops and stocks that came back -------------------------------------------------
+
+
+def test_a_stock_that_came_back_under_a_new_id_is_not_stopped() -> None:
+    back = outcome([100.0] * 10, market_days=200, came_back_later=True)
+    assert (back.stopped, back.mass_stop) == ("came_back_later", False)
+    recent = outcome([100.0] * 10, market_days=65, came_back_later=True)
+    assert recent.stopped == "came_back_later"
+    table = summarise([back, outcome([100.0] * 80)])
+    assert (table.stopped, table.came_back_later) == (0, 1)
+    assert (table.stopped_rate, table.crash_rate_if_stopped_crash) == (0, 0)
+
+
+def test_stopped_results_are_given_with_and_without_mass_stops() -> None:
+    mass = outcome([100.0] * 10, market_days=200, mass_stop=True)
+    alone = outcome([100.0] * 10, market_days=200)
+    calm = outcome([100.0] * 80)
+    table = summarise([mass, alone, calm, calm])
+    assert (table.stopped, table.mass_stopped) == (2, 1)
+    assert table.stopped_rate == pytest.approx(2 / 4)
+    assert table.stopped_rate_without_mass_stops == pytest.approx(1 / 3)
+    assert table.crash_rate_if_stopped_crash == pytest.approx(2 / 4)
+    assert table.crash_rate_if_stopped_crash_without_mass_stops == pytest.approx(1 / 3)
+
+
+def test_mass_stop_counts_only_when_the_stop_is_inside_the_window() -> None:
+    late = outcome([100.0] * 100, market_days=300, mass_stop=True)
+    assert (late.stopped, late.mass_stop) == ("trading", False)
+    gone = outcome([100.0], market_days=200, mass_stop=True)
+    table = summarise([gone])
+    assert (table.not_enterable_and_stopped, table.not_enterable_and_mass_stopped) == (1, 1)
+
+
+# --- Trapped results start on 2014-07-01 ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("day", "main"),
+    [(date(2014, 6, 30), False), (date(2014, 7, 1), True), (date(2024, 1, 1), True)],
+)
+def test_the_jump_date_decides_whether_trapped_results_are_main(day: date, main: bool) -> None:
+    assert outcome([100.0] * 80, start=day).trapped_in_main is main
+
+
+def test_early_jumps_count_for_crashes_but_not_for_main_trapped_results() -> None:
+    early = date(2013, 1, 1)
+    old_trap = outcome([100.0] * 80, start=early, lower=[5, 6, 7])
+    old_crash = outcome([100.0, 100.0, 50.0] + [50.0] * 80, start=early)
+    new_trap = outcome([100.0] * 80, lower=[5, 6, 7])
+    calm = outcome([100.0] * 80)
+    table = summarise([old_trap, old_crash, new_trap, calm, calm])
+    assert table.crash_rate == pytest.approx(1 / 5)
+    assert (table.trapped_main_jumps, table.trapped) == (3, 1)
+    assert table.trapped_rate == table.trapped_rate_with_weekly == pytest.approx(1 / 3)
+    assert (table.trapped_earlier_jumps, table.trapped_earlier) == (2, 1)
+    assert table.trapped_rate_earlier == pytest.approx(1 / 2)
+
+
+def test_early_exit_gaps_are_kept_apart_too() -> None:
+    def sold_at(price: float, start: date) -> JumpOutcome:
+        return outcome([100.0, 100.0, 80.0, *[price] * 80], start=start)
+
+    table = summarise([sold_at(40, date(2013, 1, 1)), sold_at(72, date(2024, 1, 1))])
+    assert (table.exited, table.exited_earlier) == (1, 1)
+    assert table.median_exit_gap == pytest.approx(-0.10)
+    assert table.median_exit_gap_earlier == pytest.approx(-0.50)
 
 
 # --- Sensitivity ----------------------------------------------------------------------------------

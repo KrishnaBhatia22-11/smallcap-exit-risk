@@ -1,1 +1,1 @@
-"""Jump detection (Phase 1, not started)."""
+"""Jump detection and the comparison group. Nothing here looks past the jump day."""

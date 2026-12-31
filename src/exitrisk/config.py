@@ -69,9 +69,10 @@ class SmallStockRules(Section):
 
 
 class MarketReturnRules(Section):
-    """Which day's small-stock list the market return uses."""
+    """Which day's small-stock list the market return uses, and how many stocks it needs."""
 
     list_lag_days: Days
+    min_stocks: Days
 
 
 class JumpRules(Section):
@@ -91,6 +92,7 @@ class PriceLimitRules(Section):
     tolerance_fraction: Fraction
     low_confidence_below_rupees: Positive
     unknown_on_ex_date_of: list[str]
+    unknown_dividend_fraction: Fraction
 
 
 class EntryRules(Section):
@@ -107,6 +109,7 @@ class OutcomeRules(Section):
     decision_fall: Fraction
     trapped_run_days: Days
     stop_confirm_days: Days
+    mass_stop_companies: Days
 
 
 class WeeklyRules(Section):
@@ -122,6 +125,7 @@ class PriceBreakRules(Section):
     """What an unexplained price break is."""
 
     ratio: Annotated[float, Field(gt=1)]
+    leftover_ratio: Annotated[float, Field(gt=1)]
 
 
 class CorporateActionRules(Section):
@@ -129,6 +133,31 @@ class CorporateActionRules(Section):
 
     exclude: list[EventKind]
     flag_only: list[EventKind]
+
+
+class ActivityRules(Section):
+    """What heavy activity is. The rise days follow directly after the baseline days."""
+
+    baseline_days: Days
+    rise_days: Days
+    turnover_multiple: Annotated[float, Field(gt=1)]
+    upper_locked_days: Days
+    report_multiples: list[Annotated[float, Field(gt=1)]]
+
+    @model_validator(mode="after")
+    def check(self) -> Self:
+        """The main multiple must be one of those reported."""
+        if self.turnover_multiple not in self.report_multiples:
+            raise ValueError("report_multiples must contain turnover_multiple")
+        return self
+
+
+class ComparisonRules(Section):
+    """Which stocks may be compared with a jump, and how many."""
+
+    no_jump_days: Days
+    max_factor: Annotated[float, Field(gt=1)]
+    max_matches: Days
 
 
 class Period(Section):
@@ -143,6 +172,7 @@ class PeriodRules(Section):
     """The time periods and how many days to drop at the end of each."""
 
     drop_last_days: Days
+    trapped_main_from: date
     list: list[Period]
 
     @model_validator(mode="after")
@@ -183,6 +213,8 @@ class Definitions(Section):
     weekly_trading: WeeklyRules
     price_break: PriceBreakRules
     corporate_actions: CorporateActionRules
+    activity: ActivityRules
+    comparison: ComparisonRules
     periods: PeriodRules
     sensitivity: SensitivityRules
     numeric: NumericRules
@@ -200,6 +232,10 @@ class Definitions(Section):
         needed = self.entry.max_wait_days + max(self.sensitivity.window_days)
         if self.periods.drop_last_days < needed:
             raise ValueError(f"drop_last_days must be at least {needed}")
+        if self.activity.rise_days != self.jump.return_days:
+            raise ValueError("activity rise_days must be the days of the jump's return")
+        if self.activity.baseline_days > self.small_stock.min_history_days:
+            raise ValueError("activity baseline_days is longer than a small stock's history")
         return self
 
 

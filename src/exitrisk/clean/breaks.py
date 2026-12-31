@@ -28,3 +28,18 @@ def price_steps(rows: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
             ).fill_null(False)
         )
     )
+
+
+def leftover_breaks(actions: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
+    """Mark adjusted actions after which the opening step is still too large.
+
+    `step_left` is the open on the effective day divided by the last adjusted close.
+    """
+    limit, tolerance = rules.price_break.leftover_ratio, rules.numeric.comparison_tolerance
+    step = pl.col("step_left")
+    return actions.with_columns(
+        leftover_break=(
+            (pl.col("status") == "adjusted")
+            & ((step > limit + tolerance) | (step < 1 / limit - tolerance))
+        ).fill_null(False)
+    )

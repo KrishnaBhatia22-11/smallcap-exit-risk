@@ -14,9 +14,13 @@ from exitrisk.jumps.limits import limit_flags
 from exitrisk.jumps.market import market_returns
 from exitrisk.jumps.periods import first_possible_jump_day, jump_period, period_table
 from exitrisk.jumps.small import small_stock_flags
-from tests.helpers import price_rows, weekdays
+from tests.helpers import market_of, price_rows, random_prices, study_panel, weekdays
 
 RULES = load_definitions()
+# The hand-made markets below have a few stocks only. The minimum of 30 has its own test.
+FEW = RULES.model_copy(
+    update={"market_return": RULES.market_return.model_copy(update={"min_stocks": 1})}
+)
 
 
 # --- Small stock ----------------------------------------------------------------------------------
@@ -108,7 +112,7 @@ def test_market_return_is_the_median() -> None:
         {"A": [100.0, 101.0], "B": [100.0, 102.0], "C": [100.0, 190.0]},
         {name: [True, True] for name in "ABC"},
     )
-    assert market_returns(panel, RULES)["market_return"].to_list() == [None, pytest.approx(0.02)]
+    assert market_returns(panel, FEW)["market_return"].to_list() == [None, pytest.approx(0.02)]
 
 
 def test_market_return_uses_yesterdays_small_list() -> None:
@@ -116,7 +120,7 @@ def test_market_return_uses_yesterdays_small_list() -> None:
         {"A": [100.0, 110.0], "B": [100.0, 150.0]},
         {"A": [True, False], "B": [False, True]},  # Only A was small yesterday.
     )
-    assert market_returns(panel, RULES)["market_return"].to_list()[1] == pytest.approx(0.10)
+    assert market_returns(panel, FEW)["market_return"].to_list()[1] == pytest.approx(0.10)
 
 
 def test_market_return_needs_a_trade_on_both_days() -> None:
@@ -124,7 +128,7 @@ def test_market_return_needs_a_trade_on_both_days() -> None:
         {"A": [100.0, 100.0, 110.0], "B": [100.0, None, 300.0]},
         {name: [True] * 3 for name in "AB"},
     )
-    result = market_returns(panel, RULES)["market_return"].to_list()
+    result = market_returns(panel, FEW)["market_return"].to_list()
     assert result[1:] == [pytest.approx(0.0), pytest.approx(0.10)]
 
 
@@ -133,12 +137,24 @@ def test_market_return_leaves_out_a_stock_that_did_not_trade_today() -> None:
         {"A": [100.0, 110.0, 110.0], "B": [100.0, None, 100.0]},
         {name: [True] * 3 for name in "AB"},
     )
-    assert market_returns(panel, RULES)["market_return"].to_list()[1] == pytest.approx(0.10)
+    assert market_returns(panel, FEW)["market_return"].to_list()[1] == pytest.approx(0.10)
 
 
 def test_market_return_is_unknown_without_any_small_stock() -> None:
     panel = flat_panel({"A": [100.0, 110.0]}, {"A": [False, False]})
-    assert market_returns(panel, RULES)["market_return"].to_list() == [None, None]
+    assert market_returns(panel, FEW)["market_return"].to_list() == [None, None]
+
+
+def test_market_return_needs_at_least_30_stocks() -> None:
+    def second_day(count: int) -> object:
+        names = [f"S{number}" for number in range(count)]
+        panel = flat_panel(
+            {name: [100.0, 101.0] for name in names}, {name: [True, True] for name in names}
+        )
+        return market_returns(panel, RULES).row(1, named=True)
+
+    assert second_day(29) == {"day": 1, "market_return": None, "market_stocks": 29}
+    assert second_day(30) == {"day": 1, "market_return": pytest.approx(0.01), "market_stocks": 30}
 
 
 # --- Price limits and locked days -----------------------------------------------------------------
@@ -293,27 +309,12 @@ def test_excess_is_unknown_when_one_market_day_is_unknown() -> None:
     assert excess_returns(panel, market, RULES)["excess_return"].to_list()[-1] is None
 
 
-def market_of(days: list[date], **stocks: Sequence[float | None]) -> pl.DataFrame:
-    """A quiet market of five small stocks, plus the stocks under test, in source-row form."""
-    quiet = [price_rows(days, [50.0] * len(days), f"QUIET{n}") for n in range(5)]
-    return pl.concat(quiet + [price_rows(days, prices, name) for name, prices in stocks.items()])
-
-
 def run_detection(
     rows: pl.DataFrame,
     top: dict[str, set[date]] | None = None,
     days_without_list: Sequence[date] = (),
 ) -> set[tuple[str, date]]:
-    panel = fill_no_trade_days(rows, trading_calendar(rows)).with_columns(is_company=pl.lit(True))
-    members = [(name, day) for name, days in (top or {}).items() for day in days]
-    listed = pl.DataFrame(
-        members, schema={"stock_id": pl.String, "date": pl.Date}, orient="row"
-    ).with_columns(in_top_list=pl.lit(True))
-    panel = panel.join(listed, on=["stock_id", "date"], how="left").with_columns(
-        in_top_list=pl.when(pl.col("date").is_in(list(days_without_list)))
-        .then(None)
-        .otherwise(pl.col("in_top_list").fill_null(False))
-    )
+    panel = study_panel(rows, top, days_without_list)
     found = jump_days(panel, RULES, RULES.jump.excess_threshold)
     return set(found.select("stock_id", "date").iter_rows())
 
@@ -346,15 +347,6 @@ def test_first_possible_jump_day_needs_history_plus_the_return() -> None:
     exact = market_of(days, A=[10.0] * first + [20.0] * (100 - first))
     assert run_detection(early) == {("A", days[first])}  # Seen late, never before day 89.
     assert run_detection(exact) == {("A", days[first])}
-
-
-def random_prices(source: random.Random, length: int) -> list[float | None]:
-    price, prices = 20.0, list[float | None]()
-    for _ in range(length):
-        price = max(3.0, price * (1 + source.choice([-0.05, -0.02, 0.0, 0.02, 0.05, 0.10])))
-        prices.append(None if source.random() < 0.15 else round(price, 2))
-    prices[0] = 20.0
-    return prices
 
 
 @pytest.mark.parametrize("seed", range(4))

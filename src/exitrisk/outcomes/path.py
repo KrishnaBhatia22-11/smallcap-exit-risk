@@ -10,6 +10,9 @@ class StockPath:
 
     Days are calendar numbers. After the last row the stock is silent: it did not trade, and its
     price stays at the last adjusted close.
+
+    `came_back_later` and `mass_stop` come from the finished history of the stock. They describe an
+    outcome and must never be a feature.
     """
 
     first_day: int
@@ -19,6 +22,8 @@ class StockPath:
     lower_locked: Sequence[bool]
     market_days: int
     low_confidence: Sequence[bool] = ()
+    came_back_later: bool = False
+    mass_stop: bool = False
 
     @property
     def last_row_day(self) -> int:

@@ -1,6 +1,6 @@
 # Every number the study rules use. The rules are explained in docs/definitions.md.
 # A "day" always means a trading day unless the name says calendar days.
-version: 1.0.0-rc2
+version: 1.0.0-rc3
 
 security:
   # Where to look in the ISIN, counting from 0.
@@ -17,7 +17,7 @@ security:
   dvr_isins: [INE224E01036]   # DVRs whose ISIN looks like an ordinary share (GATECHDVR).
 
 identity:
-  max_gap_calendar_days: 30
+  max_gap_calendar_days: 30     # For a new ISIN, with or without a new symbol.
 
 small_stock:
   min_history_days: 60
@@ -27,6 +27,7 @@ small_stock:
 
 market_return:
   list_lag_days: 1        # Day t uses the small-stock list of day t-1.
+  min_stocks: 30          # With fewer stocks the day's return is unknown.
 
 jump:
   return_days: 30
@@ -40,6 +41,7 @@ price_limit:
   tolerance_fraction: 0.001
   low_confidence_below_rupees: 10.0
   unknown_on_ex_date_of: [split, bonus, demerger, rights]
+  unknown_dividend_fraction: 0.02   # Dividends of the day / last raw close.
 
 entry:
   max_wait_days: 5
@@ -50,6 +52,7 @@ outcome:
   decision_fall: 0.10     # 0.10 means a close at or below 0.90 times entry.
   trapped_run_days: 3
   stop_confirm_days: 60
+  mass_stop_companies: 10 # Companies that share a last trade date. Known only later.
 
 weekly_trading:
   max_traded_days_per_week: 1
@@ -59,13 +62,27 @@ weekly_trading:
 
 price_break:
   ratio: 1.5
+  leftover_ratio: 1.25    # After an adjusted action, a step above this is a break too.
 
 corporate_actions:
   exclude: [unadjusted_demerger, unclear_demerger, rights, merger]
   flag_only: [adjusted_demerger, buyback]
 
+activity:                 # Known on the jump day, so it may be a feature.
+  baseline_days: 60       # t-89 to t-30.
+  rise_days: 30           # t-29 to t.
+  turnover_multiple: 3.0
+  upper_locked_days: 5
+  report_multiples: [2.0, 3.0, 5.0]
+
+comparison:
+  no_jump_days: 60        # No jump from t-60 to t.
+  max_factor: 2.0         # For turnover and for the raw close.
+  max_matches: 5
+
 periods:
   drop_last_days: 95
+  trapped_main_from: 2014-07-01   # Trapped, exit gap and pattern results. Crashes use every year.
   list:
     - {name: train, start: 2012-01-01, end: 2019-12-31}
     - {name: tune, start: 2020-01-01, end: 2021-12-31}

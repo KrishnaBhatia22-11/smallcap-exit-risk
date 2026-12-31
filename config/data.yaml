@@ -43,7 +43,6 @@ panel:
   session_compare_days: 21
   largest_breaks: 20
   tiny_price: 0.5               # Rupees. One price step is a big percentage down here.
-  leftover_ratio: 1.25          # List adjusted actions that still leave a step this large.
   long_gap_days: 20             # Trading days without a trade, for counting long gaps.
   shared_dates: 8               # How many shared last-trade dates to list.
   manual_check_rows: 20

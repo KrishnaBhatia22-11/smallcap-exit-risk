@@ -2,6 +2,9 @@
 
 import polars as pl
 
+from exitrisk.clean.security import security_type
+from exitrisk.config import Definitions
+
 CARRIED = {
     "adj_close": "adj_close",
     "last_raw_close": "close",
@@ -10,8 +13,15 @@ CARRIED = {
 }
 
 
+def on_trading_days(rows: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
+    """Keep the rows of dates on which at least one company traded. Funds alone are not enough."""
+    is_company = security_type(rules.security) == "company"
+    days = rows.filter(is_company).select(pl.col("date").unique())
+    return rows.join(days, on="date", how="semi", maintain_order="left")
+
+
 def trading_calendar(rows: pl.DataFrame) -> pl.DataFrame:
-    """Number every date on which anything traded: 0, 1, 2 and so on."""
+    """Number every date in the rows: 0, 1, 2 and so on. Remove non-trading days first."""
     return (
         rows.select(pl.col("date").unique().sort())
         .with_row_index("day")

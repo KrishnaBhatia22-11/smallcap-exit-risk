@@ -11,8 +11,8 @@ from pathlib import Path
 import polars as pl
 
 from exitrisk.clean.actions import effective_days, limit_unknown_days
-from exitrisk.clean.breaks import price_steps
-from exitrisk.clean.calendar import fill_no_trade_days, trading_calendar
+from exitrisk.clean.breaks import leftover_breaks, price_steps
+from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
 from exitrisk.clean.corporate import action_status, add_demerger_decisions, match_actions
 from exitrisk.clean.identity import (
     IdentityLinks,
@@ -23,6 +23,7 @@ from exitrisk.clean.identity import (
 )
 from exitrisk.clean.security import security_type
 from exitrisk.clean.sessions import describe_sessions
+from exitrisk.clean.stops import stop_labels
 from exitrisk.config import Definitions
 from exitrisk.ingest.download import DataConfig
 
@@ -62,11 +63,15 @@ EVENT_COLUMNS = ["stock_id", "date", "day", "kind", "ex_date"]
 
 @dataclass
 class Overview:
-    """What a first look at every year gives: identities, calendar and spans."""
+    """What a first look at every year gives: identities, calendar and spans.
+
+    `left_out` lists the sessions that are not trading days, because no company traded.
+    """
 
     links: IdentityLinks
     segments: pl.DataFrame
     calendar: pl.DataFrame
+    left_out: pl.DataFrame
     spans: pl.DataFrame
 
 
@@ -91,34 +96,40 @@ def read_yearly(config: DataConfig, raw_dir: Path, name: str, year: int) -> pl.D
     return pl.read_parquet(raw_dir / config.yearly[name].format(year=year), hive_partitioning=False)
 
 
-def read_prices(config: DataConfig, raw_dir: Path) -> Iterator[tuple[int, pl.DataFrame]]:
-    """Yield the source prices one year at a time."""
+def read_prices(
+    config: DataConfig, rules: Definitions, raw_dir: Path
+) -> Iterator[tuple[int, pl.DataFrame]]:
+    """Yield the source prices on trading days, one year at a time."""
     for year in years_of(config):
-        yield year, read_yearly(config, raw_dir, "prices_adjusted", year)
+        yield year, on_trading_days(read_yearly(config, raw_dir, "prices_adjusted", year), rules)
 
 
 def first_look(config: DataConfig, rules: Definitions, raw_dir: Path) -> Overview:
     """Read every year once, keeping only small summaries."""
-    segments, sessions = [], []
+    segments, sessions, trades = [], [], []
     is_company = security_type(rules.security) == "company"
-    for _, rows in read_prices(config, raw_dir):
+    for year, rows in read_prices(config, rules, raw_dir):
         segments.append(identity_segments(rows))
+        trades.append(rows.filter(is_company).select("isin", "date"))
+        every_session = read_yearly(config, raw_dir, "prices_adjusted", year)
         sessions.append(
-            rows.group_by("date").agg(
+            every_session.group_by("date").agg(
                 pl.len().cast(pl.Int64).alias("instruments"),
                 is_company.sum().cast(pl.Int64).alias("companies"),
                 pl.col("turnover").sum(),
             )
         )
     all_segments = join_segments(segments)
-    links = link_identities(all_segments, rules)
+    links = link_identities(all_segments, rules, pl.concat(trades))
     with_ids = all_segments.join(links.ids, on=["symbol", "isin"])
-    days = describe_sessions(pl.concat(sessions), config.panel)
+    marked = describe_sessions(pl.concat(sessions), config.panel)
+    days = marked.filter(pl.col("company_session"))
     spans = with_ids.group_by("stock_id").agg(pl.col("first").min(), pl.col("last").max())
     return Overview(
         links=links,
         segments=with_ids,
         calendar=trading_calendar(days).join(days, on="date", maintain_order="left"),
+        left_out=marked.filter(~pl.col("company_session")),
         spans=spans.sort("stock_id"),
     )
 
@@ -227,7 +238,12 @@ def build_year(
         pl.concat([earlier, rows]).sort("stock_id", "date").group_by("stock_id").last()
     ).select(rows.columns)
     days = overview.calendar.filter(pl.col("date").is_between(start, end)).select("day", "date")
-    unknown = limit_unknown_days(done, rules).with_columns(limit_known=pl.lit(False))
+    dated = done.join(
+        state.changes[-1].select("stock_id", "effective_date", "last_raw_close"),
+        on=["stock_id", "effective_date"],
+        how="left",
+    )
+    unknown = limit_unknown_days(dated, rules).with_columns(limit_known=pl.lit(False))
     panel = (
         fill_no_trade_days(stepped, days, overview.spans, earlier)
         .with_columns(security_type(rules.security))
@@ -251,6 +267,8 @@ def make_events(
 
     An action after the stock's last trade has no price effect. It is placed on the first trading
     day from its ex-date, so that a window that includes that day still sees it.
+
+    A price break is an unexplained step, or a step that is left after an adjusted action.
     """
     demerger = {"adjusted": "adjusted_demerger", "not_adjusted": "unadjusted_demerger"}
     days = calendar.select("date", "day").sort("date")
@@ -270,20 +288,27 @@ def make_events(
         .filter(pl.col("date").is_not_null())
         .select(EVENT_COLUMNS)
     )
-    from_breaks = breaks.join(days, on="date").select(
-        "stock_id",
-        "date",
-        "day",
-        kind=pl.lit("price_break"),
-        ex_date=pl.lit(None, dtype=pl.Date),
+    leftover = actions.filter(pl.col("leftover_break")).select("stock_id", date="effective_date")
+    from_breaks = (
+        pl.concat([breaks.select("stock_id", "date"), leftover])
+        .join(days, on="date")
+        .select(
+            "stock_id",
+            "date",
+            "day",
+            kind=pl.lit("price_break"),
+            ex_date=pl.lit(None, dtype=pl.Date),
+        )
     )
     return pl.concat([from_actions, from_breaks]).unique().sort(EVENT_COLUMNS)
 
 
-def describe_stocks(config: DataConfig, raw_dir: Path, overview: Overview) -> pl.DataFrame:
+def describe_stocks(
+    config: DataConfig, rules: Definitions, raw_dir: Path, overview: Overview
+) -> pl.DataFrame:
     """One line per stock: names, type, first and last trade, and silent days at the end."""
     counts, names = [], []
-    for _, rows in read_prices(config, raw_dir):
+    for _, rows in read_prices(config, rules, raw_dir):
         named = rows.join(overview.links.ids, on=["symbol", "isin"])
         counts.append(named.group_by("stock_id").agg(pl.len().cast(pl.Int64).alias("rows")))
         names.append(
@@ -357,7 +382,7 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     reachable, unreachable = split_actions(load_actions(config, raw_dir, overview), overview)
     state = YearState(waiting=reachable)
     (out_dir / "panel").mkdir(parents=True, exist_ok=True)
-    for year, rows in read_prices(config, raw_dir):
+    for year, rows in read_prices(config, rules, raw_dir):
         delivery = read_yearly(config, raw_dir, "delivery", year)
         panel = build_year(rows, delivery, overview, lists, state, rules)
         panel.write_parquet(out_dir / "panel" / f"panel_{year}.parquet")
@@ -368,12 +393,16 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions = action_status(
         pl.concat([*state.resolved, never]), pl.concat(state.changes), config.panel
     )
+    actions = leftover_breaks(actions, rules)
     order = ["ex_date", "stock_id", "symbol", "type", "raw_subject", "isin"]
     actions = actions.sort(order, maintain_order=True, nulls_last=True)
     events = make_events(actions, pl.concat(state.breaks), overview.calendar)
-    stocks = describe_stocks(config, raw_dir, overview).with_columns(security_type(rules.security))
-    stocks = stocks.join(
-        later_stocks(stocks, rules), on="stock_id", how="left", maintain_order="left"
+    stocks = describe_stocks(config, rules, raw_dir, overview).with_columns(
+        security_type(rules.security)
+    )
+    stocks = stop_labels(
+        stocks.join(later_stocks(stocks, rules), on="stock_id", how="left", maintain_order="left"),
+        rules,
     )
     overview.calendar.write_parquet(out_dir / "calendar.parquet")
     actions.write_parquet(out_dir / "actions.parquet")

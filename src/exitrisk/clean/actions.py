@@ -29,11 +29,22 @@ def effective_days(actions: pl.DataFrame, rows: pl.DataFrame) -> pl.DataFrame:
 
 
 def limit_unknown_days(actions: pl.DataFrame, rules: Definitions) -> pl.DataFrame:
-    """List the days on which prev_close cannot give the real price limit."""
+    """List the days on which prev_close cannot give the real price limit.
+
+    These are ex-dates of splits, bonuses, demergers and rights issues, and of large dividends. All
+    dividends of a stock on one day are added together. If an amount is missing, the dividend may
+    have been large, so the limit is unknown.
+    """
+    is_dividend = pl.col("type") == "dividend"
+    keys = ["stock_id", "effective_date"]
+    amount = pl.col("cash_amount").filter(is_dividend).sum().over(keys)
+    missing = (is_dividend & pl.col("cash_amount").is_null()).any().over(keys)
+    smallest = rules.price_limit.unknown_dividend_fraction - rules.numeric.comparison_tolerance
+    large = missing | (amount / pl.col("last_raw_close") >= smallest).fill_null(True)
     return (
-        actions.filter(
-            pl.col("type").is_in(rules.price_limit.unknown_on_ex_date_of)
-            & pl.col("effective_date").is_not_null()
+        actions.filter(pl.col("effective_date").is_not_null())
+        .filter(
+            pl.col("type").is_in(rules.price_limit.unknown_on_ex_date_of) | (is_dividend & large)
         )
         .select("stock_id", date="effective_date")
         .unique()

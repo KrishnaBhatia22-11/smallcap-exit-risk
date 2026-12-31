@@ -1,1 +1,1 @@
-"""Crash, trapped and stopped outcomes (Phase 1, not started)."""
+"""Crash, trapped and stopped outcomes. They look at the days after a jump."""

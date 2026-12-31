@@ -21,11 +21,15 @@ class JumpOutcome:
 
     Outcomes are None unless the status is 'complete'. The one exception is `stopped`, which is
     also given for a jump that could not be entered, so that vanished stocks are never lost.
+
+    `trapped_in_main` is False for early jumps. Their crashes count, but their trapped, exit gap and
+    pattern results are shown separately.
     """
 
     jump_day: int
     status: str
     exclusions: Exclusions
+    trapped_in_main: bool
     entry_day: int | None = None
     window_end: int | None = None
     crashed: bool | None = None
@@ -35,6 +39,7 @@ class JumpOutcome:
     trapped_depends_on_low_confidence: bool | None = None
     no_trade_only_run: bool | None = None
     stopped: str | None = None
+    mass_stop: bool = False
     silent_days_at_end: int | None = None
     exit: ExitGap | None = None
     weekly: bool | None = None
@@ -53,20 +58,27 @@ def evaluate_jump(
 ) -> JumpOutcome:
     """Apply entry, window, crash, trapped, exit gap, stopped, weekly and exclusion rules."""
     events = list(events)
+    late_enough = dates[jump_day] >= rules.periods.trapped_main_from
     status, entry = find_entry(path, jump_day, rules)
     if entry is None:
         last_try = jump_day + rules.entry.max_wait_days
         exclusions = find_exclusions(jump_day, last_try, events, rules)
         if status == "incomplete":
-            return JumpOutcome(jump_day, status, exclusions)
+            return JumpOutcome(jump_day, status, exclusions, late_enough)
         stopped, silent_days = stop_status(path, jump_day + 1, last_try, rules)
         return JumpOutcome(
-            jump_day, status, exclusions, stopped=stopped, silent_days_at_end=silent_days
+            jump_day,
+            status,
+            exclusions,
+            late_enough,
+            stopped=stopped,
+            mass_stop=path.mass_stop and stopped == "stopped",
+            silent_days_at_end=silent_days,
         )
     start, end = entry + 1, entry + window_days
     exclusions = find_exclusions(jump_day, end, events, rules)
     if end > path.last_market_day:
-        return JumpOutcome(jump_day, "incomplete", exclusions, entry, end)
+        return JumpOutcome(jump_day, "incomplete", exclusions, late_enough, entry, end)
     crashed_on = crash_day(path, entry, end, crash_fall, rules)
     trapped = find_trapped(path, start, end, rules)
     stopped, silent_days = stop_status(path, start, end, rules)
@@ -75,6 +87,7 @@ def evaluate_jump(
         jump_day=jump_day,
         status="complete",
         exclusions=exclusions,
+        trapped_in_main=late_enough,
         entry_day=entry,
         window_end=end,
         crashed=crashed_on is not None,
@@ -84,6 +97,7 @@ def evaluate_jump(
         trapped_depends_on_low_confidence=trapped.depends_on_low_confidence,
         no_trade_only_run=trapped.no_trade_only_run,
         stopped=stopped,
+        mass_stop=path.mass_stop and stopped == "stopped",
         silent_days_at_end=silent_days,
         exit=exit_gap(path, entry, end, rules),
         # A stock that stops for good stays in the main trapped rate.

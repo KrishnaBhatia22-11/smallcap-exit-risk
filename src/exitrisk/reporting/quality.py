@@ -14,6 +14,7 @@ import polars as pl
 import typer
 
 from exitrisk.clean.build import Overview, build_panel, first_look, read_yearly, years_of
+from exitrisk.clean.identity import JOINED
 from exitrisk.clean.memory import peak_memory_bytes
 from exitrisk.clean.verify import check_panel, manual_check_rows, read_panel
 from exitrisk.config import Definitions, load_definitions
@@ -24,6 +25,7 @@ from exitrisk.ingest.markdown import show, to_markdown
 REPORT_PATH = Path("reports/phase2_data_quality.md")
 CONFIG_PATH = Path("config/data.yaml")
 MANUAL_PATH = Path("reports/phase2_manual_check.csv")
+ENDED = ("stopped", "came_back_later")
 BIG_ACTIONS = ("split", "bonus", "demerger", "rights")
 
 
@@ -144,6 +146,8 @@ def identity_section(built: Built) -> str:
     """Report the links made and list every doubtful one."""
     links = built.overview.links
     doubtful = links.doubtful.sort("reason", "new_first", "new_symbol")
+    made = links.linked.group_by("reason").len("links").sort("reason")
+    joined = links.linked.filter(pl.col("reason") == JOINED).sort("new_first", "new_symbol")
     reasons = doubtful.group_by("reason").len("pairs").sort("reason")
     renamed = built.stocks.filter(pl.col("all_symbols").str.contains(", ")).height
     new_code = built.stocks.filter(pl.col("all_isins").str.contains(", ")).height
@@ -151,6 +155,10 @@ def identity_section(built: Built) -> str:
         [
             f"{links.ids.height:,} pairs of symbol and ISIN became {built.stocks.height:,} stocks. "
             f"{renamed:,} stocks had more than one symbol and {new_code:,} had more than one ISIN.",
+            "Links made:",
+            to_markdown(made),
+            "Companies that came back with a new symbol and a new ISIN, and were joined:",
+            to_markdown(joined.drop("reason")),
             "These pairs look related but do not meet the rule. They were **not** linked:",
             to_markdown(reasons),
             to_markdown(doubtful),
@@ -172,20 +180,30 @@ def type_section(built: Built) -> str:
 
 
 def session_section(built: Built) -> str:
-    """List weekend sessions, short sessions and sessions without companies."""
-    odd = built.overview.calendar.filter(
-        pl.col("weekend") | pl.col("short_session") | ~pl.col("company_session")
-    )
-    return to_markdown(
-        odd.select(
-            "date",
-            pl.col("date").dt.strftime("%A").alias("weekday"),
-            "instruments",
-            "companies",
-            pl.col("turnover_share").round(2).alias("turnover / usual day"),
-            "weekend",
-            "short_session",
-        )
+    """List weekend and short sessions, and the sessions that are not trading days."""
+    overview = built.overview
+    days = overview.calendar
+    odd = days.filter(pl.col("weekend") | pl.col("short_session"))
+    shown = [
+        pl.col("date"),
+        pl.col("date").dt.strftime("%A").alias("weekday"),
+        pl.col("instruments"),
+        pl.col("companies"),
+        pl.col("turnover_share").round(2).alias("turnover / usual day"),
+        pl.col("weekend"),
+        pl.col("short_session"),
+    ]
+    return "\n\n".join(
+        [
+            f"{days.height:,} trading days from {show(days['date'].min())} to "
+            f"{show(days['date'].max())}. On these {odd.height} the session was "
+            "short or on a weekend. Companies traded, so they stay:",
+            to_markdown(odd.select(shown)),
+            "On these dates no company traded, so they are not trading days. "
+            f"{overview.left_out['instruments'].sum():,} source rows, all of funds or other "
+            "instruments, were left out of the panel:",
+            to_markdown(overview.left_out.select(shown)),
+        ]
     )
 
 
@@ -218,7 +236,7 @@ def action_section(config: DataConfig, built: Built) -> str:
             "Splits, bonuses and demergers that stay unclear:",
             to_markdown(unclear),
             "Adjusted actions of companies that still leave a large step. 1 means no step is left:",
-            to_markdown(leftover_steps(config, built)),
+            to_markdown(leftover_steps(built)),
         ]
     )
 
@@ -271,27 +289,13 @@ def break_section(config: DataConfig, built: Built) -> str:
     )
 
 
-def last_trade_section(config: DataConfig, built: Built) -> str:
+def last_trade_section(config: DataConfig, rules: Definitions, built: Built) -> str:
     """Show how long companies are silent before the data ends. This is not a judgement."""
     companies = built.stocks.filter(pl.col("security_type") == "company")
-    silent = pl.col("silent_days_at_end")
-    groups = (
-        companies.with_columns(
-            pl.when(silent == 0)
-            .then(pl.lit("0 (traded on the last day)"))
-            .when(silent <= 5)
-            .then(pl.lit("1 to 5"))
-            .when(silent <= 60)
-            .then(pl.lit("6 to 60"))
-            .otherwise(pl.lit("more than 60"))
-            .alias("silent trading days")
-        )
-        .group_by("silent trading days")
-        .len("companies")
-        .sort("silent trading days")
-    )
+    labels = companies.group_by("stop_label", "mass_stop").len("companies")
+    groups = labels.sort("stop_label", "mass_stop")
     shared = (
-        companies.filter(silent > 60)
+        companies.filter(pl.col("stop_label").is_in(ENDED))
         .sort("symbol")
         .group_by("last_traded_date")
         .agg(pl.len().alias("companies"), pl.col("symbol").str.join(", ").alias("symbols"))
@@ -306,8 +310,14 @@ def last_trade_section(config: DataConfig, built: Built) -> str:
     )
     return "\n\n".join(
         [
+            "How each company's history ends. 'stopped' means at least "
+            f"{rules.outcome.stop_confirm_days} silent trading days up to the end of the data. A "
+            "stop is a mass stop if at least "
+            f"{rules.outcome.mass_stop_companies} companies share the last trade date. These "
+            "labels use the future and must never be a feature.",
             to_markdown(groups),
-            "Dates on which several companies had their last trade:",
+            "Dates on which several companies had their last trade, leaving out those that may "
+            "still trade:",
             to_markdown(shared),
             f"Dates before a gap of more than {config.panel.long_gap_days} trading days:",
             to_markdown(paused),
@@ -348,17 +358,13 @@ def tiny_breaks_that_matter(config: DataConfig, rules: Definitions, built: Built
     return pairs.select("stock_id", "day").unique().height
 
 
-def leftover_steps(config: DataConfig, built: Built) -> pl.DataFrame:
-    """List adjusted splits, bonuses and demergers after which a large step is still left."""
-    size, limit = pl.col("step_left"), config.panel.leftover_ratio
+def leftover_steps(built: Built) -> pl.DataFrame:
+    """List adjusted actions of companies after which a large step is still left."""
     return (
         built.actions.filter(
-            (pl.col("status") == "adjusted")
-            & pl.col("type").is_in(["split", "bonus", "demerger"])
-            & pl.col("stock_id").is_in(company_ids(built))
-            & ((size >= limit) | (size <= 1 / limit))
+            pl.col("leftover_break") & pl.col("stock_id").is_in(company_ids(built))
         )
-        .select("symbol", "effective_date", "type", "factor_change", size.round(3))
+        .select("symbol", "effective_date", "type", "factor_change", pl.col("step_left").round(3))
         .unique()
         .sort("effective_date", "symbol", "type")
     )
@@ -376,10 +382,10 @@ def facts(config: DataConfig, rules: Definitions, built: Built) -> dict[str, int
     other = company_breaks.filter(~tiny(config)).join(
         built.gaps.select("stock_id", "date"), on=["stock_id", "date"], how="semi"
     )
-    silent = companies.filter(pl.col("silent_days_at_end") > 60)
-    shared = silent.group_by("last_traded_date").len("n").sort(["n", "last_traded_date"])
-    top = shared.row(-1, named=True) if shared.height else {"n": 0, "last_traded_date": "[X]"}
-    paused = built.gaps.filter(pl.col("last_traded_date") == top["last_traded_date"]).height
+    stopped = companies.filter(pl.col("stop_label") == "stopped")
+    mass = companies.filter(pl.col("mass_stop"))
+    dates = mass["last_traded_date"].unique().sort()
+    paused = built.gaps.filter(pl.col("last_traded_date").is_in(dates.to_list())).height
     actions = built.actions
     mine = actions.filter(pl.col("stock_id").is_in(company_ids(built)))
     years = {row["year"]: row for row in built.years.to_dicts()}
@@ -391,11 +397,11 @@ def facts(config: DataConfig, rules: Definitions, built: Built) -> dict[str, int
         how="anti",
     )
     return {
-        "silent": silent.height,
+        "stopped": stopped.height,
         "mergers": actions.filter(pl.col("type") == "merger").height,
-        "top_date": str(top["last_traded_date"]),
-        "top_gone": top["n"],
-        "top_paused": paused,
+        "mass_dates": ", ".join(str(day) for day in dates) or "no date",
+        "mass": mass.height,
+        "mass_paused": paused,
         "added_2013": years.get(2013, {}).get("company added rows", 0),
         "added_2012": years.get(2012, {}).get("company added rows", 0),
         "added_2014": years.get(2014, {}).get("company added rows", 0),
@@ -404,13 +410,16 @@ def facts(config: DataConfig, rules: Definitions, built: Built) -> dict[str, int
         "tiny_stocks": company_breaks.filter(tiny(config))["stock_id"].n_unique(),
         "tiny_matter": tiny_breaks_that_matter(config, rules, built),
         "after_gap": other.height,
-        "cut": companies["later_stock_id"].count(),
-        "cut_silent": silent["later_stock_id"].count(),
+        "cut": companies.filter(pl.col("stop_label") == "came_back_later").height,
+        "joined": built.overview.links.linked.filter(pl.col("reason") == JOINED).height,
         "rights": mine.filter(pl.col("type") == "rights").height,
         "big_dividends": big_dividends.select("stock_id", "effective_date").unique().height,
-        "leftover": leftover_steps(config, built).height,
+        "leftover": leftover_steps(built).select("effective_date", "symbol").unique().height,
         "conflicts": actions.filter(pl.col("matched_by") == "conflict").height,
-        "no_company_days": built.overview.calendar.filter(~pl.col("company_session")).height,
+        "no_company_days": built.overview.left_out.height,
+        "odd_days": built.overview.calendar.filter(
+            pl.col("weekend") | pl.col("short_session")
+        ).height,
         "missing_delivery": int(built.delivery["missing"].sum()),
         "restricted": int(
             built.delivery.filter(pl.col("series").is_in(["BE", "BZ"]))["missing"].sum()
@@ -428,27 +437,32 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
     problems = [
         (
             "Silence is not failure, and the data does not say which it is",
-            f"{f['silent']:,} companies made their last trade more than 60 trading days before the "
-            f"end. The reason is not in the data. Only {f['mergers']} merger actions exist, so a "
-            "bank that merged into another looks the same as a company that collapsed.",
+            f"{f['stopped']:,} companies are labelled stopped: at least "
+            f"{rules.outcome.stop_confirm_days} silent trading days up to the end, and no later "
+            "stock of the same company. The reason is not in the data. Only "
+            f"{f['mergers']} merger actions exist, so a bank that merged into another "
+            "looks the same as a company that collapsed.",
             "The stopped-trading rule would count mergers as bad endings. Rates could be too high.",
         ),
         (
             "Some companies are cut in two",
-            f"{f['cut']} companies are followed later by a new stock with the same company code. "
-            f"{f['cut_silent']} of them are among the {f['silent']:,} silent companies above. "
-            "They changed symbol and ISIN together, or came back after more than "
-            f"{rules.identity.max_gap_calendar_days} calendar days, so the approved rule does not "
-            "link them. The same code is strong evidence of the same company, not proof.",
-            "The first half looks like a stock that stopped trading. Rates could be too high. The "
-            "second half must build up its history again.",
+            f"{f['joined']} companies that changed symbol and ISIN together were joined. "
+            f"{f['cut']} others are followed by a new stock with the same company code, but do not "
+            "meet the rule, mostly because the gap is longer than "
+            f"{rules.identity.max_gap_calendar_days} calendar days. They are labelled "
+            "'came_back_later', not 'stopped'. The same code is strong evidence of the same "
+            "company, not proof.",
+            "The second half must build up its history again. Holders of the first half "
+            "still could not sell during the gap.",
         ),
         (
             "Many companies vanish on the same day",
-            f"On {f['top_date']}, {f['top_gone']} companies had their last trade and "
-            f"{f['top_paused']} more began a long gap. So many on one day points to a change in "
-            "the market or in the source, not to separate failures. The cause is not proven.",
-            "They could be counted as holders who could not sell. Rates could be too high.",
+            f"{f['mass']} companies are labelled as a mass stop, with their last trade on "
+            f"{f['mass_dates']}. {f['mass_paused']} more began a long gap then. So many on one day "
+            "points to a change in the market or in the source, not to separate failures. The "
+            "cause is not proven.",
+            "They could be counted as holders who could not sell. Stopped results are therefore "
+            "shown with and without them.",
         ),
         (
             "Small companies have many missing days from April 2013 to early 2014",
@@ -456,7 +470,8 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
             f"{f['added_2012']:,} in 2012 and {f['added_2014']:,} in 2014. The data does not say "
             "if these stocks did not trade or if the source left rows out.",
             "Days that look impossible to sell on may only be missing. Trapped cases in this "
-            "period could be too high.",
+            "period could be too high, so the main trapped results start on "
+            f"{rules.periods.trapped_main_from}.",
         ),
         (
             "Series BZ is missing before July 2014",
@@ -475,19 +490,22 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
         ),
         (
             "An adjustment can be made and still be wrong",
-            f"{f['leftover']} adjusted splits, bonuses or demergers still leave a step of "
-            f"{config.panel.leftover_ratio} times or more. 'Adjusted' only means that the "
-            "publisher applied the filed ratio. They are listed under Corporate actions.",
-            "Steps of 1.5 times are caught as price breaks. Smaller ones are not, and would look "
+            f"After {f['leftover']} adjusted actions of companies the opening step is still above "
+            f"{rules.price_break.leftover_ratio} times, or below 1 divided by it. "
+            "'Adjusted' only means that the publisher applied the filed ratio. They "
+            "are listed under Corporate actions.",
+            "All of these now count as price breaks. Smaller steps are not caught and would look "
             "like real moves.",
         ),
         (
             "Price limits after a large dividend",
             f"On {f['big_dividends']} company ex-dates a dividend moved the price by more than 5%. "
-            "The approved rule marks the limit unknown only for splits, bonuses, demergers and "
-            "rights issues.",
-            "The exchange's previous close is the old price there, so a normal day could look "
-            "locked.",
+            "The exchange's previous close is still the old price there, so a normal day could "
+            "look locked.",
+            "Little now: the limit is unknown on a day with dividends of "
+            f"{rules.price_limit.unknown_dividend_fraction:.0%} or more of the last raw close, and "
+            "when the amount is missing. Dividends that are not in the actions file are not "
+            "caught.",
         ),
         (
             "Delivery data is missing for whole series, not at random",
@@ -497,10 +515,11 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
         ),
         (
             "Some sessions are not normal days",
-            f"In {f['no_company_days']} session(s) no company traded at all. Others were short or "
-            "on a weekend. They stay in the calendar.",
-            "Each one uses up a day of a 60-day window. A session without companies adds a "
-            "no-trade row for every company.",
+            f"{f['odd_days']} trading days were short or on a weekend. They stay in the calendar. "
+            f"In {f['no_company_days']} session(s) no company traded at all, so that date is not a "
+            "trading day.",
+            "Each short day uses up a day of a 60-day window. Stocks that skip it get a no-trade "
+            "row.",
         ),
         (
             "Most price breaks are tiny prices, and do no harm",
@@ -537,7 +556,6 @@ def build_report(
     summary = checks.group_by("check", maintain_order=True).agg(pl.col("problems").sum())
     delivery, weekly = small_tables(built)
     lists = int(built.years["rows without a valid top-500 list"].sum())
-    calendar = built.overview.calendar
     bad = {name: int(built.odd_prices[name].sum()) for name in built.odd_prices.columns[1:]}
     sections: list[tuple[str, str]] = [
         ("Problems found, worst first", problem_list(config, rules, built)),
@@ -551,12 +569,7 @@ def build_report(
         ("Raw against adjusted prices", raw_section(config, raw_dir)),
         ("Stock identity", identity_section(built)),
         ("Kinds of security", type_section(built)),
-        (
-            "Calendar",
-            f"{calendar.height:,} sessions from {show(calendar['date'].min())} to "
-            f"{show(calendar['date'].max())}. These are unusual. None was removed.\n\n"
-            + session_section(built),
-        ),
+        ("Calendar", session_section(built)),
         ("Corporate actions", action_section(config, built)),
         ("Price breaks", break_section(config, built)),
         (
@@ -565,7 +578,7 @@ def build_report(
             "it has fewer than 500 companies.",
         ),
         ("Delivery", "Missing values stay empty.\n\n" + delivery),
-        ("Last trade", last_trade_section(config, built)),
+        ("Last trade", last_trade_section(config, rules, built)),
         (
             "Weekly trading and long gaps",
             f"A weekly trader here has at least {config.profile.weekly_min_weeks} gaps of 5 to 9 "
@@ -610,7 +623,7 @@ def panel(
     start = clock()
     build_panel(config, rules, raw_dir, out_dir)
     seconds, peak = clock() - start, peak_memory_bytes()
-    checks = check_panel(config, raw_dir, out_dir)
+    checks = check_panel(config, rules, raw_dir, out_dir)
     failed = checks.filter(pl.col("problems") > 0)
     if failed.height:
         typer.echo(to_markdown(failed))

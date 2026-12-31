@@ -1,15 +1,17 @@
 """Calendar, no-trade days, security type, identity, price breaks and ex-dates."""
 
-from datetime import date
+import random
+from datetime import date, timedelta
 
 import polars as pl
 import pytest
 
 from exitrisk.clean.actions import effective_days, limit_unknown_days
-from exitrisk.clean.breaks import price_steps
-from exitrisk.clean.calendar import fill_no_trade_days, trading_calendar
-from exitrisk.clean.identity import identity_segments, link_identities
+from exitrisk.clean.breaks import leftover_breaks, price_steps
+from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
+from exitrisk.clean.identity import IdentityLinks, identity_segments, link_identities
 from exitrisk.clean.security import security_type
+from exitrisk.clean.stops import stop_labels
 from exitrisk.config import load_definitions
 from tests.helpers import price_rows, weekdays
 
@@ -30,6 +32,18 @@ def test_calendar_is_every_date_any_stock_traded() -> None:
     calendar = trading_calendar(rows)
     assert calendar["date"].to_list() == [days[0], days[1], days[3]]  # Nobody traded on day 2.
     assert calendar["day"].to_list() == [0, 1, 2]
+
+
+def test_a_trading_day_needs_at_least_one_company_trade() -> None:
+    days = weekdays(3)
+    rows = pl.DataFrame(
+        {
+            "date": [days[0], days[0], days[1], days[2]],
+            "isin": ["INE000A01011", "INF000A01011", "INF000A01011", "INE000A01011"],
+        }
+    )
+    kept = on_trading_days(rows, RULES)
+    assert kept["date"].to_list() == [days[0], days[0], days[2]]  # Only a fund traded on day 1.
 
 
 def test_no_trade_days_are_added_only_between_first_and_last_row() -> None:
@@ -90,8 +104,26 @@ def segments(*rows: tuple[str, str, date, date]) -> pl.DataFrame:
     return pl.DataFrame(rows, schema=["symbol", "isin", "first", "last"], orient="row")
 
 
+def every_day(table: pl.DataFrame) -> pl.DataFrame:
+    """Trade dates for made-up stretches: every calendar day from first to last."""
+    found = [
+        (isin, first + timedelta(days=step))
+        for _, isin, first, last in table.iter_rows()
+        for step in range((last - first).days + 1)
+    ]
+    return pl.DataFrame(found, schema={"isin": pl.String, "date": pl.Date}, orient="row")
+
+
+def link(table: pl.DataFrame) -> IdentityLinks:
+    return link_identities(table, RULES, every_day(table))
+
+
+def link_rows(rows: pl.DataFrame) -> IdentityLinks:
+    return link_identities(identity_segments(rows), RULES, rows.select("isin", "date"))
+
+
 def ids(table: pl.DataFrame) -> dict[tuple[str, str], str]:
-    links = link_identities(table, RULES)
+    links = link(table)
     return {(s, i): k for s, i, k in links.ids.select("symbol", "isin", "stock_id").iter_rows()}
 
 
@@ -125,7 +157,7 @@ def test_reused_symbol_does_not_merge_two_companies() -> None:
         ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
         ("AAA", "INE222B01011", date(2020, 7, 10), date(2021, 1, 1)),
     )
-    links = link_identities(table, RULES)
+    links = link(table)
     assert links.ids["stock_id"].n_unique() == 2
     assert links.doubtful["reason"].to_list() == ["same symbol, different company code"]
 
@@ -135,7 +167,7 @@ def test_company_code_is_seven_characters_long() -> None:
         ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
         ("AAA", "INE111B01011", date(2020, 7, 2), date(2021, 1, 1)),  # Only the 7th differs.
     )
-    assert link_identities(table, RULES).ids["stock_id"].n_unique() == 2
+    assert link(table).ids["stock_id"].n_unique() == 2
 
 
 def test_isin_that_already_traded_elsewhere_is_never_linked() -> None:
@@ -145,7 +177,7 @@ def test_isin_that_already_traded_elsewhere_is_never_linked() -> None:
         ("BBB", "INE111A01029", date(2020, 3, 1), date(2020, 7, 1)),
         ("AAA", "INE111A01029", date(2020, 7, 2), date(2021, 1, 1)),
     )
-    links = link_identities(table, RULES)
+    links = link(table)
     assert links.ids["stock_id"].n_unique() == 2
     assert "new ISIN already traded before" in links.doubtful["reason"].to_list()
 
@@ -155,7 +187,7 @@ def test_different_kind_of_security_is_never_linked() -> None:
         ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
         ("AAA", "INE111A20011", date(2020, 7, 2), date(2020, 7, 20)),
     )
-    links = link_identities(table, RULES)
+    links = link(table)
     assert links.ids["stock_id"].n_unique() == 2
     assert links.doubtful["reason"].to_list() == ["same symbol, different kind of security"]
 
@@ -177,7 +209,7 @@ def test_a_later_stray_row_never_changes_an_earlier_link() -> None:
         ("AAA", new, days[101:190]), ("AAA", old, days[190:191]), ("AAA", new, days[191:])
     )
     for rows in (past, pl.concat([past, later])):
-        ids = link_identities(identity_segments(rows), RULES).ids
+        ids = link_rows(rows).ids
         assert set(ids["stock_id"]) == {old}
 
 
@@ -193,10 +225,10 @@ def test_deleting_the_future_never_changes_an_identity() -> None:
         ("AAA", b1, days[31:60]),
         ("AAA", a1, days[30:31]),
     )
-    full = link_identities(identity_segments(rows), RULES).ids
+    full = link_rows(rows).ids
     for cut in range(5, 60):
         part = rows.filter(pl.col("date") <= days[cut])
-        ids = link_identities(identity_segments(part), RULES).ids
+        ids = link_rows(part).ids
         joined = ids.join(full, on=["symbol", "isin"], suffix="_full")
         assert joined.height == ids.height
         assert joined.filter(pl.col("stock_id") != pl.col("stock_id_full")).is_empty(), cut
@@ -224,14 +256,186 @@ def test_chain_of_split_then_rename_is_one_stock() -> None:
     assert set(found.values()) == {"INE111A01011"}
 
 
-def test_symbol_and_isin_changing_together_is_doubtful_not_linked() -> None:
-    table = segments(
-        ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
-        ("ZZZ", "INE111A01029", date(2020, 7, 2), date(2021, 1, 1)),
+JOINED = "same company code, new symbol and ISIN"
+OLD = ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1))
+
+
+@pytest.mark.parametrize(
+    ("first", "joined"), [(date(2020, 7, 31), True), (date(2020, 8, 1), False)]
+)
+def test_new_symbol_and_isin_join_up_to_30_calendar_days(first: date, joined: bool) -> None:
+    links = link(segments(OLD, ("ZZZ", "INE111A01029", first, date(2021, 1, 1))))
+    assert (links.ids["stock_id"].n_unique() == 1) is joined
+    assert links.linked["reason"].to_list() == ([JOINED] if joined else [])
+    long_gap = ["same company code, new symbol and ISIN, gap too long"]
+    assert links.doubtful["reason"].to_list() == ([] if joined else long_gap)
+
+
+@pytest.mark.parametrize(
+    "isin",
+    [
+        "INE222B01011",  # Another company code.
+        "INE111A20011",  # Same code, but a rights entitlement.
+    ],
+)
+def test_new_symbol_and_isin_need_the_same_company_and_kind(isin: str) -> None:
+    links = link(segments(OLD, ("ZZZ", isin, date(2020, 7, 2), date(2021, 1, 1))))
+    assert links.ids["stock_id"].n_unique() == 2
+    assert links.linked.is_empty()
+
+
+def test_funds_of_one_fund_house_are_never_joined() -> None:
+    # In a fund's ISIN these characters name the fund house, not one fund.
+    links = link(
+        segments(
+            ("F1", "INF111A01011", date(2020, 1, 1), date(2020, 7, 1)),
+            ("F2", "INF111A01029", date(2020, 7, 2), date(2021, 1, 1)),
+        )
     )
-    links = link_identities(table, RULES)
     assert links.ids["stock_id"].n_unique() == 2
     assert links.doubtful["reason"].to_list() == ["symbol and ISIN changed together"]
+
+
+def test_two_fitting_old_stocks_are_doubtful() -> None:
+    links = link(
+        segments(
+            OLD,
+            ("BBB", "INE111A01029", date(2020, 1, 1), date(2020, 6, 25)),
+            ("ZZZ", "INE111A01037", date(2020, 7, 2), date(2021, 1, 1)),
+        )
+    )
+    assert links.ids["stock_id"].n_unique() == 3
+    assert links.doubtful["reason"].to_list() == ["more than one old stock fits"] * 2
+
+
+def test_two_new_stocks_on_one_day_are_doubtful() -> None:
+    links = link(
+        segments(
+            OLD,
+            ("YYY", "INE111A01029", date(2020, 7, 2), date(2021, 1, 1)),
+            ("ZZZ", "INE111A01037", date(2020, 7, 2), date(2021, 1, 1)),
+        )
+    )
+    assert links.ids["stock_id"].n_unique() == 3
+    assert links.doubtful["reason"].to_list() == ["more than one new stock fits"] * 2
+
+
+def test_an_old_stock_that_still_trades_is_never_joined() -> None:
+    links = link(segments(OLD, ("ZZZ", "INE111A01029", date(2020, 7, 1), date(2021, 1, 1))))
+    assert links.ids["stock_id"].n_unique() == 2
+
+
+def test_isin_that_traded_before_is_not_joined_when_it_returns() -> None:
+    links = link(
+        segments(
+            ("QQQ", "INE111A01029", date(2019, 1, 1), date(2019, 2, 1)),
+            ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
+            ("ZZZ", "INE111A01029", date(2020, 7, 2), date(2021, 1, 1)),
+        )
+    )
+    assert links.ids["stock_id"].n_unique() == 2
+
+
+def test_join_after_an_earlier_rename_and_split_keeps_the_first_isin() -> None:
+    found = ids(
+        segments(
+            OLD,
+            ("AAA", "INE111A01029", date(2020, 7, 2), date(2020, 9, 1)),
+            ("BBB", "INE111A01029", date(2020, 9, 2), date(2020, 12, 1)),
+            ("ZZZ", "INE111A01037", date(2020, 12, 5), date(2021, 6, 1)),
+        )
+    )
+    assert set(found.values()) == {"INE111A01011"}
+
+
+def test_join_uses_the_last_trade_before_the_new_isin_not_a_later_one() -> None:
+    # On day 12 the old stock has been silent for two days. That it trades again on day 20 is not
+    # known yet, so the answer on day 12 must be the same with and without that row.
+    days = weekdays(30)
+    old, new = "INE111A01011", "INE111A01029"
+    past = identity_rows(("AAA", old, days[:10]), ("ZZZ", new, days[12:15]))
+    later = identity_rows(("AAA", old, days[20:21]))
+    for rows in (past, pl.concat([past, later])):
+        assert set(link_rows(rows).ids["stock_id"]) == {old}
+
+
+def test_missing_trade_dates_are_an_error_when_they_matter() -> None:
+    table = segments(OLD, ("ZZZ", "INE111A01029", date(2020, 3, 1), date(2021, 1, 1)))
+    with pytest.raises(ValueError, match="trade dates"):
+        link_identities(table, RULES)
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_deleting_the_future_never_changes_a_join(seed: int) -> None:
+    source, days = random.Random(seed), weekdays(120)
+    parts = []
+    for company in ("INE111A", "INE222B", "INE333C", "INE444D"):
+        for number in range(6):
+            isin, start = f"{company}010{number}1", source.randrange(110)
+            for _ in range(source.choice([1, 2])):
+                end = start + source.randrange(1, 40)
+                symbol = source.choice("PQRSTUV") + company[3]
+                chosen = [day for day in days[start:end] if source.random() < 0.8]
+                if chosen:
+                    parts.append((symbol, isin, chosen))
+                start = end + source.randrange(0, 20)
+    rows = identity_rows(*parts).unique(["symbol", "date"], keep="first", maintain_order=True)
+    full = link_rows(rows).ids
+    joins = 0
+    for cut in range(5, 120):
+        found = link_rows(rows.filter(pl.col("date") <= days[cut]))
+        joins += JOINED in found.linked["reason"].to_list()
+        both = found.ids.join(full, on=["symbol", "isin"], suffix="_full")
+        assert both.height == found.ids.height
+        assert both.filter(pl.col("stock_id") != pl.col("stock_id_full")).is_empty(), cut
+    assert joins, "the made-up data must contain joins, or this test proves nothing"
+
+
+# --- Stops ---------------------------------------------------------------------------------------
+
+
+def stops(*stocks: tuple[str, date, int, str | None], kind: str = "company") -> dict[str, object]:
+    table = pl.DataFrame(
+        stocks,
+        schema={
+            "stock_id": pl.String,
+            "last_traded_date": pl.Date,
+            "silent_days_at_end": pl.Int64,
+            "later_stock_id": pl.String,
+        },
+        orient="row",
+    ).with_columns(security_type=pl.lit(kind))
+    found = stop_labels(table, RULES)
+    return {name: (a, b) for name, a, b in found[["stock_id", "stop_label", "mass_stop"]].rows()}
+
+
+def test_stop_labels() -> None:
+    day = date(2020, 1, 1)
+    assert stops(
+        ("A", day, 0, None), ("B", day, 59, None), ("C", day, 60, None), ("D", day, 60, "X")
+    ) == {
+        "A": ("trading", False),
+        "B": ("stop_unconfirmed", False),
+        "C": ("stopped", False),
+        "D": ("came_back_later", False),
+    }
+
+
+@pytest.mark.parametrize(("count", "mass"), [(9, False), (10, True)])
+def test_mass_stop_needs_10_companies_with_the_same_last_trade_date(count: int, mass: bool) -> None:
+    same = [(f"S{number}", date(2020, 1, 1), 100, None) for number in range(count)]
+    found = stops(*same, ("OTHER", date(2020, 1, 2), 99, None))
+    assert found["S0"] == ("stopped", mass)
+    assert found["OTHER"] == ("stopped", False)
+
+
+def test_mass_stop_is_only_for_confirmed_stops_of_companies() -> None:
+    recent = [(f"S{number}", date(2020, 1, 1), 5, None) for number in range(20)]
+    assert stops(*recent)["S0"] == ("stop_unconfirmed", False)
+    returned = [(f"S{number}", date(2020, 1, 1), 100, "X") for number in range(20)]
+    assert stops(*returned)["S0"] == ("came_back_later", False)
+    funds = [(f"S{number}", date(2020, 1, 1), 100, None) for number in range(20)]
+    assert stops(*funds, kind="fund")["S0"] == ("stopped", False)
 
 
 # --- Price breaks --------------------------------------------------------------------------------
@@ -263,6 +467,27 @@ def test_adjusted_bonus_is_not_a_price_break_but_an_unadjusted_one_is() -> None:
 
 def test_small_dividend_adjustment_does_not_explain_a_big_break() -> None:
     assert breaks([100.0, 200.0], [100.0, 200.0], [0.99, 1.0]) == [False, True]
+
+
+@pytest.mark.parametrize(
+    ("step", "status", "expected"),
+    [
+        (1.26, "adjusted", True),
+        (1.25, "adjusted", False),  # The rule says above 1.25.
+        (0.79, "adjusted", True),
+        (0.80, "adjusted", False),
+        (1.40, "not_adjusted", False),
+        (1.40, "unclear", False),
+        (None, "adjusted", False),
+    ],
+)
+def test_adjusted_action_with_a_large_step_left_is_a_break(
+    step: float | None, status: str, expected: bool
+) -> None:
+    table = pl.DataFrame(
+        {"step_left": [step], "status": [status]}, schema_overrides={"step_left": pl.Float64}
+    )
+    assert leftover_breaks(table, RULES)["leftover_break"].to_list() == [expected]
 
 
 def test_steps_never_compare_two_different_stocks() -> None:
@@ -324,5 +549,27 @@ def test_limit_is_unknown_on_four_kinds_of_ex_date(kind: str, unknown: bool) -> 
     actions = pl.DataFrame(
         {"stock_id": [rows["stock_id"][0]], "ex_date": [days[1]], "type": [kind]}
     )
-    found = limit_unknown_days(effective_days(actions, rows), RULES)
-    assert found["date"].to_list() == ([days[1]] if unknown else [])
+    dated = effective_days(actions, rows).with_columns(cash_amount=0.1, last_raw_close=10.0)
+    assert limit_unknown_days(dated, RULES)["date"].to_list() == ([days[1]] if unknown else [])
+
+
+def unknown_after(*cash: float | None) -> bool:
+    day = date(2020, 1, 1)
+    actions = pl.DataFrame(
+        {
+            "stock_id": ["A"] * len(cash),
+            "type": ["dividend"] * len(cash),
+            "effective_date": [day] * len(cash),
+            "cash_amount": cash,
+            "last_raw_close": [100.0] * len(cash),
+        },
+        schema_overrides={"cash_amount": pl.Float64},
+    )
+    return limit_unknown_days(actions, RULES).height == 1
+
+
+def test_limit_is_unknown_from_a_dividend_of_2_percent() -> None:
+    assert unknown_after(2.0) is True
+    assert unknown_after(1.99) is False
+    assert unknown_after(1.0, 1.0) is True  # Two dividends on one day add up.
+    assert unknown_after(None) is True  # The amount is not in the notice, so we cannot rule it out.

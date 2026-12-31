@@ -33,6 +33,9 @@ MARKET, FUND, BROKEN = "INE999Z01011", "INF666F01011", "INE777G01011"
 CUT_OLD, CUT_NEW = "INE888H01011", "INE888H01029"
 PARTED, KEPT = "INE121J01011", "INE131K01011"
 REAL_DVR = "INE224E01036"
+JOINED_OLD, JOINED_NEW = "INE242L01011", "INE242L01029"
+LEFTOVER = "INE353M01011"
+SUNDAY = date(2012, 11, 11)  # Only a fund traded.
 
 Row = tuple[date, str, str, float, float]
 
@@ -61,6 +64,11 @@ def source_rows() -> list[Row]:
         *stock("SPL", SPLIT_OLD, range(120), 100.0, 0.1),
         *stock("SPL", SPLIT_NEW, range(120, end), 10.0),
         *[r for n, r in enumerate(stock("FND", FUND, range(end), 30.0)) if n not in gap],
+        (SUNDAY, "FND", FUND, 31.0, 1.0),
+        *stock("JOI", JOINED_OLD, range(60), 30.0),
+        *stock("JOINEW", JOINED_NEW, range(65, end), 30.0),
+        *stock("LEFT", LEFTOVER, range(100), 100.0, 0.5),
+        *stock("LEFT", LEFTOVER, range(100, end), 65.0),
         *stock("BRK", BROKEN, range(80), 10.0),
         *stock("BRK", BROKEN, range(80, 300), 100.0),
     ]
@@ -103,6 +111,8 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
             ("DEMA", PARTED, DAYS[100], "demerger", None, None, None, None, None),
             ("OTHER", REUSE_1, DAYS[55], "merger", None, None, None, None, None),
             ("NOBODY", "INE000X01011", DAYS[10], "dividend", None, None, 1.0, None, None),
+            ("MKT", MARKET, DAYS[20], "dividend", None, None, 1.0, None, None),  # 2% of 50.
+            ("MKT", MARKET, DAYS[30], "dividend", None, None, 0.9, None, None),
         ],
         schema={
             "symbol": pl.String,
@@ -141,6 +151,7 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     demergers = pl.DataFrame(
         [
             (PARTED, "DEMA", DAYS[100], 0.7, "adjusted"),
+            (LEFTOVER, "LEFT", DAYS[100], 0.5, "adjusted"),
             (KEPT, "DEMB", DAYS[110], 0.9, "skipped"),  # Only this file knows about it.
         ],
         orient="row",
@@ -178,7 +189,7 @@ def test_one_row_per_stock_and_day(panel: pl.DataFrame) -> None:
 
 def test_traded_rows_equal_the_source_rows(panel: pl.DataFrame) -> None:
     traded = panel.filter(pl.col("traded"))
-    source = [(d, s, i, p) for d, s, i, p, _ in source_rows()]
+    source = [(d, s, i, p) for d, s, i, p, _ in source_rows() if d != SUNDAY]
     assert sorted(traded.select("date", "symbol", "isin", "close").iter_rows()) == sorted(source)
 
 
@@ -244,6 +255,8 @@ def test_limit_is_unknown_on_ex_dates_and_moves_to_the_next_trade(panel: pl.Data
     # The rights issue of the renamed stock fell on day 150, when it did not trade.
     assert sorted(unknown) == sorted(
         [
+            (MARKET, DAYS[20]),
+            (LEFTOVER, DAYS[100]),
             (BONUS, DAYS[100]),
             (PARTED, DAYS[100]),
             (KEPT, DAYS[110]),
@@ -260,6 +273,8 @@ def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
         (KEPT, DAYS[110], "unadjusted_demerger"),
         (RENAME, DAYS[151], "rights"),
         (REUSE_1, DAYS[55], "merger"),  # After the last trade on day 49, so it must be kept.
+        (LEFTOVER, DAYS[100], "adjusted_demerger"),
+        (LEFTOVER, DAYS[100], "price_break"),
         (BROKEN, DAYS[80], "price_break"),
     ]
 
@@ -275,6 +290,8 @@ def test_actions_are_marked_and_unmatched_ones_are_kept(built: Path) -> None:
         "DEMB": ("isin", "not_adjusted"),
         "OTHER": ("isin_outside_history", "not_adjusted"),
         "NOBODY": ("unmatched", "unclear"),
+        "MKT": ("isin", "not_adjusted"),
+        "LEFT": ("isin", "adjusted"),
     }
 
 
@@ -302,11 +319,11 @@ def test_building_twice_gives_identical_files(built: Path, raw_dir: Path, tmp_pa
 def test_checks_pass_on_a_good_panel_and_fail_on_a_damaged_one(
     built: Path, raw_dir: Path, tmp_path: Path
 ) -> None:
-    assert check_panel(CONFIG, raw_dir, built)["problems"].sum() == 0
+    assert check_panel(CONFIG, RULES, raw_dir, built)["problems"].sum() == 0
     build_panel(CONFIG, RULES, raw_dir, tmp_path)
     target = tmp_path / "panel" / "panel_2013.parquet"
     pl.read_parquet(target)[1:].write_parquet(target)
-    assert check_panel(CONFIG, raw_dir, tmp_path)["problems"].sum() > 0
+    assert check_panel(CONFIG, RULES, raw_dir, tmp_path)["problems"].sum() > 0
 
 
 def test_manual_check_rows_are_repeatable_companies_with_empty_columns(built: Path) -> None:
@@ -450,14 +467,16 @@ def test_report_counts_the_data_and_never_overwrites_the_owners_notes(
     built: Path, raw_dir: Path, tmp_path: Path
 ) -> None:
     result = gather(CONFIG, RULES, raw_dir, built)
-    assert result.years["real trades"].sum() == len(source_rows())
+    assert result.years["real trades"].sum() == len(source_rows()) - 1  # Without the Sunday.
     assert result.breaks["stock_id"].to_list() == [BROKEN]
     assert result.breaks["last_close"].to_list() == [10.0]
     report = build_report(
-        CONFIG, RULES, result, check_panel(CONFIG, raw_dir, built), raw_dir, "none"
+        CONFIG, RULES, result, check_panel(CONFIG, RULES, raw_dir, built), raw_dir, "none"
     )
     assert "not measured: [X]" in report  # There is no raw file in the fake download.
     assert "| 2012 |" in report
+    assert "{" not in report  # Every number was really filled in.
+    assert "| 2012-11-11 | Sunday | 1 | 0 |" in report  # Left out, but never silently.
     path = tmp_path / "check.csv"
     rows = manual_check_rows(CONFIG, built)
     assert write_manual_check(rows, path).startswith("wrote")
@@ -469,8 +488,8 @@ def test_report_counts_the_data_and_never_overwrites_the_owners_notes(
 
 
 def test_identities_do_not_depend_on_reading_the_data_year_by_year(raw_dir: Path) -> None:
-    whole = pl.concat([rows for _, rows in read_prices(CONFIG, raw_dir)])
-    expected = link_identities(identity_segments(whole), RULES)
+    whole = pl.concat([rows for _, rows in read_prices(CONFIG, RULES, raw_dir)])
+    expected = link_identities(identity_segments(whole), RULES, whole.select("isin", "date"))
     overview = first_look(CONFIG, RULES, raw_dir)
     assert overview.segments.height == identity_segments(whole).height
     assert overview.links.ids.equals(expected.ids)
@@ -494,8 +513,8 @@ def test_check_finds_a_wrong_carried_price(built: Path, raw_dir: Path) -> None:
     spans = pl.read_parquet(built / "stocks.parquet")
     source = read_yearly(CONFIG, raw_dir, "prices_adjusted", 2012)
     name = "added rows with a wrong carried price"
-    assert check_year(source, year, spans)[name] == 0
-    assert check_year(source, wrong, spans)[name] == 1
+    assert check_year(source, year, spans, RULES)[name] == 0
+    assert check_year(source, wrong, spans, RULES)[name] == 1
 
 
 def test_actions_on_one_day_are_checked_together() -> None:
@@ -547,3 +566,41 @@ def test_the_step_left_after_an_adjustment_is_kept(built: Path) -> None:
     assert left["BON"] == pytest.approx(1.0)
     assert left["DEMA"] == pytest.approx(1.0)
     assert left["NOBODY"] is None
+
+
+# --- Rules of definitions 1.0.0-rc3 ---
+
+
+def test_a_session_without_companies_is_left_out_and_reported(
+    built: Path, panel: pl.DataFrame, raw_dir: Path
+) -> None:
+    calendar = pl.read_parquet(built / "calendar.parquet")
+    assert calendar["date"].to_list() == DAYS
+    assert calendar["day"].to_list() == list(range(len(DAYS)))
+    assert SUNDAY not in panel["date"].to_list()
+    left_out = first_look(CONFIG, RULES, raw_dir).left_out
+    assert left_out.select("date", "instruments", "companies").rows() == [(SUNDAY, 1, 0)]
+
+
+def test_checks_notice_a_company_day_missing_from_the_panel(built: Path, raw_dir: Path) -> None:
+    year = pl.read_parquet(built / "panel" / "panel_2012.parquet")
+    spans = pl.read_parquet(built / "stocks.parquet")
+    source = read_yearly(CONFIG, raw_dir, "prices_adjusted", 2012)
+    missing = check_year(source, year.filter(pl.col("date") != DAYS[10]), spans, RULES)
+    assert missing["source rows missing from the panel"] > 0
+
+
+def test_new_symbol_and_isin_of_one_company_become_one_stock(panel: pl.DataFrame) -> None:
+    joined = one(panel, JOINED_OLD)
+    assert joined["isin"].unique().sort().to_list() == [JOINED_OLD, JOINED_NEW]
+    assert joined.filter(~pl.col("traded"))["date"].to_list() == DAYS[60:65]
+    assert one(panel, JOINED_NEW).is_empty()
+
+
+def test_stocks_hold_the_stop_labels(built: Path) -> None:
+    stocks = pl.read_parquet(built / "stocks.parquet")
+    labels = dict(stocks.select("stock_id", "stop_label").iter_rows())
+    assert labels[MARKET] == "trading"
+    assert labels[BROKEN] == "stopped"
+    assert labels[CUT_OLD] == "came_back_later"
+    assert not stocks["mass_stop"].any()

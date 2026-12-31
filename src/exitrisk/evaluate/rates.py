@@ -20,13 +20,19 @@ KEEPS_PRICE_BREAKS = ("with_price_breaks", "with_all_excluded")
 
 @dataclass(frozen=True)
 class RateTable:
-    """Counts and rates for one group of jumps. A rate is None when nothing can be divided."""
+    """Counts and rates for one group of jumps. A rate is None when nothing can be divided.
+
+    Trapped, silent, weekly and exit gap results cover the main years only, from
+    `periods.trapped_main_from`. Those ending in `_earlier` cover the years before. Everything else
+    covers every year.
+    """
 
     version: str
     jumps: int
     dropped_period_end: int
     not_enterable: int
     not_enterable_and_stopped: int
+    not_enterable_and_mass_stopped: int
     incomplete: int
     excluded_corporate_action: int
     excluded_price_break: int
@@ -38,7 +44,10 @@ class RateTable:
     overlapping_windows: int
     crashed: int
     stopped: int
+    mass_stopped: int
+    came_back_later: int
     stop_unconfirmed: int
+    trapped_main_jumps: int
     trapped: int
     trapped_from_silent_tail: int
     trapped_from_low_confidence: int
@@ -48,16 +57,54 @@ class RateTable:
     no_exit: int
     median_exit_gap: float | None
     worst_exit_gap: float | None
+    trapped_earlier_jumps: int
+    trapped_earlier: int
+    exited_earlier: int
+    no_exit_earlier: int
+    median_exit_gap_earlier: float | None
     crash_rate: float | None
     crash_rate_if_stopped_crash: float | None
+    crash_rate_if_stopped_crash_without_mass_stops: float | None
+    stopped_rate: float | None
+    stopped_rate_without_mass_stops: float | None
     trapped_rate: float | None
     trapped_rate_with_weekly: float | None
     trapped_rate_leaving_out_silent: float | None
+    trapped_rate_earlier: float | None
+    trapped_rate_earlier_with_weekly: float | None
 
 
 def share(part: int, whole: int) -> float | None:
     """Divide, or say 'unknown' when there is nothing to divide by."""
     return part / whole if whole else None
+
+
+def exit_gaps(outcomes: Sequence[JumpOutcome]) -> list[float]:
+    """The exit gaps of the jumps in which the holder could sell."""
+    return [
+        item.exit.gap for item in outcomes if item.exit is not None and item.exit.gap is not None
+    ]
+
+
+def no_exits(outcomes: Sequence[JumpOutcome]) -> int:
+    """Count the jumps in which the holder wanted to sell and could not."""
+    return sum(item.exit is not None and item.exit.status == "no_exit" for item in outcomes)
+
+
+def trapped_share(outcomes: Sequence[JumpOutcome]) -> float | None:
+    """The share of these jumps that were trapped."""
+    return share(sum(bool(item.trapped) for item in outcomes), len(outcomes))
+
+
+def crash_or_stop_share(outcomes: Sequence[JumpOutcome]) -> float | None:
+    """The crash rate if every stopped stock counted as a crash."""
+    bad = sum(bool(item.crashed) or item.stopped == "stopped" for item in outcomes)
+    return share(bad, len(outcomes))
+
+
+def stopped_share(outcomes: Sequence[JumpOutcome]) -> float | None:
+    """The share of these jumps whose stock stopped trading."""
+    return share(sum(item.stopped == "stopped" for item in outcomes), len(outcomes))
 
 
 def left_out_reason(outcome: JumpOutcome, usable: bool, version: str) -> str | None:
@@ -100,9 +147,13 @@ def summarise(
         if can_use and item.status == "complete"
     ]
     overlap_flags = [False] * len(outcomes) if overlaps is None else overlaps
-    gaps = [item.exit.gap for item in kept if item.exit is not None and item.exit.gap is not None]
-    daily = [outcome for outcome in kept if not outcome.weekly]
-    not_silent = [outcome for outcome in kept if not outcome.weekly_or_silent]
+    main = [outcome for outcome in kept if outcome.trapped_in_main]
+    earlier = [outcome for outcome in kept if not outcome.trapped_in_main]
+    gaps, early_gaps = exit_gaps(main), exit_gaps(earlier)
+    daily = [outcome for outcome in main if not outcome.weekly]
+    early_daily = [outcome for outcome in earlier if not outcome.weekly]
+    not_silent = [outcome for outcome in main if not outcome.weekly_or_silent]
+    no_mass_stops = [outcome for outcome in kept if not outcome.mass_stop]
     return RateTable(
         version=version,
         jumps=len(outcomes),
@@ -110,6 +161,10 @@ def summarise(
         not_enterable=reasons.count("not_enterable"),
         not_enterable_and_stopped=sum(
             reason == "not_enterable" and item.stopped == "stopped"
+            for item, reason in zip(outcomes, reasons, strict=True)
+        ),
+        not_enterable_and_mass_stopped=sum(
+            reason == "not_enterable" and item.mass_stop
             for item, reason in zip(outcomes, reasons, strict=True)
         ),
         incomplete=reasons.count("incomplete"),
@@ -125,25 +180,34 @@ def summarise(
         ),
         crashed=sum(bool(item.crashed) for item in kept),
         stopped=sum(item.stopped == "stopped" for item in kept),
+        mass_stopped=sum(item.mass_stop for item in kept),
+        came_back_later=sum(item.stopped == "came_back_later" for item in kept),
         stop_unconfirmed=sum(item.stopped == "stop_unconfirmed" for item in kept),
-        trapped=sum(bool(item.trapped) for item in kept),
-        trapped_from_silent_tail=sum(bool(item.trapped_depends_on_silent_tail) for item in kept),
+        trapped_main_jumps=len(main),
+        trapped=sum(bool(item.trapped) for item in main),
+        trapped_from_silent_tail=sum(bool(item.trapped_depends_on_silent_tail) for item in main),
         trapped_from_low_confidence=sum(
-            bool(item.trapped_depends_on_low_confidence) for item in kept
+            bool(item.trapped_depends_on_low_confidence) for item in main
         ),
-        no_trade_only_runs=sum(bool(item.no_trade_only_run) for item in kept),
-        weekly_windows=len(kept) - len(daily),
+        no_trade_only_runs=sum(bool(item.no_trade_only_run) for item in main),
+        weekly_windows=len(main) - len(daily),
         exited=len(gaps),
         median_exit_gap=median(gaps) if gaps else None,
         worst_exit_gap=min(gaps, default=None),
-        no_exit=sum(item.exit is not None and item.exit.status == "no_exit" for item in kept),
+        no_exit=no_exits(main),
+        trapped_earlier_jumps=len(earlier),
+        trapped_earlier=sum(bool(item.trapped) for item in earlier),
+        exited_earlier=len(early_gaps),
+        no_exit_earlier=no_exits(earlier),
+        median_exit_gap_earlier=median(early_gaps) if early_gaps else None,
         crash_rate=share(sum(bool(item.crashed) for item in kept), len(kept)),
-        crash_rate_if_stopped_crash=share(
-            sum(bool(item.crashed) or item.stopped == "stopped" for item in kept), len(kept)
-        ),
-        trapped_rate=share(sum(bool(item.trapped) for item in daily), len(daily)),
-        trapped_rate_with_weekly=share(sum(bool(item.trapped) for item in kept), len(kept)),
-        trapped_rate_leaving_out_silent=share(
-            sum(bool(item.trapped) for item in not_silent), len(not_silent)
-        ),
+        crash_rate_if_stopped_crash=crash_or_stop_share(kept),
+        crash_rate_if_stopped_crash_without_mass_stops=crash_or_stop_share(no_mass_stops),
+        stopped_rate=stopped_share(kept),
+        stopped_rate_without_mass_stops=stopped_share(no_mass_stops),
+        trapped_rate=trapped_share(daily),
+        trapped_rate_with_weekly=trapped_share(main),
+        trapped_rate_leaving_out_silent=trapped_share(not_silent),
+        trapped_rate_earlier=trapped_share(early_daily),
+        trapped_rate_earlier_with_weekly=trapped_share(earlier),
     )

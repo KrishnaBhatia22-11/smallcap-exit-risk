@@ -6,6 +6,8 @@ from pathlib import Path
 import polars as pl
 
 from exitrisk.clean.build import read_yearly, years_of
+from exitrisk.clean.calendar import on_trading_days
+from exitrisk.config import Definitions
 from exitrisk.ingest.download import DataConfig
 
 SOURCE_VALUES = [
@@ -35,11 +37,16 @@ def read_panel(out_dir: Path, year: int) -> pl.DataFrame:
     return pl.read_parquet(out_dir / "panel" / f"panel_{year}.parquet")
 
 
-def check_year(source: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame) -> dict[str, int]:
+def check_year(
+    every_row: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame, rules: Definitions
+) -> dict[str, int]:
     """Count the problems in one year. Every number should be 0.
+
+    Source rows of sessions without any company trade must not be in the panel.
 
     A carried price can only be compared here once the stock has traded in the same year.
     """
+    source = on_trading_days(every_row, rules)
     traded, added = panel.filter(pl.col("traded")), panel.filter(~pl.col("traded"))
     source_rows = source.select(SOURCE_VALUES)
     kept_rows = traded.select(SOURCE_VALUES)
@@ -92,7 +99,9 @@ def check_year(source: pl.DataFrame, panel: pl.DataFrame, spans: pl.DataFrame) -
     }
 
 
-def check_panel(config: DataConfig, raw_dir: Path, out_dir: Path) -> pl.DataFrame:
+def check_panel(
+    config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: Path
+) -> pl.DataFrame:
     """Run every check for every year."""
     spans = pl.read_parquet(out_dir / "stocks.parquet").select(
         "stock_id", "first_traded_date", "last_traded_date"
@@ -101,7 +110,10 @@ def check_panel(config: DataConfig, raw_dir: Path, out_dir: Path) -> pl.DataFram
         {"year": year, "check": name, "problems": count}
         for year in years_of(config)
         for name, count in check_year(
-            read_yearly(config, raw_dir, "prices_adjusted", year), read_panel(out_dir, year), spans
+            read_yearly(config, raw_dir, "prices_adjusted", year),
+            read_panel(out_dir, year),
+            spans,
+            rules,
         ).items()
     ]
     return pl.DataFrame(found)
