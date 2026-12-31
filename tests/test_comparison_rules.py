@@ -64,6 +64,46 @@ def test_cheaper_and_dearer_stocks_are_equally_far_in_ratio() -> None:
     assert matched(DEAR=[12.5] * LENGTH, CHEAP=[8.0] * LENGTH) == ["CHEAP", "DEAR"]
 
 
+def priced(days: list[date], name: str, price: float, turnover: float) -> pl.DataFrame:
+    """A quiet stock with its own price and turnover."""
+    return price_rows(days, [price] * len(days), name).with_columns(turnover=pl.lit(turnover))
+
+
+def test_both_distances_are_added_together() -> None:
+    # The jump has a price of 10 and a turnover of 1,000.
+    days = weekdays(LENGTH)
+    others = [("A", 10.0, 1900.0), ("B", 19.0, 1000.0), ("C", 12.0, 1200.0), ("D", 11.0, 1850.0)]
+    rows = pl.concat(
+        [market_of(days, JUMPER=JUMPER), *(priced(days, *values) for values in others)]
+    )
+    assert matches(rows)[("JUMPER", T)] == ["C", "A", "B", "D"]
+
+
+def test_computer_noise_does_not_decide_a_tie() -> None:
+    days = weekdays(LENGTH)
+    near, nearer = priced(days, "A", 10.0, 1100.0 * (1 + 1e-13)), priced(days, "B", 10.0, 1100.0)
+    rows = pl.concat([market_of(days, JUMPER=JUMPER), near, nearer])
+    assert matches(rows)[("JUMPER", T)] == ["A", "B"]
+
+
+def test_an_unknown_excess_return_never_makes_a_match() -> None:
+    rows = market_of(weekdays(LENGTH), JUMPER=JUMPER, C=[10.0] * LENGTH)
+    table = daily_measures(study_panel(rows), RULES)
+    threshold = RULES.jump.excess_threshold
+    jumps = jumps_in(table, RULES, threshold)
+    assert find_matches(table, jumps, RULES, threshold)["match_id"].to_list() == ["C"]
+    nearly = table.with_columns(  # Rounding noise below 0.50 still counts as 0.50.
+        excess_return=pl.when(pl.col("stock_id") == "C")
+        .then(threshold - 1e-12)
+        .otherwise("excess_return")
+    )
+    assert find_matches(nearly, jumps, RULES, threshold).is_empty()
+    unknown = table.with_columns(
+        excess_return=pl.when(pl.col("stock_id") != "C").then("excess_return")
+    )
+    assert find_matches(unknown, jumps, RULES, threshold).is_empty()
+
+
 @pytest.mark.parametrize(("price", "fits"), [(20.0, True), (20.02, False), (5.0, True)])
 def test_the_close_must_be_within_a_factor_of_2(price: float, fits: bool) -> None:
     rows = with_turnover([price] * LENGTH, [1000.0] * LENGTH)
@@ -71,7 +111,8 @@ def test_the_close_must_be_within_a_factor_of_2(price: float, fits: bool) -> Non
 
 
 @pytest.mark.parametrize(
-    ("turnover", "fits"), [(2000.0, True), (2001.0, False), (500.0, True), (499.0, False)]
+    ("turnover", "fits"),
+    [(2000.0, True), (2000.0 * (1 + 1e-13), True), (2001.0, False), (500.0, True), (499.0, False)],
 )
 def test_the_turnover_must_be_within_a_factor_of_2(turnover: float, fits: bool) -> None:
     rows = with_turnover([10.0] * LENGTH, [turnover] * LENGTH)

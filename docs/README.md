@@ -14,4 +14,4 @@
 | `run_log.md` | what was done and what failed, with times |
 | `phases/` | one record per phase, as `.md` and `.docx` |
 
-Make a Word file with `uv run exitrisk word docs/phases/phase_02.md`.
+Make a Word file with `uv run exitrisk word docs/phases/phase_02b.md`.

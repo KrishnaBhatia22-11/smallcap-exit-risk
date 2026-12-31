@@ -183,12 +183,6 @@ def fitting_old_stocks(
     return [old for old in latest.values() if 0 < (new.first - old.last).days <= limit]
 
 
-def previous_holder(symbol: str, day: date, segments: list[Segment]) -> Segment | None:
-    """The last of these stretches that used a symbol before a day."""
-    earlier = [item for item in segments if item.symbol == symbol and item.first < day]
-    return max(earlier, key=lambda item: item.first, default=None)
-
-
 def new_company_starts(segments: list[Segment], groups: Groups) -> Iterator[list[Segment]]:
     """Give the company ISINs that are still unlinked and trade for the first time, day by day."""
     starts = sorted(
@@ -208,8 +202,8 @@ def join_new_names(
 ) -> tuple[list[tuple[object, ...]], list[tuple[object, ...]]]:
     """Join companies that came back with a new symbol and a new ISIN, if only one pair fits.
 
-    Returns the joins made and the doubtful pairs. A new ISIN is skipped if the last holder of its
-    symbol was the same company: then the symbol is not new, and the same-symbol rule has decided.
+    Returns the joins made and the doubtful pairs. The symbol may be one that the company used long
+    ago. What counts is that the old stock had another symbol when it last traded.
     """
     families: dict[str, list[Segment]] = {}
     for segment in segments:
@@ -220,10 +214,8 @@ def join_new_names(
     for starts in new_company_starts(segments, groups):
         pairs: list[tuple[Segment, Segment]] = []
         for new in starts:
-            holder = previous_holder(new.symbol, new.first, families[new.issuer])
-            if holder is None:
-                fitting = fitting_old_stocks(new, families, groups, last, limit)
-                pairs += [(old, new) for old in fitting]
+            fitting = fitting_old_stocks(new, families, groups, last, limit)
+            pairs += [(old, new) for old in fitting]
         for old, new in pairs:
             old_count = sum(other.isin == new.isin for _, other in pairs)
             new_count = sum(other.isin == old.isin for other, _ in pairs)

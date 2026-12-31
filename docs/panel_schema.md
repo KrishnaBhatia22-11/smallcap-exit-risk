@@ -99,7 +99,8 @@ mergers and meetings are always `not_adjusted`, because the publisher never adju
 | `kind` | `adjusted_demerger`, `unadjusted_demerger`, `unclear_demerger`, `rights`, `merger`, `buyback` or `price_break` |
 | `ex_date` | the official date; empty for a price break |
 
-A `price_break` event is a step of 1.5 times or more, or a `leftover_break`.
+A `price_break` event is one of three things: a step of 1.5 times or more, a `leftover_break`, or the first
+day after a join under a new symbol and ISIN.
 
 If a stock never traded again, the event sits on the first trading day from its ex-date.
 
@@ -115,7 +116,9 @@ Never use these as an input to a rule or a model:
   itself, nobody could know that. So "days without a trade so far" may be counted, but the fact that
   a row exists must not be used as a sign that the stock survived.
 - The level of `adj_close` and `adj_factor_cumulative`. Later splits change old values. Only ratios
-  between two days are safe, and the Rs 5 rule must use raw prices.
+  between two days are safe, and the Rs 5 rule must use raw prices. Even a ratio is **not** safe across a
+  `price_break` event: the publisher's factor starts again where a stock was joined under a new symbol and
+  ISIN.
 
 ## Read it
 

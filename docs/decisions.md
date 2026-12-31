@@ -47,3 +47,5 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2026-12-31 | The jump date itself decides whether trapped results are main | Nobody can forget to pass the date later | A separate list of dates |
 | 2026-12-31 | Leave rows of sessions without a company out of the panel, and list them in the report | They are not trading days | Keep rows without a day number |
 | 2026-12-31 | Copy documents to `Project Files` on the Desktop | The owner asked for it | The old handoff folder |
+| 2026-12-31 | Every join under a new symbol and ISIN is a price break. To be confirmed by the owner | The publisher's factor does not carry over, so prices on both sides cannot be compared | Trust steps under 1.5 times, or rescale the old prices |
+| 2026-12-31 | A company may go back to an older symbol and still be joined | The owner's rule asks only for code, type, gap, new ISIN and one fit | My first version refused it |

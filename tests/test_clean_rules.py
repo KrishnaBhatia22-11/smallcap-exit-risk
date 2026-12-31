@@ -9,7 +9,7 @@ import pytest
 from exitrisk.clean.actions import effective_days, limit_unknown_days
 from exitrisk.clean.breaks import leftover_breaks, price_steps
 from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
-from exitrisk.clean.identity import IdentityLinks, identity_segments, link_identities
+from exitrisk.clean.identity import IdentityLinks, identity_segments, later_stocks, link_identities
 from exitrisk.clean.security import security_type
 from exitrisk.clean.stops import stop_labels
 from exitrisk.config import load_definitions
@@ -348,6 +348,90 @@ def test_join_after_an_earlier_rename_and_split_keeps_the_first_isin() -> None:
     assert set(found.values()) == {"INE111A01011"}
 
 
+@pytest.mark.parametrize("name", ["AAA", "CCC"])
+def test_going_back_to_an_older_symbol_is_joined_like_any_new_symbol(name: str) -> None:
+    links = link(
+        segments(
+            ("AAA", "INE111A01011", date(2019, 1, 1), date(2020, 1, 1)),
+            ("BBB", "INE111A01011", date(2020, 1, 2), date(2020, 6, 1)),
+            (name, "INE111A01029", date(2020, 6, 10), date(2021, 1, 1)),
+        )
+    )
+    assert links.ids["stock_id"].n_unique() == 1
+    assert links.linked["reason"].to_list() == [JOINED]
+    assert links.linked["old_symbol"].to_list() == ["BBB"]
+    assert links.doubtful.is_empty()
+
+
+def test_one_old_stock_with_two_isins_counts_once() -> None:
+    # Both old ISINs belong to one stock and ended less than 30 days before, so one stock fits.
+    links = link(
+        segments(
+            ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 6, 20)),
+            ("AAA", "INE111A01029", date(2020, 6, 21), date(2020, 7, 1)),
+            ("ZZZ", "INE111A01037", date(2020, 7, 5), date(2021, 1, 1)),
+        )
+    )
+    assert set(links.ids["stock_id"]) == {"INE111A01011"}
+    assert links.linked["old_last"].to_list() == [date(2020, 6, 20), date(2020, 7, 1)]
+
+
+def test_a_stock_that_was_linked_that_same_day_is_still_trading() -> None:
+    # AAA goes on under a new ISIN on 5 July, so on that day it has not gone silent.
+    links = link(
+        segments(
+            ("AAA", "INE111A01011", date(2020, 1, 1), date(2020, 7, 1)),
+            ("AAA", "INE111A01029", date(2020, 7, 5), date(2021, 1, 1)),
+            ("ZZZ", "INE111A01037", date(2020, 7, 5), date(2021, 1, 1)),
+        )
+    )
+    ids = dict(links.ids.select("isin", "stock_id").iter_rows())
+    assert ids["INE111A01029"] == "INE111A01011"
+    assert ids["INE111A01037"] == "INE111A01037"
+
+
+def test_only_the_last_name_of_a_silent_company_is_listed() -> None:
+    links = link(
+        segments(
+            ("AAA", "INE111A01011", date(2019, 1, 1), date(2020, 1, 1)),
+            ("BBB", "INE111A01011", date(2020, 1, 2), date(2020, 6, 1)),
+            ("CCC", "INE111A01029", date(2021, 1, 1), date(2021, 6, 1)),
+        )
+    )
+    assert links.doubtful["old_symbol"].to_list() == ["BBB"]
+
+
+def test_later_stock_is_the_next_one() -> None:
+    table = pl.DataFrame(
+        {
+            "stock_id": [
+                "INE111A01011",
+                "INE111A01029",
+                "INE111A01037",
+                "INE222B01011",
+                "INE222B01029",
+            ],
+            "security_type": ["company"] * 5,
+            "first_traded_date": [
+                date(2012, 1, 1),
+                date(2018, 1, 1),
+                date(2015, 1, 1),
+                date(2016, 1, 1),
+                date(2017, 1, 1),  # Starts on the last day of the one above, not after it.
+            ],
+            "last_traded_date": [
+                date(2013, 1, 1),
+                date(2019, 1, 1),
+                date(2016, 1, 1),
+                date(2017, 1, 1),
+                date(2019, 1, 1),
+            ],
+        }
+    )
+    found = dict(later_stocks(table, RULES).iter_rows())
+    assert found == {"INE111A01011": "INE111A01037", "INE111A01037": "INE111A01029"}
+
+
 def test_join_uses_the_last_trade_before_the_new_isin_not_a_later_one() -> None:
     # On day 12 the old stock has been silent for two days. That it trades again on day 20 is not
     # known yet, so the answer on day 12 must be the same with and without that row.
@@ -553,7 +637,7 @@ def test_limit_is_unknown_on_four_kinds_of_ex_date(kind: str, unknown: bool) -> 
     assert limit_unknown_days(dated, RULES)["date"].to_list() == ([days[1]] if unknown else [])
 
 
-def unknown_after(*cash: float | None) -> bool:
+def unknown_after(*cash: float | None, close: float | None = 100.0) -> bool:
     day = date(2020, 1, 1)
     actions = pl.DataFrame(
         {
@@ -561,9 +645,9 @@ def unknown_after(*cash: float | None) -> bool:
             "type": ["dividend"] * len(cash),
             "effective_date": [day] * len(cash),
             "cash_amount": cash,
-            "last_raw_close": [100.0] * len(cash),
+            "last_raw_close": [close] * len(cash),
         },
-        schema_overrides={"cash_amount": pl.Float64},
+        schema_overrides={"cash_amount": pl.Float64, "last_raw_close": pl.Float64},
     )
     return limit_unknown_days(actions, RULES).height == 1
 
@@ -571,5 +655,22 @@ def unknown_after(*cash: float | None) -> bool:
 def test_limit_is_unknown_from_a_dividend_of_2_percent() -> None:
     assert unknown_after(2.0) is True
     assert unknown_after(1.99) is False
+    assert unknown_after(2.3, close=115.0) is True  # Computer noise does not decide.
+    assert unknown_after(0.1, close=None) is True  # Nothing to compare with.
     assert unknown_after(1.0, 1.0) is True  # Two dividends on one day add up.
     assert unknown_after(None) is True  # The amount is not in the notice, so we cannot rule it out.
+
+
+def test_only_dividends_count_and_one_missing_amount_is_enough() -> None:
+    assert unknown_after(0.5, None) is True
+    day = date(2020, 1, 1)
+    actions = pl.DataFrame(
+        {
+            "stock_id": ["A", "A"],
+            "type": ["dividend", "buyback"],
+            "effective_date": [day, day],
+            "cash_amount": [0.5, 90.0],  # The price of a buyback is not a dividend.
+            "last_raw_close": [100.0, 100.0],
+        }
+    )
+    assert limit_unknown_days(actions, RULES).is_empty()

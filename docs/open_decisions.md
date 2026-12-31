@@ -1,6 +1,6 @@
 # Open decisions
 
-Choices Claude made while the owner was away. The owner answered 1 to 25 on 2026-12-31. **26 to 34 are
+Choices Claude made while the owner was away. The owner answered 1 to 25 on 2026-12-31. **26 to 35 are
 new and need a yes or a change.** The text under an answered item is kept as it was written, so "Choice"
 there can be the old one. The rule for choosing was: use the reading that is most careful about future information and least flattering to our
 results.
@@ -245,17 +245,25 @@ price break.
 
 ## From finishing the rules (Phase 2b): not answered yet
 
-### 26. Joined companies whose price changed during the gap
+### 26. Prices on both sides of a join under a new symbol and ISIN
 
-- **Question.** 15 companies are now joined across a new symbol and ISIN. Many restructured while they
-  were away, for example by merging 10 old shares into 1. No action in the data explains the step. In 9 of
-  them the step is a price break. In 6 it is under 1.5 times: MONNETISPA 1.498, ESL 1.227, SUBEX 1.027,
-  GULFOILCOR 0.823, OCLINDIA 0.764 and FUTUREVENT 0.676.
-- **Choice.** Nothing extra. Only the normal price break rule applies.
-- **Why.** You did not ask for a rule here, and I must not add one silently.
-- **Alternative (recommended).** Treat the first day after such a join as a price break, whatever the
-  step. The step is not a real gain or loss that we can trust.
-- **What would change.** At most 6 more days could leave out a jump.
+- **Question.** 15 companies are now joined across a new symbol and ISIN. Their prices before and after
+  the join cannot be compared, for two reasons:
+  1. The publisher's adjustment factor starts again at the join. In 9 of the 15 it changes although no
+     action takes effect that day. For CASTROL on 2014-03-14 the raw open was 4% above the last close,
+     but the adjusted price falls by 68%.
+  2. Some companies restructured while they were away, for example by turning many old shares into one.
+     The prices were not adjusted for it. MONNETISPA has such a notice, and still opened 1.498 times
+     higher, just under the limit of 1.5.
+- **Choice.** The first day after every such join counts as a price break, whatever the step. Jumps near it
+  stay out of the main rates and are counted. The source prices are not changed.
+- **Why.** Without this, 6 joins would stay in the main rates with steps that are not real: MONNETISPA
+  1.498, ESL 1.227, SUBEX 1.027, GULFOILCOR 0.823, OCLINDIA 0.764 and FUTUREVENT 0.676. GULFOILCOR really
+  opened 2.6% higher, but looks 18% lower. A reviewer found the first reason.
+- **Alternative.** Multiply the old prices so that the factor continues, and keep the normal 1.5 rule. That
+  changes source values and still trusts the restructured prices. Or do not join at all.
+- **What would change.** Only jumps near these 15 days.
+- **Careful.** The version "with price breaks" puts these jumps back, so it can contain false crashes.
 
 ### 27. The threshold for comparison stocks in the sensitivity runs
 
@@ -292,7 +300,7 @@ price break.
 
 - **Choice.** Dividends of one day are added together. If an amount is missing, the limit is unknown.
 - **Why.** We cannot rule out a large one. **Alternative.** Keep the limit known.
-- **What would change.** 19 dividends have no amount.
+- **What would change.** 19 dividends of companies reach a price and have no amount.
 
 ### 33. Do dividends count as adjusted actions in decision 25?
 
@@ -308,3 +316,11 @@ price break.
 - **Why.** The pattern contains "trapped", so it should follow the same rule. Dividing by 0 has no meaning.
 - **Alternative.** Keep weekly windows in, or ignore low-confidence locked days.
 - **What would change.** The share of jumps with the pattern.
+
+### 35. An old ISIN that trades again after it was joined
+
+- **Question.** A join is decided on the new ISIN's first day. If the old ISIN trades again later, one stock
+  would have two prices on one day.
+- **Choice.** The build stops with an error. **Why.** Guessing which price is right could damage the data
+  silently. It does not happen in this dataset. **Alternative.** Keep one of the two prices.
+- **What would change.** Nothing now. A newer version of the data could stop the build until you decide.

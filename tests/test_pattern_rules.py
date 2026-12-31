@@ -45,6 +45,7 @@ def last(
 def test_heavy_from_exactly_3_times_the_normal_turnover() -> None:
     assert last([100.0] * 60 + [300.0] * 30) is True
     assert last([100.0] * 60 + [299.0] * 30) is False
+    assert last([0.1] * 60 + [0.1 * 3 - 1e-13] * 30) is True  # Computer noise does not decide.
 
 
 def test_the_median_of_the_last_30_days_counts_not_one_big_day() -> None:
@@ -78,6 +79,7 @@ def test_five_upper_locked_days_are_enough_on_their_own() -> None:
 def test_too_little_history_is_unknown_unless_the_locked_days_decide() -> None:
     assert last([100.0] * 59 + [900.0] * 30) is None
     assert last([100.0] * 40, locked=[35, 36, 37, 38, 39]) is True
+    assert last([100.0] * 10, locked=[5, 6, 7, 8, 9]) is True
 
 
 def test_a_normal_turnover_of_zero_gives_no_multiple() -> None:
@@ -97,6 +99,10 @@ def test_other_multiples_are_reported_too() -> None:
 def test_stocks_are_never_mixed() -> None:
     both = pl.concat([rows([100.0] * DAYS), rows([900.0] * DAYS, stock_id="B")])
     assert heavy(both)[-1] is False
+    alone = heavy(rows([900.0] * DAYS, stock_id="B"))
+    busy_first = pl.concat([rows([1.0] * DAYS), rows([900.0] * DAYS, stock_id="B")])
+    assert heavy(busy_first)[DAYS:] == alone
+    assert alone[:-1] == [None] * (DAYS - 1)  # Too new on every day but the last.
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -134,6 +140,7 @@ def test_the_pattern_needs_heavy_activity_and_a_bad_ending() -> None:
     assert table.pattern_share == pytest.approx(0.5)
     assert table.bad_ending_rate_after_heavy == pytest.approx(2 / 3)
     assert table.bad_ending_rate_without_heavy == 1
+    assert table.bad_endings == 3  # With and without heavy activity.
 
 
 def test_pattern_results_start_in_july_2014_and_earlier_jumps_are_separate() -> None:

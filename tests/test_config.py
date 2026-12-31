@@ -125,9 +125,13 @@ def test_no_rule_number_is_typed_in_python() -> None:
 
 
 def test_features_never_import_an_outcome() -> None:
-    forbidden = ("exitrisk.outcomes", "exitrisk.evaluate")
+    # The cleaning code makes the stop labels, which are known only later.
+    forbidden = ("exitrisk.outcomes", "exitrisk.evaluate", "exitrisk.clean")
+    labels = ("stop_label", "mass_stop", "later_stock_id", "silent_days_at_end")
     for path in Path("src/exitrisk/features").rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        text = path.read_text(encoding="utf-8")
+        assert not [label for label in labels if label in text], path
+        for node in ast.walk(ast.parse(text)):
             names = [alias.name for alias in node.names] if isinstance(node, ast.Import) else []
             if isinstance(node, ast.ImportFrom):
                 names = [node.module or ""]

@@ -31,7 +31,7 @@ From now on the normal rule applies again: one phase at a time, with a plan and 
 
 1. The owner compares the 20 rows in `reports/phase2_manual_check.csv` with another source by hand and
    fills in the `my_` columns.
-2. The owner reviews `docs/definitions.md` and answers the new items 26 to 34 in
+2. The owner reviews `docs/definitions.md` and answers the new items 26 to 35 in
    `docs/open_decisions.md`. The most important is 26.
 3. Claude Code applies the answers, logs them, and tags the rules `definitions-v1` when the owner says so.
 4. Only then: a plan for Phase 3, and approval.
@@ -90,8 +90,8 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 
 1. **Silence is not failure.** 494 companies are labelled stopped. The data does not say why, and only 2
    mergers are marked.
-2. **Prices after a join can jump for no real reason.** 15 companies were joined across a new symbol and
-   ISIN. In 6 of them the step is too small to count as a price break. See decision 26.
+2. **Prices cannot be compared across a join.** 15 companies were joined across a new symbol and ISIN, and
+   the publisher's factor starts again there. Each join counts as a price break. See decision 26.
 3. **55 companies are cut in two** by a gap of more than 30 calendar days. They are labelled "came back
    later", not "stopped".
 4. **April 2013 to early 2014 has many missing days** for small companies.
@@ -112,6 +112,7 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 | 2026-12-31 | The data card said the top-500 list uses the 63 days before it | It includes the list's own first day |
 | 2026-12-31 | Claude's first quality report said 15 companies are cut in two | 70 are. A reviewer spotted this |
 | 2026-12-31 | Claude's first quality report said tiny-price breaks could lower the rates | They cannot remove any jump under the rules |
+| 2026-12-31 | Claude's first text for decision 26 blamed only company restructuring for the price steps at joins | In 9 of 15 the publisher's factor starts again. A reviewer spotted this |
 
 ## How we work
 

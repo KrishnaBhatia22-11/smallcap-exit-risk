@@ -158,7 +158,8 @@ def identity_section(built: Built) -> str:
             f"{renamed:,} stocks had more than one symbol and {new_code:,} had more than one ISIN.",
             "Links made:",
             to_markdown(made),
-            "Companies that came back with a new symbol and a new ISIN, and were joined:",
+            "Companies that came back with a new symbol and a new ISIN, and were joined. The first "
+            "day after each join counts as a price break, whatever the step:",
             to_markdown(joined.drop("reason")),
             "These pairs look related but do not meet the rule. They were **not** linked:",
             to_markdown(reasons),
@@ -454,7 +455,10 @@ def problem_list(config: DataConfig, rules: Definitions, built: Built) -> str:
             f"{rules.identity.max_gap_calendar_days} calendar days. They are labelled "
             "'came_back_later', not 'stopped'. The same code is strong evidence of the same "
             "company, not proof.",
-            "The second half must build up its history again. Holders of the first half "
+            "Prices before and after a join cannot be compared, because the publisher's adjustment "
+            "factor starts again. Every join is a price break, so jumps near one stay out of the "
+            "main rates. The second half of the others must build up its history "
+            "again. Holders of the first half "
             "still could not sell during the gap.",
         ),
         (

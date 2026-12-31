@@ -61,6 +61,10 @@ class RateTable:
     trapped_earlier: int
     exited_earlier: int
     no_exit_earlier: int
+    trapped_from_silent_tail_earlier: int
+    trapped_from_low_confidence_earlier: int
+    no_trade_only_runs_earlier: int
+    weekly_windows_earlier: int
     median_exit_gap_earlier: float | None
     crash_rate: float | None
     crash_rate_if_stopped_crash: float | None
@@ -199,6 +203,14 @@ def summarise(
         trapped_earlier=sum(bool(item.trapped) for item in earlier),
         exited_earlier=len(early_gaps),
         no_exit_earlier=no_exits(earlier),
+        trapped_from_silent_tail_earlier=sum(
+            bool(item.trapped_depends_on_silent_tail) for item in earlier
+        ),
+        trapped_from_low_confidence_earlier=sum(
+            bool(item.trapped_depends_on_low_confidence) for item in earlier
+        ),
+        no_trade_only_runs_earlier=sum(bool(item.no_trade_only_run) for item in earlier),
+        weekly_windows_earlier=len(earlier) - len(early_daily),
         median_exit_gap_earlier=median(early_gaps) if early_gaps else None,
         crash_rate=share(sum(bool(item.crashed) for item in kept), len(kept)),
         crash_rate_if_stopped_crash=crash_or_stop_share(kept),

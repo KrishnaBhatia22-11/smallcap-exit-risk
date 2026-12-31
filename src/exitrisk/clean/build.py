@@ -15,6 +15,7 @@ from exitrisk.clean.breaks import leftover_breaks, price_steps
 from exitrisk.clean.calendar import fill_no_trade_days, on_trading_days, trading_calendar
 from exitrisk.clean.corporate import action_status, add_demerger_decisions, match_actions
 from exitrisk.clean.identity import (
+    JOINED,
     IdentityLinks,
     identity_segments,
     join_segments,
@@ -260,15 +261,28 @@ def build_year(
     return add_top_list(panel, days, lists).select(PANEL_COLUMNS).sort("stock_id", "date")
 
 
+def join_days(links: IdentityLinks) -> pl.DataFrame:
+    """The first day of each company that was joined under a new symbol and a new ISIN.
+
+    The publisher's adjustment factor does not carry over such a change, so prices before and after
+    it cannot be compared.
+    """
+    joined = links.linked.filter(pl.col("reason") == JOINED)
+    return joined.join(
+        links.ids, left_on=["new_symbol", "new_isin"], right_on=["symbol", "isin"]
+    ).select("stock_id", date="new_first")
+
+
 def make_events(
-    actions: pl.DataFrame, breaks: pl.DataFrame, calendar: pl.DataFrame
+    actions: pl.DataFrame, breaks: pl.DataFrame, joins: pl.DataFrame, calendar: pl.DataFrame
 ) -> pl.DataFrame:
     """List the events that can keep a jump out of the main rates, with their day.
 
     An action after the stock's last trade has no price effect. It is placed on the first trading
     day from its ex-date, so that a window that includes that day still sees it.
 
-    A price break is an unexplained step, or a step that is left after an adjusted action.
+    A price break is an unexplained step, a step that is left after an adjusted action, or the first
+    day after a join under a new symbol and ISIN.
     """
     demerger = {"adjusted": "adjusted_demerger", "not_adjusted": "unadjusted_demerger"}
     days = calendar.select("date", "day").sort("date")
@@ -290,7 +304,7 @@ def make_events(
     )
     leftover = actions.filter(pl.col("leftover_break")).select("stock_id", date="effective_date")
     from_breaks = (
-        pl.concat([breaks.select("stock_id", "date"), leftover])
+        pl.concat([breaks.select("stock_id", "date"), leftover, joins])
         .join(days, on="date")
         .select(
             "stock_id",
@@ -396,7 +410,9 @@ def build_panel(config: DataConfig, rules: Definitions, raw_dir: Path, out_dir: 
     actions = leftover_breaks(actions, rules)
     order = ["ex_date", "stock_id", "symbol", "type", "raw_subject", "isin"]
     actions = actions.sort(order, maintain_order=True, nulls_last=True)
-    events = make_events(actions, pl.concat(state.breaks), overview.calendar)
+    events = make_events(
+        actions, pl.concat(state.breaks), join_days(overview.links), overview.calendar
+    )
     stocks = describe_stocks(config, rules, raw_dir, overview).with_columns(
         security_type(rules.security)
     )

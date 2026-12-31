@@ -18,7 +18,7 @@ Words used everywhere:
 | Trading calendar | 1 company trade | `test_clean_rules.py`: `calendar_is_every_date`, `needs_at_least_one_company`; `test_panel.py`: `session_without_companies` |
 | No-trade day | none | `test_clean_rules.py`: `no_trade_days_are_added_only`, `added_days_cannot_look` |
 | Security type | ISIN `INE` and `01` | `test_clean_rules.py`: `only_ordinary_shares` |
-| Stock identity | 30 calendar days | `test_clean_rules.py`: `new_symbol_under`, `new_isin_under`, `reused_symbol`, `already_traded_elsewhere`, `different_kind`, `company_code_is_seven`, `chain_of_split`, `new_symbol_and_isin`, `funds_of_one_fund_house`, `two_fitting_old`, `two_new_stocks`, `still_trades`, `last_trade_before_the_new_isin`, `never_changes_a_join`, `later_stray_row`, `deleting_the_future_never_changes_an_identity` |
+| Stock identity | 30 calendar days | `test_clean_rules.py`: `new_symbol_under`, `new_isin_under`, `reused_symbol`, `already_traded_elsewhere`, `different_kind`, `company_code_is_seven`, `chain_of_split`, `new_symbol_and_isin`, `going_back_to_an_older_symbol`, `funds_of_one_fund_house`, `two_fitting_old`, `two_new_stocks`, `still_trades`, `last_trade_before_the_new_isin`, `never_changes_a_join`, `later_stray_row`, `deleting_the_future_never_changes_an_identity` |
 | Small stock | 60, 45 of 60, Rs 5, top 500 | `test_jump_rules.py`: `history_needs_60`, `needs_45`, `raw_close_must`, `no_trade_day_uses`, `top_list_member`, `fund_is_never` |
 | Market return | list of day t-1, at least 30 stocks | `test_jump_rules.py`: all tests with `market_return` in the name |
 | Jump | 30 days, 0.50 | `test_jump_rules.py`: `clear_jump`, `no_jump_on_a_day`, `excess_is_stock`, `eligibility_is_checked`, `deleting_the_future` |
@@ -32,7 +32,7 @@ Words used everywhere:
 | Exit gap | fall of 0.10 | `test_outcome_rules.py`: all tests with `exit` in the name |
 | Stopped trading | 60 silent days; mass stop from 10 companies | `test_outcome_rules.py`: all tests with `stop` in the name, `came_back_under`; `test_clean_rules.py`: `stop_labels`, `mass_stop` |
 | Weekly trading | 1 day a week, 3 weeks | `test_outcome_rules.py`: all tests with `weekly` in the name, `short_holiday_week`, `total_silence` |
-| Price break | 1.5 times; above 1.25 after an adjusted action | `test_clean_rules.py`: `price_break_starts`, `adjusted_bonus`, `small_dividend`, `large_step_left`; `test_panel.py`: `events_hold` |
+| Price break | 1.5 times; above 1.25 after an adjusted action; every join | `test_clean_rules.py`: `price_break_starts`, `adjusted_bonus`, `small_dividend`, `large_step_left`; `test_panel.py`: `events_hold`, `first_day_after_a_join` |
 | Corporate actions | none | `test_outcome_rules.py`: `what_excludes`, `windows_for_exclusions`, `exclusions_cover`, `result_versions`, `two_reasons`, `unknown_event_name` |
 | Incomplete | 60-day window, 5 entry days | `test_outcome_rules.py`: `no_entry_yet`, `incomplete_and_not_enterable` |
 | Overlapping windows | none | `test_outcome_rules.py`: `overlapping_windows` |
@@ -107,8 +107,10 @@ stopped trading.
 AAA moves to `INE222B01011`, that is another company: two stocks.
 
 **Weakness.** A company that returns after more than 30 days with a new ISIN becomes a new stock. The
-old one is labelled "came back later" (rule 16). Joined companies often restructured while they were
-away, so the first price after the join can be a large step that is not a gain or a loss.
+old one is labelled "came back later" (rule 16). Prices before and after a join under a new symbol cannot
+be compared, because the publisher's adjustment starts again there and some companies restructured while
+they were away. So the first day after such a join is a price break (rule 18). If an old ISIN trades again
+after the join, the build stops with an error.
 
 ## 5. Small stock on a day
 
@@ -324,7 +326,8 @@ look weekly. That is why both rates are reported.
 
 **Rule.** The open is at least 1.5 times, or at most 1/1.5 of, the last adjusted close, after any
 adjustment is applied. On the day of an adjusted action the limit is stricter: a step above 1.25 times,
-or below 1/1.25, is a break too. A jump is left out of the main rates if there is one from the first day of its
+or below 1/1.25, is a break too. The first day after a join under a new symbol and ISIN is always a break,
+whatever the step (rule 4). A jump is left out of the main rates if there is one from the first day of its
 return to the end of its outcome window. We count these jumps and also show results with them.
 
 **Reason.** Normal limits stop most stocks from moving more than 20% in a day. A bigger step usually

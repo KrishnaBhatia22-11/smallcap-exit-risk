@@ -112,6 +112,7 @@ def raw_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
             ("OTHER", REUSE_1, DAYS[55], "merger", None, None, None, None, None),
             ("NOBODY", "INE000X01011", DAYS[10], "dividend", None, None, 1.0, None, None),
             ("MKT", MARKET, DAYS[20], "dividend", None, None, 1.0, None, None),  # 2% of 50.
+            ("BON", BONUS, DAYS[20], "dividend", None, None, 1.0, None, None),  # 1% of 100.
             ("MKT", MARKET, DAYS[30], "dividend", None, None, 0.9, None, None),
         ],
         schema={
@@ -272,6 +273,7 @@ def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
         (PARTED, DAYS[100], "adjusted_demerger"),
         (KEPT, DAYS[110], "unadjusted_demerger"),
         (RENAME, DAYS[151], "rights"),
+        (JOINED_OLD, DAYS[65], "price_break"),  # The first day after the join.
         (REUSE_1, DAYS[55], "merger"),  # After the last trade on day 49, so it must be kept.
         (LEFTOVER, DAYS[100], "adjusted_demerger"),
         (LEFTOVER, DAYS[100], "price_break"),
@@ -281,6 +283,9 @@ def test_events_hold_actions_filed_under_a_later_name(built: Path) -> None:
 
 def test_actions_are_marked_and_unmatched_ones_are_kept(built: Path) -> None:
     actions = pl.read_parquet(built / "actions.parquet")
+    actions = actions.filter(
+        (pl.col("symbol") != "BON") | (pl.col("type") == "bonus")  # Its dividend is tested apart.
+    )
     found = {row["symbol"]: (row["matched_by"], row["status"]) for row in actions.to_dicts()}
     assert found == {
         "BON": ("isin", "adjusted"),
@@ -574,7 +579,7 @@ def test_a_dvr_with_an_ordinary_isin_is_not_a_company(panel: pl.DataFrame) -> No
 
 def test_the_step_left_after_an_adjustment_is_kept(built: Path) -> None:
     actions = pl.read_parquet(built / "actions.parquet")
-    left = dict(actions.select("symbol", "step_left").iter_rows())
+    left = dict(actions.sort("ex_date").select("symbol", "step_left").iter_rows())
     assert left["BON"] == pytest.approx(1.0)
     assert left["DEMA"] == pytest.approx(1.0)
     assert left["NOBODY"] is None
@@ -607,6 +612,23 @@ def test_new_symbol_and_isin_of_one_company_become_one_stock(panel: pl.DataFrame
     assert joined["isin"].unique().sort().to_list() == [JOINED_OLD, JOINED_NEW]
     assert joined.filter(~pl.col("traded"))["date"].to_list() == DAYS[60:65]
     assert one(panel, JOINED_NEW).is_empty()
+
+
+def test_the_first_day_after_a_join_under_a_new_symbol_is_always_a_price_break(
+    built: Path, panel: pl.DataFrame
+) -> None:
+    # The publisher's factor does not carry over a new symbol and ISIN, so no step is trusted there,
+    # not even a step of exactly 1. The panel column keeps the plain 1.5 rule.
+    events = pl.read_parquet(built / "events.parquet").filter(pl.col("stock_id") == JOINED_OLD)
+    assert events.select("date", "kind").rows() == [(DAYS[65], "price_break")]
+    first = one(panel, JOINED_OLD).filter(pl.col("date") == DAYS[65]).row(0, named=True)
+    assert (first["open_step"], first["price_break"]) == (1.0, False)
+
+
+def test_large_dividends_are_measured_against_the_raw_close(panel: pl.DataFrame) -> None:
+    # The dividend is 1.0. That is 1% of the raw close of 100 and 2% of the adjusted close of 50.
+    known = one(panel, BONUS).filter(pl.col("date") == DAYS[20])["limit_known"].to_list()
+    assert known == [True]
 
 
 def test_stocks_hold_the_stop_labels(built: Path) -> None:

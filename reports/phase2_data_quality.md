@@ -16,7 +16,7 @@ These are counts about the data. No jump, locked day, crash, trapped case, exit 
 
 **Found.** 15 companies that changed symbol and ISIN together were joined. 55 others are followed by a new stock with the same company code, but do not meet the rule, mostly because the gap is longer than 30 calendar days. They are labelled 'came_back_later', not 'stopped'. The same code is strong evidence of the same company, not proof.
 
-**What it could do.** The second half must build up its history again. Holders of the first half still could not sell during the gap.
+**What it could do.** Prices before and after a join cannot be compared, because the publisher's adjustment factor starts again. Every join is a price break, so jumps near one stay out of the main rates. The second half of the others must build up its history again. Holders of the first half still could not sell during the gap.
 
 ### 3. Many companies vanish on the same day
 
@@ -138,7 +138,7 @@ Links made:
 | new ISIN, same symbol | 568 |
 | same company code, new symbol and ISIN | 15 |
 
-Companies that came back with a new symbol and a new ISIN, and were joined:
+Companies that came back with a new symbol and a new ISIN, and were joined. The first day after each join counts as a price break, whatever the step:
 
 | old_symbol | old_isin | old_last | new_symbol | new_isin | new_first | gap_calendar_days |
 |---|---|---|---|---|---|---|

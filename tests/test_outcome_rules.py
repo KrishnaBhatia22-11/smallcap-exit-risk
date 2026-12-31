@@ -516,6 +516,48 @@ def test_early_jumps_count_for_crashes_but_not_for_main_trapped_results() -> Non
     assert table.trapped_rate_earlier == pytest.approx(1 / 2)
 
 
+EVERY_FIFTH = [100.0 if n % 5 == 0 or n < 2 else None for n in range(80)]
+
+
+def test_no_early_window_is_left_out_without_a_count() -> None:
+    early = date(2013, 1, 1)
+    weekly = outcome(EVERY_FIFTH, start=early, lower=[5, 10, 15])
+    trapped = outcome([100.0] * 80, start=early, lower=[5, 6, 7], low_confidence=[5, 6, 7])
+    tail = outcome([100.0, 100.0, 95.0], start=early, lower=[2], market_days=200)
+    quiet = outcome([100.0] * 5 + [None] * 3 + [100.0] * 80, start=early)
+    table = summarise([weekly, trapped, tail, quiet])
+    assert (table.trapped_earlier_jumps, table.weekly_windows_earlier) == (4, 1)
+    assert (table.weekly_windows, table.trapped_main_jumps) == (0, 0)
+    assert table.trapped_rate_earlier == pytest.approx(2 / 3)
+    assert table.trapped_rate_earlier_with_weekly == pytest.approx(3 / 4)
+    assert table.trapped_from_silent_tail_earlier == 1
+    assert table.trapped_from_low_confidence_earlier == 1
+    assert table.no_trade_only_runs_earlier >= 1
+    main = (table.trapped_from_silent_tail, table.trapped_from_low_confidence)
+    assert (*main, table.no_trade_only_runs, table.trapped_rate_leaving_out_silent) == (
+        0,
+        0,
+        0,
+        None,
+    )
+
+
+def test_early_holders_without_an_exit_are_kept_apart() -> None:
+    stuck = [100.0, 100.0] + [90.0] * 60 + [90.0]
+    locked = list(range(3, 62))
+    old = outcome(stuck, start=date(2013, 1, 1), lower=locked)
+    table = summarise([old, outcome(stuck, lower=locked), outcome(stuck, lower=locked)])
+    assert (table.no_exit, table.no_exit_earlier) == (2, 1)
+
+
+def test_only_mass_stops_are_counted_as_mass_stops_when_nobody_could_enter() -> None:
+    locked = outcome([100.0] * 80, upper=[1, 2, 3, 4, 5], mass_stop=True)
+    assert (locked.status, locked.mass_stop) == ("not_enterable", False)
+    alone = outcome([100.0], market_days=200)
+    table = summarise([locked, alone])
+    assert (table.not_enterable_and_stopped, table.not_enterable_and_mass_stopped) == (1, 0)
+
+
 def test_early_exit_gaps_are_kept_apart_too() -> None:
     def sold_at(price: float, start: date) -> JumpOutcome:
         return outcome([100.0, 100.0, 80.0, *[price] * 80], start=start)
