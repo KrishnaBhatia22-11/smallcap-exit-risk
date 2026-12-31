@@ -506,4 +506,4 @@ A weekly trader here has at least 8 gaps of 5 to 9 calendar days in the year. Th
 
 ## Time and memory
 
-The build used about 2.5 GB of memory at most. It works through one year at a time.
+The build used about 2.7 GB of memory at most. It works through one year at a time.
