@@ -1,29 +1,244 @@
 {
   "files": {
+    "actions/nse_2012.parquet": {
+      "downloaded_at": "2026-12-31T10:54:07+00:00",
+      "sha256": "7a618f3827949f5f8acbbc43ec9ec2164a7a8b7e2dd944b09c1543b37da05385",
+      "size": 49926
+    },
+    "actions/nse_2013.parquet": {
+      "downloaded_at": "2026-12-31T10:54:16+00:00",
+      "sha256": "212a40e341770d4e3311735b9861f911418f15671fb520a5b5eeac10436f3ab6",
+      "size": 52711
+    },
+    "actions/nse_2014.parquet": {
+      "downloaded_at": "2026-12-31T10:54:24+00:00",
+      "sha256": "2872e85744c777ea30d87b265e2fd986ed867a1fcff6f1b45bb51bcbe457c2c8",
+      "size": 52982
+    },
+    "actions/nse_2015.parquet": {
+      "downloaded_at": "2026-12-31T10:54:32+00:00",
+      "sha256": "93f91d2e1a27e11abdf7b68e7349ad66f3d88819a9934b8578188a24c26d94e0",
+      "size": 50599
+    },
+    "actions/nse_2016.parquet": {
+      "downloaded_at": "2026-12-31T10:54:40+00:00",
+      "sha256": "6b806a722e0da02d3a3e9a78fde3792567b409965b08c58100551148b5d11b1d",
+      "size": 58688
+    },
+    "actions/nse_2017.parquet": {
+      "downloaded_at": "2026-12-31T10:54:48+00:00",
+      "sha256": "d810346beab13076fb46d780a8574dc006ba5d611cb56d4cec6a06a994c0c45d",
+      "size": 51806
+    },
+    "actions/nse_2018.parquet": {
+      "downloaded_at": "2026-12-31T10:54:56+00:00",
+      "sha256": "5a4b8686f8b620f601b44cfe4a19f9e14d94d8b1ba625dc33f19e51a8fa0b8fa",
+      "size": 52271
+    },
+    "actions/nse_2019.parquet": {
+      "downloaded_at": "2026-12-31T10:55:04+00:00",
+      "sha256": "0bec01ed39899059a852c1c67255e50c9fdc3255de8bfabb2f94552ab1fa9ee7",
+      "size": 50945
+    },
+    "actions/nse_2020.parquet": {
+      "downloaded_at": "2026-12-31T10:55:12+00:00",
+      "sha256": "4d93d6a4f08ff065d0552c9730040eaf5a4eba27fb97bb5ff6d62f2239538521",
+      "size": 54396
+    },
+    "actions/nse_2021.parquet": {
+      "downloaded_at": "2026-12-31T10:55:20+00:00",
+      "sha256": "90996084f7c3e3fef8740ec9e8379e525247c3f6c327f38d70c7a5d9d9d48c70",
+      "size": 60062
+    },
+    "actions/nse_2022.parquet": {
+      "downloaded_at": "2026-12-31T10:55:28+00:00",
+      "sha256": "1bb830b5f3712d0f84b1c2888bf648751b276109eee24a1896a4eb3effda2150",
+      "size": 63489
+    },
+    "actions/nse_2023.parquet": {
+      "downloaded_at": "2026-12-31T10:55:37+00:00",
+      "sha256": "679ffc4a694da7d59c137e22e432817a9a2affdccb53888fb0a34dfa4faa6c20",
+      "size": 66128
+    },
     "actions/nse_2024.parquet": {
       "downloaded_at": "2026-12-31T10:10:41+00:00",
       "sha256": "4644423341cd0089b171eeec9962aeb61fa5899534bbe83f812683a6f5b1c24f",
       "size": 69812
+    },
+    "actions/nse_2025.parquet": {
+      "downloaded_at": "2026-12-31T10:55:45+00:00",
+      "sha256": "74c0291c1ce08c61fe385ea71d9b321d6deba0a75bf4c1824f6c88a8030ec922",
+      "size": 54302
+    },
+    "actions/nse_2026.parquet": {
+      "downloaded_at": "2026-12-31T10:55:54+00:00",
+      "sha256": "4a0819856181ca61b077683a3fd5e41b032675f441e306b1bcc2d79a8715b39f",
+      "size": 52960
+    },
+    "delivery/nse/year=2012/nse_2012.parquet": {
+      "downloaded_at": "2026-12-31T10:54:05+00:00",
+      "sha256": "0f3810dc15415057e482bdeac3201379532f9b288288e188ed258b0d9e81f80f",
+      "size": 3732097
+    },
+    "delivery/nse/year=2013/nse_2013.parquet": {
+      "downloaded_at": "2026-12-31T10:54:14+00:00",
+      "sha256": "883a05c6ea68d6c3604aac3729593420c500d75b81cf155cb2d98535e27aed9d",
+      "size": 3460632
+    },
+    "delivery/nse/year=2014/nse_2014.parquet": {
+      "downloaded_at": "2026-12-31T10:54:22+00:00",
+      "sha256": "a614031cd7871a66f0136d73e8e0fab573ff9d6d0d382a772c59f72d62503fbf",
+      "size": 3643305
+    },
+    "delivery/nse/year=2015/nse_2015.parquet": {
+      "downloaded_at": "2026-12-31T10:54:30+00:00",
+      "sha256": "7f86b787ae5907b2253aa02456ba990c5a68e9b420366823e0e815a6add09070",
+      "size": 4021514
+    },
+    "delivery/nse/year=2016/nse_2016.parquet": {
+      "downloaded_at": "2026-12-31T10:54:38+00:00",
+      "sha256": "83465569dcdce0024d65c0aa3c9523c4de6703975b5b44e1162a0b4fd4a8e1c3",
+      "size": 4013206
+    },
+    "delivery/nse/year=2017/nse_2017.parquet": {
+      "downloaded_at": "2026-12-31T10:54:46+00:00",
+      "sha256": "b2503a5e3f702c339074a70c04115d82bc53a21afa79eb2e448e5526e2cc29f3",
+      "size": 3764061
+    },
+    "delivery/nse/year=2018/nse_2018.parquet": {
+      "downloaded_at": "2026-12-31T10:54:54+00:00",
+      "sha256": "a8e01664916cc9b8c6b06bc65381f75bbf0822f6a06fa0e5abb6294d3fbc2b56",
+      "size": 3889222
+    },
+    "delivery/nse/year=2019/nse_2019.parquet": {
+      "downloaded_at": "2026-12-31T10:55:02+00:00",
+      "sha256": "4e18ca66309dc28b424db1dd7afce37d3a56bab3da10aa356c6639c6c854b790",
+      "size": 4126281
+    },
+    "delivery/nse/year=2020/nse_2020.parquet": {
+      "downloaded_at": "2026-12-31T10:55:10+00:00",
+      "sha256": "da9394a382fe3182f8912ae19377392771d2d607dc911fb2217f8f79ad60924e",
+      "size": 4106266
+    },
+    "delivery/nse/year=2021/nse_2021.parquet": {
+      "downloaded_at": "2026-12-31T10:55:18+00:00",
+      "sha256": "632686224adcef6cd55ff88b8ab0d67e8b24eb8c3bf25a86eec8348972f8fe7b",
+      "size": 3649710
+    },
+    "delivery/nse/year=2022/nse_2022.parquet": {
+      "downloaded_at": "2026-12-31T10:55:26+00:00",
+      "sha256": "fc441e12d022145d909ae61af05f29de703613d5becfb642388a6d420b57b22b",
+      "size": 4067024
+    },
+    "delivery/nse/year=2023/nse_2023.parquet": {
+      "downloaded_at": "2026-12-31T10:55:35+00:00",
+      "sha256": "6997c58114f74c9659d26f98075743e83fcd2a715b79a46229d68325ede5d1a3",
+      "size": 4172637
     },
     "delivery/nse/year=2024/nse_2024.parquet": {
       "downloaded_at": "2026-12-31T10:10:39+00:00",
       "sha256": "98fadaecfb013af16af64e2433f514f314c7ab5178458b59e6c35d9a627872e1",
       "size": 4421022
     },
+    "delivery/nse/year=2025/nse_2025.parquet": {
+      "downloaded_at": "2026-12-31T10:55:43+00:00",
+      "sha256": "ed660ec1b5d98a593b691c0ed3863a848659a4d55cc125e15d57dc9f231c0bc7",
+      "size": 4977703
+    },
+    "delivery/nse/year=2026/nse_2026.parquet": {
+      "downloaded_at": "2026-12-31T10:55:52+00:00",
+      "sha256": "0384f7c8cd7fd248961705df64aad26ba5035fefe16af8171531d950ee881d7d",
+      "size": 4783630
+    },
     "demerger_factors/nse.parquet": {
       "downloaded_at": "2026-12-31T10:10:52+00:00",
       "sha256": "73500455fdb1bbc0d47b248d823434c453804cff7697ea4788e1a40f35128231",
       "size": 16497
+    },
+    "nse/year=2012/nse_2012.parquet": {
+      "downloaded_at": "2026-12-31T10:55:59+00:00",
+      "sha256": "d6d9f4509b6b769dfa940eacf05855e0d052eaf6059808420155e0ea884bf462",
+      "size": 9417211
     },
     "nse/year=2024/nse_2024.parquet": {
       "downloaded_at": "2026-12-31T10:10:44+00:00",
       "sha256": "639bc37d5a1b230190bfcc04a06fccf53d5e0c4baeb32014eff7723f3a699f38",
       "size": 15882341
     },
+    "prices_adjusted/nse_2012.parquet": {
+      "downloaded_at": "2026-12-31T10:54:02+00:00",
+      "sha256": "e3e50f585bf4270ccb4ecfd37e7ec7c9b71af1a683b2b2b123b30f27c6f66766",
+      "size": 11348251
+    },
+    "prices_adjusted/nse_2013.parquet": {
+      "downloaded_at": "2026-12-31T10:54:11+00:00",
+      "sha256": "f71374272f5e3f48f871cb3d1c5cff40d01dec3b9a109b23a7c42dfc30462bf6",
+      "size": 10536103
+    },
+    "prices_adjusted/nse_2014.parquet": {
+      "downloaded_at": "2026-12-31T10:54:19+00:00",
+      "sha256": "f6e5b15c23a096f9c1ae35587085f21190647a8da555a9a605ad5c8d1fd039e8",
+      "size": 11364717
+    },
+    "prices_adjusted/nse_2015.parquet": {
+      "downloaded_at": "2026-12-31T10:54:27+00:00",
+      "sha256": "1cc16c500ae76295e94ff52a253fcb5e12699119ae272336524f8de9b2c6c443",
+      "size": 11620938
+    },
+    "prices_adjusted/nse_2016.parquet": {
+      "downloaded_at": "2026-12-31T10:54:35+00:00",
+      "sha256": "8fa1391eaa778ff92ebf20114282cef09c546c85562f284b08ba5ee3924b2b65",
+      "size": 11771940
+    },
+    "prices_adjusted/nse_2017.parquet": {
+      "downloaded_at": "2026-12-31T10:54:43+00:00",
+      "sha256": "f3e7ec087660b647104d0809143dfd86e54e2bba20b805e4a3673b20a0e89737",
+      "size": 12308322
+    },
+    "prices_adjusted/nse_2018.parquet": {
+      "downloaded_at": "2026-12-31T10:54:51+00:00",
+      "sha256": "411d451dd0e4228c07927bcfe4fac27c3e4bc24dc0ec42d8438e981be28e67b9",
+      "size": 12775817
+    },
+    "prices_adjusted/nse_2019.parquet": {
+      "downloaded_at": "2026-12-31T10:54:59+00:00",
+      "sha256": "83492b9fbf3cc5d29e74dab49a097a34a5caa1cbac79b814393c0f56f76403ed",
+      "size": 12791273
+    },
+    "prices_adjusted/nse_2020.parquet": {
+      "downloaded_at": "2026-12-31T10:55:07+00:00",
+      "sha256": "16915b10253afb3809a6edef3960f15c99ba7c2bede804cdd813adfc480da26e",
+      "size": 13245563
+    },
+    "prices_adjusted/nse_2021.parquet": {
+      "downloaded_at": "2026-12-31T10:55:15+00:00",
+      "sha256": "401eade5c667e494ebf1b05eeacc901846bbb9a924ef2e0a2ec91e6d70602469",
+      "size": 14299553
+    },
+    "prices_adjusted/nse_2022.parquet": {
+      "downloaded_at": "2026-12-31T10:55:23+00:00",
+      "sha256": "2ec9ac6c30a977116a58822d9665a5eff858c1f35c305e2c93badc0d6b0f627b",
+      "size": 15516108
+    },
+    "prices_adjusted/nse_2023.parquet": {
+      "downloaded_at": "2026-12-31T10:55:32+00:00",
+      "sha256": "7eb733847b0e25989319119ed3262c731b27fc802e09b6fae3bf9877bf75d9a6",
+      "size": 16298846
+    },
     "prices_adjusted/nse_2024.parquet": {
       "downloaded_at": "2026-12-31T10:10:36+00:00",
       "sha256": "ce42afafe1a9f651149f0504a5c94eaa3d9c6ba9fbec72f23a1123f8de1656dc",
       "size": 18929981
+    },
+    "prices_adjusted/nse_2025.parquet": {
+      "downloaded_at": "2026-12-31T10:55:41+00:00",
+      "sha256": "086451a193239095f48be8268c7ec3f67fee5e1d0d4454db1a62036e3cd675e4",
+      "size": 20446119
+    },
+    "prices_adjusted/nse_2026.parquet": {
+      "downloaded_at": "2026-12-31T10:55:49+00:00",
+      "sha256": "aadcc224e96a8fb502d38e502018201703668aa53a2aaebb78259d0b4f8aea8e",
+      "size": 18558559
     },
     "symbol_history/nse.parquet": {
       "downloaded_at": "2026-12-31T10:10:49+00:00",

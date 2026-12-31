@@ -8,10 +8,8 @@ import pytest
 
 from exitrisk.ingest.download import (
     ChecksumError,
-    CoverageSettings,
     DataConfig,
     MissingRemoteFileError,
-    ProfileSettings,
     RemoteFile,
     RevisionMismatchError,
     download_files,
@@ -20,14 +18,14 @@ from exitrisk.ingest.download import (
     wanted_paths,
 )
 
-CONFIG = DataConfig(
-    repo_id="made/up",
-    revision="a" * 40,
-    yearly={"prices_adjusted": "prices/nse_{year}.parquet"},
-    yearly_raw={"prices_raw": "raw/nse_{year}.parquet"},
-    single={"universe": "universe/nse.parquet"},
-    profile=ProfileSettings(price_step_ratio=1.5, example_rows=2, weekly_min_weeks=2),
-    coverage=CoverageSettings(first_year=2024, last_year=2025, entry_wait_days=1, window_days=[3]),
+CONFIG = load_data_config(Path("config/data.yaml")).model_copy(
+    update={
+        "repo_id": "made/up",
+        "revision": "a" * 40,
+        "yearly": {"prices_adjusted": "prices/nse_{year}.parquet"},
+        "yearly_raw": {"prices_raw": "raw/nse_{year}.parquet"},
+        "single": {"universe": "universe/nse.parquet"},
+    }
 )
 
 

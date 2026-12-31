@@ -50,6 +50,22 @@ class CoverageSettings(BaseModel):
     window_days: list[int]
 
 
+class PanelSettings(BaseModel):
+    """Settings for building the clean panel. These are not study definitions."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    first_year: int
+    last_year: int
+    factor_tolerance: float = Field(gt=0, lt=1)
+    same_factor: float = Field(gt=0, lt=1)
+    short_session_share: float = Field(gt=0, lt=1)
+    session_compare_days: int = Field(gt=0)
+    largest_breaks: int = Field(gt=0)
+    manual_check_rows: int = Field(gt=0)
+    manual_check_seed: int
+
+
 class DataConfig(BaseModel):
     """Contents of config/data.yaml."""
 
@@ -62,6 +78,7 @@ class DataConfig(BaseModel):
     single: dict[str, str]
     profile: ProfileSettings
     coverage: CoverageSettings
+    panel: PanelSettings
 
 
 class RemoteFile(BaseModel):

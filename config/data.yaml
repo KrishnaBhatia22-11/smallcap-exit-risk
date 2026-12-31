@@ -32,3 +32,15 @@ coverage:
   last_year: 2026
   entry_wait_days: 5
   window_days: [60, 90]
+
+# Settings for building the clean panel. These are data checks, not study definitions.
+panel:
+  first_year: 2012
+  last_year: 2026
+  factor_tolerance: 0.01        # How far the real adjustment may be from the expected one.
+  same_factor: 1.0e-6           # A smaller change in the factor is only rounding.
+  short_session_share: 0.35     # Short session: turnover under this share of the usual day.
+  session_compare_days: 21
+  largest_breaks: 20
+  manual_check_rows: 20
+  manual_check_seed: 20261231

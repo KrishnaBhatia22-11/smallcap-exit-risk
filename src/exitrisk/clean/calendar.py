@@ -2,7 +2,12 @@
 
 import polars as pl
 
-CARRIED = {"adj_close": "adj_close", "close": "last_raw_close"}
+CARRIED = {
+    "adj_close": "adj_close",
+    "last_raw_close": "close",
+    "symbol": "symbol",
+    "isin": "isin",
+}
 
 
 def trading_calendar(rows: pl.DataFrame) -> pl.DataFrame:
@@ -14,23 +19,41 @@ def trading_calendar(rows: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def fill_no_trade_days(rows: pl.DataFrame, calendar: pl.DataFrame) -> pl.DataFrame:
+def stock_spans(rows: pl.DataFrame) -> pl.DataFrame:
+    """Give the first and last date of each stock."""
+    return rows.group_by("stock_id").agg(
+        pl.col("date").min().alias("first"), pl.col("date").max().alias("last")
+    )
+
+
+def fill_no_trade_days(
+    rows: pl.DataFrame,
+    calendar: pl.DataFrame,
+    spans: pl.DataFrame | None = None,
+    earlier: pl.DataFrame | None = None,
+) -> pl.DataFrame:
     """Add a marked row for each trading day between a stock's first and last row.
 
     Added rows have traded = False, volume 0 and no raw prices. They carry the last adjusted
-    close and the last raw close forward. Only past values are used.
+    close, raw close, symbol and ISIN forward. Only past values are used.
+
+    To work on one year at a time, pass that year's rows and calendar, the `spans` of the whole
+    history, and `earlier`: each stock's last real row from before the year.
     """
     if rows.select("stock_id", "date").is_duplicated().any():
         raise ValueError("a stock has more than one row on the same day")
-    spans = rows.group_by("stock_id").agg(
-        pl.col("date").min().alias("first"), pl.col("date").max().alias("last")
-    )
+    spans = stock_spans(rows) if spans is None else spans
+    carried = {target: source for target, source in CARRIED.items() if source in rows.columns}
     grid = (
         spans.join_where(
             calendar, pl.col("date") >= pl.col("first"), pl.col("date") <= pl.col("last")
         )
         .select("stock_id", "date", "day")
         .sort("stock_id", "date")
+    )
+    before = (rows.clear() if earlier is None else earlier).select(
+        "stock_id",
+        *(pl.col(source).alias(f"earlier_{target}") for target, source in carried.items()),
     )
     return (
         grid.join(
@@ -39,13 +62,19 @@ def fill_no_trade_days(rows: pl.DataFrame, calendar: pl.DataFrame) -> pl.DataFra
             how="left",
             maintain_order="left",
         )
+        .join(before, on="stock_id", how="left", maintain_order="left")
         .with_columns(
             pl.col("traded").fill_null(False),
             pl.col("volume").fill_null(0),
             *(
-                pl.col(source).forward_fill().over("stock_id").alias(target)
-                for source, target in CARRIED.items()
+                pl.col(source)
+                .forward_fill()
+                .over("stock_id")
+                .fill_null(pl.col(f"earlier_{target}"))
+                .alias(target)
+                for target, source in carried.items()
             ),
         )
+        .drop(f"earlier_{target}" for target in carried)
         .sort("stock_id", "date")
     )
