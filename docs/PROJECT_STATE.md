@@ -10,6 +10,15 @@ chat must remind the owner before Phase 3 starts and explain it step by step. Ph
 published or used on a resume until it is done. Until then, never say that prices were checked against
 another source.
 
+## Published
+
+| item | value |
+|---|---|
+| repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
+| GitHub Actions | first run **passed** on commit `b822b2d`: [run 52962985274](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/52962985274) |
+| tags on GitHub | `definitions-v1` only |
+| secret scanning and push protection | on |
+
 ## The question
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
@@ -122,7 +131,8 @@ rate [X], comparison rate [X], pattern share [X]. Source: `reports/phase2_data_q
 - Plan and review in Claude chat, build in Claude Code. One prompt at a time.
 - One phase at a time. A plan comes first, then approval, then the build.
 - Every phase ends with a report, a phase record (`.md` and `.docx`) and an update to this file.
-- Commits stay local until the owner says to push. The GitHub account is KrishnaBhatia22-11.
+- Commits stay local until the owner says to push. The GitHub account is KrishnaBhatia22-11. The repo is public,
+  so check for private content before every push.
 
 ## Commands
 
