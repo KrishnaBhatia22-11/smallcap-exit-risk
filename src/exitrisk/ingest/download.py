@@ -69,6 +69,46 @@ class PanelSettings(BaseModel):
     manual_check_seed: int
 
 
+class GateSettings(BaseModel):
+    """How many jumps are enough to go on."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    jumps: int = Field(gt=0)
+    stocks: int = Field(gt=0)
+    years: int = Field(gt=0)
+    jumps_in_a_year: int = Field(gt=0)
+
+
+class JumpCheckSettings(BaseModel):
+    """Settings for checking the jump list. These are not study definitions."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seed: int
+    fake_levels: list[float]
+    bunch_width: float = Field(gt=0, lt=1)
+    bunch_ring: tuple[float, float]
+    beyond_margin: float = Field(gt=0, lt=1)
+    strong_luck: float = Field(gt=0, lt=1)
+    weak_luck: float = Field(gt=0, lt=1)
+    min_group_matches: int = Field(gt=0)
+    largest: int = Field(gt=0)
+    one_day_share: float = Field(gt=0, lt=1)
+    quiet_days: int = Field(gt=0)
+    early_days: int = Field(gt=0)
+    low_price: float = Field(gt=0)
+    examples: int = Field(gt=0)
+    busiest_months: int = Field(gt=0)
+    frequent_stocks: int = Field(gt=0)
+    extreme_days: int = Field(gt=0)
+    future_samples: int = Field(gt=0)
+    charts: int = Field(gt=0)
+    gate: GateSettings
+    distrust: dict[str, float]
+    guesses: dict[str, tuple[float, float]]
+
+
 class DataConfig(BaseModel):
     """Contents of config/data.yaml."""
 
@@ -82,6 +122,7 @@ class DataConfig(BaseModel):
     profile: ProfileSettings
     coverage: CoverageSettings
     panel: PanelSettings
+    jumps: JumpCheckSettings
 
 
 class RemoteFile(BaseModel):

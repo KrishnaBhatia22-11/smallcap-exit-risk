@@ -5,6 +5,7 @@ import typer
 from exitrisk.ingest.coverage import coverage
 from exitrisk.ingest.download import download
 from exitrisk.ingest.profile import profile
+from exitrisk.reporting.jumps import jumps
 from exitrisk.reporting.quality import panel
 from exitrisk.reporting.word import word
 
@@ -13,6 +14,7 @@ app.command()(download)
 app.command()(coverage)
 app.command()(profile)
 app.command()(panel)
+app.command()(jumps)
 app.command()(word)
 
 
