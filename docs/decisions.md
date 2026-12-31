@@ -51,3 +51,4 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2026-12-31 | A company may go back to an older symbol and still be joined | The owner's rule asks only for code, type, gap, new ISIN and one fit | My first version refused it |
 | 2026-12-31 | Owner approved open decisions 26 to 35 as they are. Rules locked as version 1.0.0, tag `definitions-v1` | The rules must be fixed before any result is seen. No number and no rule logic changed since `definitions-v1-rc3` | Keep the rules open during Phase 3 |
 | 2026-12-31 | Publish the repo on GitHub without a licence | The owner approved the push. The licence is still to be decided | Pick a licence without asking |
+| 2026-12-31 | Commit messages were cleaned of co-author lines, so all commit IDs changed. Files, authors, dates and order are the same | The owner asked for it | Keep the old messages |

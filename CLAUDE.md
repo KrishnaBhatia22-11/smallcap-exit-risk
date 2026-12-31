@@ -57,6 +57,7 @@ Then stop.
 - If something fails, show the exact error. Never replace it with fake data.
 - Ask before adding any package.
 - Commit locally. Push only when asked.
+- Never add Claude or any AI tool as author or co-author in commits, tags or pull requests.
 - Copy documents to the folder `Project Files` on the owner's Desktop, not to the old handoff folder.
   Find the Desktop in PowerShell with `[Environment]::GetFolderPath('Desktop')`. Never write that path
   in the repo. `1 Upload to new chat` holds the docs, phase `.md` files, data reports, the manual check

@@ -15,8 +15,8 @@ another source.
 | item | value |
 |---|---|
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
-| GitHub Actions | first run **passed** on commit `b822b2d`: [run 52962985274](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/52962985274) |
-| tags on GitHub | `definitions-v1` only |
+| GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
+| tags on GitHub | `definitions-v1` only, on commit `3ce8d1c` |
 | secret scanning and push protection | on |
 
 ## The question

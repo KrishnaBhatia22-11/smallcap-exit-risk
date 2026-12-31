@@ -17,7 +17,7 @@ approved Phase 1 and Phase 2 in advance.
 
 | time | what was done | what failed or was found |
 |---|---|---|
-| 2026-12-31 15:57 | Read all project files. Checked the handoff folder. Git is clean at d412627 | START_HERE.md and HANDOFF.md are not in the handoff folder, so they cannot be corrected |
+| 2026-12-31 15:57 | Read all project files. Checked the handoff folder. Git is clean at 000a4c4 | START_HERE.md and HANDOFF.md are not in the handoff folder, so they cannot be corrected |
 | 2026-12-31 16:04 | Phase 1: wrote config, loader and 131 rule test cases first (all failed: no code), then the rule functions. 165 tests pass | Real bug found by rereading: days with an unknown market return were removed before counting, so the 61-day wait was wrong. A failing test was added first, then the fix. One test helper forgot to adjust its prices; the helper was fixed, not the rule |
 | 2026-12-31 16:14 | Phase 1 self-review: fresh subagent as hostile reviewer, plus my own check that changed every config number by a little | My check: 7 numbers could change without a test noticing. Reviewer: 2 high, 5 medium and 6 low findings, listed in phase_01.md |
 | 2026-12-31 16:23 | Phase 1 gate passed: 199 tests, ruff, format and mypy clean. All review findings fixed or recorded | The first weekly rule (2 weeks) was wrong and was changed to 3; see open decision 1 |
@@ -35,3 +35,4 @@ approved Phase 1 and Phase 2 in advance.
 | 2026-12-31 17:38 | A fresh reviewer tried to break the rules. Fixed the findings, tests first, rebuilt twice (identical) and recounted (0 differences). Repeated the reviewer's 71 mistakes: 60 caught, 8 harmless, 3 no longer apply | Prices cannot be compared across the new joins: the publisher's factor starts again. Every join is now a price break (decision 26). The owner had the manual check file open, so Git was told to leave it alone during the run |
 | 2026-12-31 17:44 | Locked the rules as version 1.0.0 after the owner approved decisions 26 to 35. Added the problem statement and the pending price check to the records. Searched every file and the full history for private content before publishing | Nothing private found. No study rule was run |
 | 2026-12-31 17:48 | Published the repo with `main` and the tag `definitions-v1`. GitHub Actions passed on the first run. Turned on secret scanning and push protection | Nothing failed |
+| 2026-12-31 17:55 | Removed the co-author line from all 14 commit messages after a full backup. Compared every old commit with its new version: files, authors, dates and order are the same. Moved the three tags to the matching commits. Turned attribution off in the Claude Code settings | Nothing failed. All commit IDs changed |
