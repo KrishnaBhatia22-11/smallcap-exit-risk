@@ -3,7 +3,7 @@
 **Pump-and-Dump Risk Radar: A Machine Learning System for Estimating Crash and Exit Risk After Sharp
 Price Rises in Small Indian Stocks**
 
-Last updated: 2026-12-31. Read this first in every session, then `CLAUDE.md`.
+Last updated: 2027-01-01. Read this first in every session, then `CLAUDE.md`.
 
 **Price check: closed.** A script compared our prices with NSE's own files and with Yahoo Finance. It was not done by
 hand, and neither source is fully independent of our data. `reports/price_audit.md` says what we may claim.
@@ -14,10 +14,8 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 |---|---|
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
-| tags on GitHub | `definitions-v1` only, on commit `3ce8d1c` |
+| tags on GitHub | `definitions-v1` on commit `3ce8d1c`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
-
-Everything from Phase 3 is **committed locally and not pushed**. GitHub still shows the state before Phase 3.
 
 ## The question
 
@@ -34,32 +32,39 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 |---|---|
 | Phase 0, set up and check the data | passed |
 | Phase 1, define and test the rules | passed |
-| Phase 2, clean dataset 2012 to 2026 | **passed except manual price check** |
+| Phase 2, clean dataset 2012 to 2026 | passed. Prices compared by a script, see `reports/price_audit.md` |
 | Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
-| Phase 3, find and check the jumps | **passed**, for rules `1.1.0-rc1`. The owner's two checks are open |
+| Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. The owner still looks at ten charts |
 | Phase 4, outcomes | not started and **not approved** |
 
-Phases 1, 2, 2b and 3 were built while the owner was away, with approval given in advance for those runs only.
-From now on the normal rule applies again: one phase at a time, with a plan and an approval first.
+All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b and 3 were built while the owner was away, with approval given in
+advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
+approval first.
 
 ## Exact next step
 
-1. The owner looks at the ten charts, with the 5 steps in `docs/phase3_explained.md`.
-2. The owner checks the 10 open price rows from 2012 to 2020.
-3. The owner answers open decisions 36 to 43. Then the rules can be locked as `1.1.0`.
-4. Only then: a **plan** for Phase 4, which the owner approves before anything is built.
+1. The owner answers open decisions 44 and 45. A rule can only change before the first outcome is seen.
+2. The owner looks at the ten charts, with the 5 steps in `docs/phase3_explained.md`, and fills in
+   `reports/phase3_manual_check.csv`.
+3. Only then: a **plan** for Phase 4, which the owner approves before anything is built.
 
 ## Rules and their version
 
-**Version `1.1.0-rc1`, not locked yet.** Local tag `definitions-v1.1.0-rc1`. The owner approved two changes to
-`1.0.0` on 2026-12-31, after the jumps had been counted and before any outcome was calculated:
+**Version `1.1.0`, LOCKED on 2026-12-31, tag `definitions-v1.1.0`.** No rule changes after the first outcome is seen,
+except as a new version, with a reason, the owner's approval, and the old results kept next to the new ones.
+
+What changed since `1.0.0`, always after jumps had been counted and before any outcome was calculated:
 
 1. The market return is the middle 30-day return. The old line linked daily medians and ran too low.
 2. Main trapped, exit gap and pattern results need a raw close of Rs 10 or more on the jump day.
+3. A jump needs a rise of 50% of the stock itself, as well as 50 points more than the market.
+4. Every demerger leaves the main results, also an adjusted one.
+5. The 134 days in `config/doubtful_days_v1.csv` count as price breaks. No price was changed.
+6. Every main result is shown with and without jumps that are seen late, and jumps that are heavy only through cheap
+   locked days. One trapped rate for all prices is never shown.
 
-Version `1.0.0` keeps its tag `definitions-v1`, which must never move. The rules are in `docs/definitions.md`, and
-every number is in `config/definitions.yaml`. A change needs a new version, a reason in `docs/decisions.md` and the
-owner's approval.
+Version `1.0.0` keeps its tag `definitions-v1`. No tag may ever move. The rules are in `docs/definitions.md`, and
+every number is in `config/definitions.yaml`.
 
 The outcome and rate rules have **never been run on real data**. The jump rules have, since Phase 3.
 
@@ -95,19 +100,21 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 
 There are no study results: crash rate [X], trapped rate [X], comparison rate [X], pattern share [X].
 
-**The jump list,** rules `1.1.0-rc1`. Source: `reports/phase3_jumps.md`.
+**The jump list,** rules `1.1.0`. Source: `reports/phase3_jumps.md`.
 
 | fact | value |
 |---|---|
-| train and tune jumps | 3,634 (2,518 and 1,116) from 1,256 stocks, in 108 months |
-| test jumps, sealed | 2,109. Only counts per year may be shown |
-| with rules `1.0.0` | 5,025 jumps from 1,394 stocks. 1,496 are the same stock and day |
-| second program | 4,029 against 4,029 jumps with the dropped ones, 0 differences |
-| cut the data after 358 days | 0 answers changed |
-| main, cheap and early jumps, for trapped results | 2,847, 156 and 631 |
-| heavy activity at 3 times | 42.4% |
+| train and tune jumps | 3,497 (2,414 and 1,083) from 1,241 stocks, in 107 months |
+| test jumps, sealed | 1,988. Only counts per year may be shown |
+| with rules `1.0.0`, and `1.1.0-rc1` | 5,025 jumps from 1,394 stocks, and 3,634 from 1,256 |
+| second program | 3,868 against 3,868 jumps with the dropped ones, 0 differences |
+| cut the data after 360 days | 0 answers changed |
+| main, cheap and early jumps, for trapped results | 2,751, 139 and 607 |
+| heavy activity at 3 times | 43.3% |
 | at least one comparison stock | 99.4% |
-| warning signs written in advance | 1 of 10 went off: price limits are weak for all prices together (46.0%). From Rs 10 up it is 4.5% |
+| seen late, and heavy only through cheap locked days | 121, and 78 |
+| a doubtful day or a demerger in the 30 days | 2 jumps, and 3 jumps |
+| warning signs written in advance | 1 of 13 went off: price limits are weak for all prices together (46.0%). From Rs 10 up it is 4.5% |
 
 **The clean dataset.** Source: `reports/phase2_data_quality.md`.
 
@@ -125,7 +132,7 @@ There are no study results: crash rate [X], trapped rate [X], comparison rate [X
 
 ## Open problems, worst first
 
-0. **The jumps are not 3,634 separate pieces of evidence.** They come in waves. Phase 4 must leave out whole months
+0. **The jumps are not 3,497 separate pieces of evidence.** They come in waves. Phase 4 must leave out whole months
    and see how much its rates move.
 1. **Silence is not failure.** 494 companies are labelled stopped. The data does not say why, and only 2
    mergers are marked.
@@ -133,8 +140,9 @@ There are no study results: crash rate [X], trapped rate [X], comparison rate [X
    the publisher's factor starts again there. Each join counts as a price break. See decision 26.
 3. **55 companies are cut in two** by a gap of more than 30 calendar days. They are labelled "came back
    later", not "stopped".
-4. **April 2013 to early 2014 has many missing days** for small companies.
-5. **No BZ rows before July 2014,** so companies moved there look silent.
+4. **Prices of companies that stopped trading** could hardly be compared with a second supplier: Yahoo has 72 of 549.
+5. **NSE's files hide BZ trading before 9 July 2014,** so companies moved there look silent. The other missing days of
+   April 2013 to June 2014 are real days without a trade.
 6. **Late jumps have no full outcome.** After 2026-07-28 a full 60-day window is not certain.
 7. **Large steps without an adjustment.** 65 company breaks are not tiny prices; 30 follow a long gap.
 8. **Many companies vanish on one day:** 2015-01-29, 18 mass stops and 21 pauses. Cause not proven.
@@ -154,6 +162,8 @@ There are no study results: crash rate [X], trapped rate [X], comparison rate [X
 | 2026-12-31 | The market line of rules `1.0.0` ran too low, -6.1% per 30 days against +0.3%, so jumps were too easy | Rules `1.1.0-rc1`. Seen when we asked why 1,618 jumps rose less than 50% themselves |
 | 2026-12-31 | Claude's first Phase 3 report said that 0 of 5 warning signs went off | 1 of 6. It left out the fake price limits. A reviewer spotted this |
 | 2026-12-31 | Claude's second Phase 3 report told how many old jumps fell into the wait after a new jump | Forbidden: it uses days after a jump. Removed and logged. A reviewer spotted this |
+| 2026-12-31 | 418 jumps of `1.1.0-rc1` had risen less than 50% themselves, while the market fell | A jump must now also rise 50% itself |
+| 2026-12-31 | Claude's text called all 134 doubtful days "probably wrong" | 84 have weak evidence only. A reviewer spotted this |
 | 2026-12-31 | Claude's first text for decision 26 blamed only company restructuring for the price steps at joins | In 9 of 15 the publisher's factor starts again. A reviewer spotted this |
 
 ## How we work

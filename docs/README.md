@@ -4,6 +4,7 @@
 |---|---|
 | `PROJECT_STATE.md` | where the project is. Read this first |
 | `definitions.md` | every rule in simple words, version `1.1.0`, locked |
+| `ROADMAP.md` | the plan for all phases, also as `.docx` |
 | `problem_statement.md` | the problem and what the finished project should do; also as `.docx` |
 | `open_decisions.md` | choices put to the owner. The newest ones wait for an answer |
 | `decisions.md` | choices made, with reasons |

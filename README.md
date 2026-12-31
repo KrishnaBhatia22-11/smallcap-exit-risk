@@ -26,8 +26,8 @@ prices. It never says that anybody manipulated a stock.
 |---|---|
 | Download at a fixed version, with checksums | built |
 | Clean dataset, 2012 to 2026 | built. It matches its source. A script also compared it with NSE's files and Yahoo Finance, see `reports/price_audit.md` |
-| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written and tested, version `1.1.0-rc1`. The outcome rules have never been run on real data |
-| List of jumps, 2012 to 2021 | built and checked: 3,634 jumps from 1,256 stocks. See `reports/phase3_jumps.md` |
+| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested and locked as version `1.1.0`. The outcome rules have never been run on real data |
+| List of jumps, 2012 to 2021 | built and checked: 3,497 jumps from 1,241 stocks. See `reports/phase3_jumps.md` |
 | Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |
 
 **Planned, not built**
@@ -41,10 +41,12 @@ prices. It never says that anybody manipulated a stock.
 
 There are **no study results yet**. Jumps have been counted. No crash, trapped case or other ending has.
 
-**One rule was changed after the first count.** The first version of the market line ran too low, so it found 5,025
-jumps, and many of them had hardly beaten a typical small stock. We changed the rule before looking at any ending,
-and kept the first run in `reports/phase3_rules_1.0.0`. The story is in `docs/phase3_explained.md`. The project
-state is in `docs/PROJECT_STATE.md`.
+**The rules were changed twice after a first count, and are now locked.** The first market line ran too low, so it
+found 5,025 jumps, and many of them had hardly beaten a typical small stock. The second version found 3,634, but 418
+of these had risen less than 50% themselves, while the market fell. Both changes were made before looking at any
+ending, and both older runs are kept in `reports/`. The story is in `docs/phase3_explained.md`.
+
+The project state is in `docs/PROJECT_STATE.md`, and the plan for all phases in `docs/ROADMAP.md`.
 
 ## Run it (Windows PowerShell)
 

@@ -5,8 +5,10 @@ That is Phase 4.
 
 ## What is a jump?
 
-A small stock jumps when it beats the typical small stock by 50 percentage points or more in 30 trading days.
-That is about six weeks.
+A small stock jumps when two things are true over 30 trading days, which is about six weeks:
+
+1. its own price rose by 50% or more
+2. it beat the typical small stock by 50 percentage points or more
 
 - **Small** means less traded: outside the list of the 500 most traded securities.
 - **The typical small stock** is our market line. Take all small stocks, look at what each did over the same 30
@@ -35,7 +37,7 @@ This is what happened in the real data, 2012 to 2021:
 
 A jump is "stock minus market". With a market line that is 6 points too low, a stock needs 6 points less to be
 called a jump. So the old list had 5,025 jumps, and 1,618 of them had risen less than 50% themselves. The new rule
-takes the middle of the 30-day returns, the last column of the table. It gives 3,634 jumps.
+takes the middle of the 30-day returns, the last column of the table. It gave 3,634 jumps.
 
 **How did we find it?** Not with a test. Both programs agreed, because both followed the same wrong idea. We saw
 it when we asked a simple question about the result: if a jump means +50%, why did a third of the jumps rise less?
@@ -45,6 +47,24 @@ is wrong.
 **Is it cheating to change the rule after seeing the jumps?** It can be. So we did four things: the first run is
 kept as it is, the reason is written down, the change was in Git before the new run, and no crash or other ending
 had been calculated. We did not know if the change would make our final answer look better or worse.
+
+## The second change: the stock must rise itself
+
+Even with the right market line, 418 of the 3,634 jumps had risen less than 50% themselves. How? Look at March 2020.
+The middle small stock lost 45% in 30 days. A stock that gained only 10% beat it by 55 points, so the rule called it a
+jump. It was a strong stock, but nobody would call it a sharp price rise.
+
+So a jump now needs both: +50% itself, and 50 points more than the market. That gives **3,497 jumps from 1,241
+stocks**. With this change the rules are locked as version `1.1.0`. After we see the first outcome, no rule changes,
+except as a new version with the old results kept beside it.
+
+## Days we do not trust
+
+A script compared our prices with two other sources (`reports/price_audit.md`). The raw prices are fine. But on 134
+days our adjustment for a dividend, a split or another event is wrong or may be wrong. We do not correct them,
+because we cannot prove the right number. We keep them on a list, and a jump near such a day stays out of the main
+results. The same goes for every demerger, which is when a company splits off a part of itself. Only 5 jumps have such
+a day in their 30 days.
 
 ## One real jump, step by step
 
@@ -58,12 +78,13 @@ What came later is an outcome, and we have not looked at it.
    There was no split, bonus or dividend in between, so no adjustment was needed.
 3. **What did the market line do?** Of the stocks that were small on 2017-10-27, 942 traded on 2017-12-08. The
    middle one of them gained **4.0%** over the same 30 days.
-4. **What is the excess?** 71.7% - 4.0% = **67.8%** with all decimals. This is above 50%.
+4. **What is the excess?** 71.7% - 4.0% = **67.8%** with all decimals. Both numbers, 71.7% and
+   67.8%, are above 50%.
 5. **Was the day before already a jump?** No. On 2017-12-07 the excess was 32.7%. On 2017-12-08 the stock rose
    20.0% in one day and passed the line. So the jump day is 2017-12-08.
 6. **Was there a jump shortly before?** No. After a jump we wait 61 trading days, so that one long rise is not
    counted many times.
-7. **Is there a known problem inside the 30 days?** No price break, rights issue, unadjusted demerger or merger.
+7. **Is there a known problem inside the 30 days?** No price break, doubtful day, demerger, rights issue or merger.
 8. **Was trading heavy?** By our rule, yes. The middle day of these 30 days had 4.5 times the turnover of the
    middle day of the 60 days before. The rule asks for 3.
 9. **Which stocks do we compare it with?** Five other small stocks that did not jump, with a similar price and
@@ -71,7 +92,8 @@ What came later is an outcome, and we have not looked at it.
 10. **Which results will it count for?** The date is after July 2014 and the price is Rs 10 or more, so it counts
     for all main results.
 
-You can see this jump in `reports/phase3_charts/2017-12-08_MOTOGENFIN.png`. The chart ends on the jump day.
+You can see this jump in `reports/phase3_rules_1.1.0-rc1/phase3_charts/2017-12-08_MOTOGENFIN.png`. The chart was made
+with the version before, which has the same jump. It ends on the jump day.
 
 ## How do we know the list is right?
 
@@ -85,7 +107,7 @@ You can see this jump in `reports/phase3_charts/2017-12-08_MOTOGENFIN.png`. The 
 | Deliberate mistakes | We break a copy of the code on purpose and see if the tests notice |
 
 None of these can prove that the **prices** are right, or that the **rule** is a good one. All of them start from
-the same data and the same rule. That is why your own price check matters.
+the same data and the same rule. That is why the price audit and your look at the charts matter.
 
 ## Price limits: a guess that we tested
 
@@ -109,10 +131,13 @@ ones are shown apart. Crashes do not need the limits, so they use every price.
 
 ## Jumps that are seen late
 
-133 of the 3,634 jumps were already 50% above the market the day before. Why did the rule not see them then? Because
-the stock did not count as small 30 days before that: it cost under Rs 5, was too new, or was one of the most
-traded. When that changed, the rule woke up, and the rise was old. Such a jump is real, but a buyer on that day
-comes late. We mark these jumps, and you decide how to use them.
+121 of the 3,497 jumps were already in a jump on their last trading day before. Why did the rule
+not see them then? Because
+the stock did not count as small 30 days before that: it cost under Rs 5, was too new, traded on too few
+days, or was one of the most traded. When that changed, the rule woke up, and the rise was old. Such a jump is
+real, but a buyer on that day
+comes late. We mark these jumps, and every main result will be shown with and
+without them.
 
 ## Why many jumps are not much evidence
 
