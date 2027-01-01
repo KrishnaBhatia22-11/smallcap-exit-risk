@@ -42,8 +42,8 @@ files = ["src", "tests"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-# pyarrow does not ship type information.
-module = ["pyarrow.*"]
+# These do not ship type information.
+module = ["pyarrow.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

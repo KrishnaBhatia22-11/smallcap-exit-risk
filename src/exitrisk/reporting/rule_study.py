@@ -100,9 +100,11 @@ def make_setup(config: DataConfig, rules: Definitions, calendar: pl.DataFrame) -
     )
 
 
-def load_jumps(folder: Path, outcome: str, period: str, setup: Setup) -> list[Jump]:
-    """The jumps of one open period, through the guarded door."""
-    names = CRASH_FACTS if outcome == "crash" else NEEDS[TRAPPED_CARD]
+def load_jumps(
+    folder: Path, outcome: str, period: str, setup: Setup, names: Sequence[str] = ()
+) -> list[Jump]:
+    """The jumps of one open period, through the guarded door. `names` are other facts to load."""
+    names = names or (CRASH_FACTS if outcome == "crash" else NEEDS[TRAPPED_CARD])
     data = load_training(folder, ANSWERS[outcome], names, period)
     found = [
         Jump(key["stock_id"], key["day"], key["date"], facts, bool(bad))
@@ -210,18 +212,18 @@ def frozen_text(train: dict[str, Any], rules_version: str) -> str:
     return json.dumps(content, indent=1) + "\n"
 
 
-def frozen_commit(path: Path) -> dict[str, str]:
-    """Commit and time of the frozen rule. The tag must hold exactly the same file."""
+def frozen_commit(path: Path, version: str = VERSION) -> dict[str, str]:
+    """Commit and time of a frozen file. The tag must hold exactly the same file."""
     name = path.as_posix()
     if git("status", "--porcelain", "--", name):
         raise FrozenRuleError(f"{name} has changes that are not committed")
     found = git("log", "-1", "--format=%H %cI", "--", name)
     if not found:
         raise FrozenRuleError(f"{name} is not in Git")
-    if not git("tag", "--list", VERSION):
-        raise FrozenRuleError(f"the tag {VERSION} is missing")
-    if json.loads(git("show", f"{VERSION}:{name}")) != json.loads(path.read_text("utf-8")):
-        raise FrozenRuleError(f"{name} is not the file of the tag {VERSION}")
+    if not git("tag", "--list", version):
+        raise FrozenRuleError(f"the tag {version} is missing")
+    if json.loads(git("show", f"{version}:{name}")) != json.loads(path.read_text("utf-8")):
+        raise FrozenRuleError(f"{name} is not the file of the tag {version}")
     commit, when = found.split()
     return {"commit": commit, "committed": when}
 

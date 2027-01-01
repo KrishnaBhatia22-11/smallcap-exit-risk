@@ -84,5 +84,28 @@ def rule(
         run_rule(data_dir, open_tune)
 
 
+@app.command()
+def model(
+    data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
+        "data/processed"
+    ),
+    fact: Annotated[
+        list[str] | None,
+        typer.Option(help="Score one new jump, for example --fact raw_price=12.5. Repeat it."),
+    ] = None,
+    open_tune: Annotated[
+        bool, typer.Option("--open-tune", help="The one look at tune. Only after the freeze.")
+    ] = False,
+) -> None:
+    """Compare machine learning with the share price, or score one new jump."""
+    # Loaded only here, for the same reason.
+    from exitrisk.reporting.model import print_model_score, run_model
+
+    if fact:
+        print_model_score(fact)
+    else:
+        run_model(data_dir, open_tune)
+
+
 if __name__ == "__main__":
     app()

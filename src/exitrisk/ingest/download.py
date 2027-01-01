@@ -198,6 +198,39 @@ class RuleSettings(BaseModel):
     guesses: dict[str, tuple[float, float]]
 
 
+class ModelSettings(BaseModel):
+    """Settings for the models. The reasons are in docs/model_plan_phase7.md."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    first_inner_year: int
+    least_bad: int = Field(gt=0)
+    fallback: int = Field(ge=0)
+    cut_tail: float = Field(gt=0, lt=0.5)
+    alphas: list[float] = Field(min_length=1, max_length=12)
+    leaves: list[int]
+    trees: list[int]
+    least_in_leaf: list[int]
+    tree_params: dict[str, int | float]
+    seed: int
+    high_from: float = Field(gt=0, lt=1)
+    low_under: float = Field(gt=0, lt=1)
+    ratio_all: tuple[float, float]
+    ratio_year: tuple[float, float]
+    slope: tuple[float, float]
+    calibration_groups: int = Field(gt=1)
+    largest_gap: float = Field(gt=0, lt=1)
+    seeds: int = Field(gt=0)
+    more_years: list[int]
+    more_years_test: list[int]
+    improving: float = Field(gt=0, lt=1)
+    worst: int = Field(gt=0)
+    shuffles: dict[str, int]
+    shuffle_range: tuple[float, float]
+    workers: int = Field(gt=0)
+    guesses: dict[str, tuple[float, float]]
+
+
 class FeatureSettings(BaseModel):
     """Settings for the features of a jump. The reasons are in docs/feature_plan_phase5.md."""
 
@@ -242,6 +275,7 @@ class DataConfig(BaseModel):
     added_later: AddedLaterSettings
     review_checks: ReviewCheckSettings
     rule: RuleSettings
+    model: ModelSettings
     features: FeatureSettings
 
 

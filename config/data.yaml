@@ -239,6 +239,47 @@ rule:
     high_group: [0.15, 0.25]
     trapped: [0.25, 0.45]
 
+# Settings for the models of Phase 7. They were written before any model was trained. The reasons are in
+# docs/model_plan_phase7.md. Test years, gap, main score and Covid months are those of `rule`.
+model:
+  first_inner_year: 2013        # Years that may help to choose a setting inside the learning years.
+  least_bad: 10                 # Bad endings needed before such a year, and in it.
+  fallback: 3                   # Place of the setting if no year counts. 0 is the first.
+  cut_tail: 0.01                # Facts are cut off at the 1% and the 99% point.
+  alphas: [3000, 1000, 300, 100, 30, 10, 3, 1]
+  leaves: [2, 4, 8]
+  trees: [60, 150]
+  least_in_leaf: [50, 20]
+  tree_params:
+    learning_rate: 0.05
+    feature_fraction: 0.5
+    bagging_fraction: 0.8
+    bagging_freq: 1
+    lambda_l2: 1.0
+  seed: 20270101
+  high_from: 0.80               # Points of the estimates of the learning jumps.
+  low_under: 0.40
+  ratio_all: [0.80, 1.25]       # When may a model show a percentage?
+  ratio_year: [0.67, 1.50]
+  slope: [0.80, 1.25]
+  calibration_groups: 5
+  largest_gap: 0.05
+  seeds: 20
+  more_years: [1, 2, 3, 4, 5]
+  more_years_test: [2017, 2018, 2019]
+  improving: 0.02               # 5 years against 3 years.
+  worst: 10
+  shuffles: {M1: 1000, M2: 200, trapped: 1000}
+  shuffle_range: [0.17, 0.23]
+  workers: 8
+  guesses:
+    m1_train: [0.33, 0.44]
+    m2_train: [0.30, 0.43]
+    gain_train: [-0.03, 0.07]
+    tune: [0.25, 0.45]
+    inside_price: [0.52, 0.62]
+    trapped: [0.42, 0.56]
+
 # Settings for the features of Phase 5. These are not study definitions. They were written before any
 # feature was worked out on real data. The reasons are in docs/feature_plan_phase5.md.
 features:
