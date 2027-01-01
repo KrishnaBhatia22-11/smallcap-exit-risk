@@ -489,3 +489,28 @@ and it must come **before** the first outcome is seen.
   and nobody has yet looked at what others have published.
 - **Recommendation.** Maybe. Decide after the final test, and after a search of earlier work.
 - **Alternative.** Decide now, and plan for it.
+
+## After Phase 5
+
+### 49. Publish Phase 5 on GitHub?
+
+- **Question.** The commits of Phase 5 are local. They show no new result about crashes, apart from the alarm table: how
+  well each single feature separates crashes in train.
+- **Recommendation.** Yes, after reading the report. The alarm table already says that it is no ranking.
+- **Alternative.** Push together with Phase 6.
+
+### 50. Add a feature for the size of the daily moves?
+
+- **Question.** The two swings measure how uneven the daily moves are. A stock that rises 5% every day looks calm. A feature
+  such as "average size of a daily move" would see it.
+- **Recommendation.** No. A reviewer found 4 such jumps among 3,497, and `own_return` and the locked days see them too. Adding features
+  after looking at values is how studies fool themselves.
+- **Alternative.** Add it now, before any model, as version 2 of the plan, with the reason written down.
+
+### 51. May Phase 6, the simple rule, start?
+
+- **Question.** Phase 6 writes one or two rules that a person can use without a computer. Their numbers are chosen on
+  train, and checked once on tune. A model must beat them later.
+- **Recommendation.** Yes, with a plan first. The plan must say how many rules are tried, and how they are judged. Checks
+  inside train must keep whole quarters together, because two features almost give away the day.
+- **Alternative.** Pause until the owner has looked at the open charts of Phases 3 and 4.

@@ -182,6 +182,44 @@ ends on 2021-12-31 (`data/processed/open_until_2021/`).
 | `future_other_action`, `future_demerger`, `future_price_break`, `future_buyback` | events that leave a jump out, or only mark it |
 | `future_return_at_end`, `future_highest_rise` | return on the last day of the window, and the highest close, both against entry |
 
+## Feature files
+
+Made by `uv run exitrisk features` in `data/processed/features/`, for train and tune only. The exact formulas are in
+`docs/feature_plan_phase5.md`.
+
+| file | what is inside |
+|---|---|
+| `features.parquet` | one row per jump: `stock_id`, `date`, `day`, `period` and the 20 features. **No outcome** |
+| `labels_for_training.parquet` | `stock_id`, `day` and three labels. **It knows the future** |
+| `checksums.json` | says which two files passed the checks. Without it they cannot be loaded |
+
+The first four columns only say which jump a row is. They may never be an input. Load the files only with
+`exitrisk.models.inputs`, which refuses labels, dates, unknown names, changed files and sealed periods.
+
+| column | meaning | empty if |
+|---|---|---|
+| `own_return`, `market_return` | 30-day return of the stock, and of the middle small stock | never |
+| `largest_day_share` | share of the rise that came on its best day, in logarithms | a price break lies in the rise |
+| `days_since_high`, `fall_from_high` | days since the highest close of the rise, and how far below it the price is | as above |
+| `swing_before`, `swing_during` | standard deviation of the daily moves. **How uneven they are, not how large** | too few moves |
+| `turnover_multiple` | middle turnover in the rise, divided by that of the 60 days before | the lower number is 0 |
+| `turnover_vs_market` | normal turnover, divided by that of the middle small stock of the day | never expected |
+| `no_trade_days` | days without a trade in the last 90 days | never |
+| `upper_locked_days`, `lower_locked_days` | locked days in the rise, from Rs 10 | never |
+| `cheap_locked_days` | locked days in the rise under Rs 10. Doubtful | never |
+| `raw_price` | the price really paid, in rupees | never |
+| `listed_days` | trading days since the first trade, at most 250 | never |
+| `price_vs_past_high` | price against its highest close from day t-249 to t-30 | a price break in the rise, or under 60 days |
+| `earlier_jumps` | its own jumps in the 250 days before | never |
+| `market_jump_share` | jumps of other stocks in 30 days, per small stock | before trading day 118, so in early 2012 |
+| `old_rise`, `trade_to_trade` | 0 or 1: the rise began long before, and series BE or BZ | never |
+
+| label | meaning |
+|---|---|
+| `future_in_main_rates` | the jump counts in the main crash rate of Phase 4 |
+| `future_crashed` | crashed. Empty if the jump is not in the main rates |
+| `future_trapped` | trapped. Empty outside the main group, and for windows with weekly trading |
+
 ## Columns that know the future
 
 Never use these as an input to a rule or a model:

@@ -21,8 +21,8 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 2 | Clean data | done, with phase 2b that finished the rules |
 | V1 | 3 | Jumps | done. The rules are locked as version 1.1.0 |
 | V1 | 4 | Outcomes | done and published |
-| V1 | 5 | Features | planned, next, needs approval |
-| V1 | 6 | Simple rule | planned |
+| V1 | 5 | Features | done, not yet published |
+| V1 | 6 | Simple rule | planned, next, needs approval |
 | V1 | 7 | Models | planned |
 | V1 | 8 | Final test | planned |
 | V1 | 9 | Backend | planned |
@@ -135,7 +135,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **Pass mark.** No feature changes when later days are deleted.
 - **The owner checks.** Read the list of features.
 - **Main risk.** A feature that knows the future makes a model look good and is worthless.
-- **Status.** Planned.
+- **Status.** Done. 20 features for 3,497 jumps. No value changes when later days are deleted.
 
 ### Phase 6: Simple rule
 

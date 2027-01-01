@@ -48,8 +48,8 @@ prices. It never says that anybody manipulated a stock.
 
 ## What is built and what is planned
 
-`docs/problem_statement.md` describes the finished project. Today the groundwork, the list of jumps and the
-outcome study of 2012 to 2021 exist.
+`docs/problem_statement.md` describes the finished project. Today the groundwork, the list of jumps, the
+outcome study of 2012 to 2021 and the features of each jump exist.
 
 **Built**
 
@@ -60,6 +60,7 @@ outcome study of 2012 to 2021 exist.
 | Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested and locked as version `1.1.0`. Since then they have been run on jumps of 2012 to 2021 only |
 | What happened after the jumps, 2012 to 2021 | calculated and checked with a second program. See `reports/phase4_outcomes.md` |
 | List of jumps, 2012 to 2021 | built and checked: 3,497 jumps from 1,241 stocks. See `reports/phase3_jumps.md` |
+| 20 facts about each jump that were known on its day | built and checked for leaks. Not yet tested as warning signs. See `reports/phase5_features.md` |
 | Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |
 
 **Planned, not built**
@@ -88,6 +89,7 @@ uv run exitrisk download --years 2012,2024 --raw
 uv run exitrisk panel
 uv run exitrisk jumps
 uv run exitrisk outcomes
+uv run exitrisk features
 ```
 
 This downloads about 290 MB and builds the clean dataset in `data/processed`. The build takes about
@@ -96,7 +98,9 @@ have and checks every checksum. `--raw` also gets the raw price files, which are
 compare them with the adjusted ones.
 
 `jumps` finds the jumps, runs every check and writes the report. It takes about 20 minutes. `outcomes` works out what
-happened after them, up to the end of 2021, and takes about 10 minutes. Both refuse to run if the code is not committed.
+happened after them, up to the end of 2021, and takes about 10 minutes. `features` describes each
+jump by what was known on its day, and tries to find a leak. It takes 1 to 1.5 hours. All three refuse to run if the code is
+not committed.
 
 The Phase 0 profile of one year: `uv run exitrisk coverage`, then
 `uv run exitrisk profile --years 2024`.

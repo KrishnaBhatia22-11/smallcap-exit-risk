@@ -14,6 +14,7 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 |---|---|
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
+| Phase 4 | pushed on 2027-01-01, commit `21207d9`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53117514814) |
 | tags on GitHub | `definitions-v1` on commit `3ce8d1c`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
 
@@ -36,15 +37,17 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
 | Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. The owner still looks at ten charts |
 | Phase 4, outcomes | **passed**, accepted by the owner and published. The owner still looks at some of the 20 charts |
-| Phase 5, features | not started and **not approved** |
+| Phase 5, features | **passed**, only local, not pushed |
+| Phase 6, simple rule | not started and **not approved** |
 
-All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3 and 4 were built while the owner was away, with approval given
+All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4 and 5 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
 approval first.
 
 ## Exact next step
 
-1. Phase 5, features, is approved by the owner and is being built. It is not pushed.
+1. The owner reads `reports/phase5_features.md` and `docs/phase5_explained.md`, and answers open decisions 49 to 51:
+   publish Phase 5, one more feature, and may Phase 6 start? No Phase 6 code before that.
 2. The owner looks at some of the 20 charts and fills in `reports/phase4_manual_check.csv`. The ten charts of Phase 3
    are still open too, `reports/phase3_manual_check.csv`.
 
@@ -70,7 +73,7 @@ every number is in `config/definitions.yaml`.
 with the old results kept next to the new ones.
 
 **Still forbidden:** anything about test jumps apart from jumps and stocks per year, and any price after 2021-12-31 in
-an outcome, a check or a review. Columns that start with `future_` may never become features.
+an outcome, a feature, a check or a review. Columns that start with `future_` may never become features.
 
 ## Dataset version
 
@@ -91,10 +94,10 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | `src/exitrisk/jumps/` | finds the jumps, and seals the test period |
 | `src/exitrisk/checks/` | tries to prove the jump list wrong |
 | `src/exitrisk/outcomes`, `evaluate` | what happened after a jump, the rates and their 95% ranges |
-| `src/exitrisk/proofs/` | tries to prove the outcomes wrong: second program, fake jumps, 20 cases |
+| `src/exitrisk/proofs/` | tries to prove the outcomes wrong, and the two feature checks that may see outcomes or raw files |
 | `src/exitrisk/reporting/` | the reports, charts and Word files |
-| `src/exitrisk/features` | heavy activity, known on the jump day |
-| `src/exitrisk/models` | empty |
+| `src/exitrisk/features` | 20 facts known on the jump day, for the whole list or one new jump |
+| `src/exitrisk/models` | the guarded door to features and labels. No model yet |
 | `tests/` | tests on tiny made-up tables, no internet |
 | `api`, `web`, `agent`, `mcp_server` | a one-line README each |
 
@@ -116,6 +119,21 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
   direction
 - enough cases for a crash model. For a trapped model only just: exactly 100 in train, and 100 are needed
 - **never say** that jumps cause crashes, that trapped means a loss, or that we predict
+
+**What was known on the jump day,** rules `1.1.0`. Source: `reports/phase5_features.md`.
+
+| fact | value |
+|---|---|
+| features | 20 for each of 3,497 jumps. 12 in the crash set, 5 in the trapped set |
+| leak checks | 0 changed values: cut, nonsense, later split, and the raw files cut on 20 days |
+| second program, and a reviewer's own code | 0 differences |
+| alarm, train only, line 0.75 | did not ring. Highest: `raw_price`, 0.66. **Not a ranking** |
+| missing | 28 jumps miss at least one feature |
+| near-copies | `days_since_high` and `fall_from_high`. No set holds both |
+| train against tune | 4 features clearly differ: both market features, `own_return`, `largest_day_share` |
+
+Load features only with `exitrisk.models.inputs`. Checks inside train must keep whole quarters together, because two
+features almost give away the day.
 
 **The jump list,** rules `1.1.0`. Source: `reports/phase3_jumps.md`.
 
@@ -186,6 +204,8 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | 2026-12-31 | Claude's first text for decision 26 blamed only company restructuring for the price steps at joins | In 9 of 15 the publisher's factor starts again. A reviewer spotted this |
 | 2027-01-01 | Claude's first Phase 4 report made claims that were too strong: a "fair" comparison, heavy activity, and trapped without saying that it is not always a loss | Reworded. No planned number changed. A reviewer spotted this |
 | 2027-01-01 | The planned check of similar swings looks only at days before the rise | Said on the first page, and a further check is under "Added later" |
+| 2027-01-01 | Claude's first Phase 5 report would have said "No leak found" whatever the checks gave, and did not name that its leak tests start from the finished dataset | The sentence depends on the result, and a fourth test starts from the raw files. A reviewer spotted this |
+| 2027-01-01 | The feature plan calls the two swings "the usual size of a daily move" | They measure how uneven the moves are. Formula unchanged |
 
 ## How we work
 
@@ -203,6 +223,7 @@ uv run exitrisk download --years 2012-2026
 uv run exitrisk panel
 uv run exitrisk jumps
 uv run exitrisk outcomes
+uv run exitrisk features
 uv run ruff check
 uv run ruff format --check
 uv run mypy
