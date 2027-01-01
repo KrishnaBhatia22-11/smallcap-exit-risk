@@ -1108,9 +1108,12 @@ def added_section(a: dict[str, Any], c: Checks, settings: OutcomeCheckSettings, 
             "### Trapped, but not below entry",
             f"Of the {below['trapped']:,} trapped main jumps, {below['not_below_entry']:,} were "
             "not "
-            "below the entry price on the third blocked day. Counting only holders who were below "
-            "it:",
+            "below the entry price on the third blocked day of their first trap. Counting only "
+            "holders who were below it then:",
             judged_table(below["compared"], few),
+            "Some were trapped again later. Counting holders who were below entry in any of their "
+            "traps:",
+            judged_table(below["any_trap"], few),
             f"The first locked day of these runs, by price limit: {levels}. A stock with a small "
             "limit is blocked sooner.",
             "### Only the first jump of each stock",

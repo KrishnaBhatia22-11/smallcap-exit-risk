@@ -611,22 +611,23 @@ def test_swings_during_the_rise_use_days_t29_to_t() -> None:
 @pytest.mark.parametrize(
     ("closes", "lower", "since"),
     [
-        ([100.0] * 80, (5, 6, 7), 7),
-        ([100.0] * 80, (5, 6, 9, 10, 11, 12), 11),
-        ([100.0] * 5 + [None] * 2 + [100.0] * 73, (7,), 7),
+        ([100.0] * 80, (5, 6, 7), [7]),
+        ([100.0] * 80, (5, 6, 9, 10, 11, 12), [11]),
+        ([100.0] * 5 + [None] * 2 + [100.0] * 73, (7,), [7]),
         # The first run has no locked day, so nobody counts as trapped by it.
-        ([100.0] * 5 + [None] * 3 + [100.0] * 72, (20, 21, 22), 22),
-        ([100.0] * 80, (), None),
-        ([100.0] * 80, (59, 60, 61), 61),
+        ([100.0] * 5 + [None] * 3 + [100.0] * 72, (20, 21, 22), [22]),
+        ([100.0] * 80, (5, 6, 7, 20, 21, 22, 23), [7, 22]),
+        ([100.0] * 80, (), []),
+        ([100.0] * 80, (59, 60, 61), [61]),
     ],
 )
 def test_the_day_on_which_a_holder_is_trapped(
-    closes: list[float | None], lower: tuple[int, ...], since: int | None
+    closes: list[float | None], lower: tuple[int, ...], since: list[int]
 ) -> None:
     item = outcome(closes, lower=lower)
     assert item.entry_day == 1
-    assert bool(item.trapped) is (since is not None)
-    assert added_later.trapped_since(path(closes, lower=lower), item, RULES) == since
+    assert bool(item.trapped) is bool(since)
+    assert added_later.trap_days(path(closes, lower=lower), item, RULES) == since
 
 
 def test_trapped_below_entry(view: made.View, data: OpenData, table: list[Row]) -> None:
@@ -636,21 +637,27 @@ def test_trapped_below_entry(view: made.View, data: OpenData, table: list[Row]) 
         for stock, day, price in data.table.select("stock_id", "day", "adj_close").iter_rows()
     }
 
-    def below(row: Row) -> bool:
-        """Look for the first run again, from the daily rows."""
+    def traps_below(row: Row) -> list[bool]:
+        """Look for the runs again, from the daily rows, and compare each with the entry price."""
         if not trapped(row):
-            return False
+            return []
         days = range(row["entry_day"] + 1, row["window_end"] + 1)
         place = data.market.paths[row["stock_id"]]
         states = "".join(
             "L" if place.is_lower_locked(d) else "-" if place.did_trade(d) else "n" for d in days
         )
-        run = next(m for m in re.finditer("[Ln]{3,}", states) if "L" in m.group())
-        day = days[run.start() + 2]
-        last = max(d for s, d in prices if s == row["stock_id"] and d <= day)
-        return bool(prices[row["stock_id"], last] < row["entry_price"])
+        runs = [m.start() for m in re.finditer("[Ln]{3,}", states) if "L" in m.group()]
+        last = [
+            max(d for s, d in prices if s == row["stock_id"] and d <= days[start + 2])
+            for start in runs
+        ]
+        return [bool(prices[row["stock_id"], day] < row["entry_price"]) for day in last]
+
+    def below(row: Row) -> bool:
+        return traps_below(row)[:1] == [True]
 
     check(found["compared"]["together"], rate(table, in_main, below))
+    check(found["any_trap"]["together"], rate(table, in_main, lambda row: any(traps_below(row))))
     assert found["not_below_entry"] == sum(
         in_main(row) and trapped(row) and not below(row) for row in table
     )

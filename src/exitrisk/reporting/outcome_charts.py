@@ -42,7 +42,10 @@ def start(title: str, subtitle: str, height: float = 4.5) -> tuple[Figure, Axes]
 def finish(figure: Figure, axis: Axes, path: Path, commit: str, legend: bool = True) -> None:
     """Add the legend and the code version, and save."""
     if legend:
-        axis.legend(frameon=False, fontsize=9, labelcolor=INK)
+        # Under the plot, so that it can never cover a line.
+        figure.legend(
+            loc="outside lower center", ncols=2, frameon=False, fontsize=9, labelcolor=INK
+        )
     figure.text(0.995, 0.985, f"code {commit[:7]}", ha="right", va="top", fontsize=7, color=SOFT)
     figure.savefig(path, dpi=DPI, metadata={"Software": None})
     plt.close(figure)

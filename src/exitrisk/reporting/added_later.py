@@ -95,43 +95,49 @@ def swing_medians(
     return rows
 
 
-def trapped_since(path: StockPath, item: JumpOutcome, rules: Definitions) -> int | None:
-    """The day on which a holder became trapped: the third blocked day of the first such run."""
+def trap_days(path: StockPath, item: JumpOutcome, rules: Definitions) -> list[int]:
+    """The third blocked day of every run that traps a holder."""
     if not item.trapped or item.entry_day is None or item.window_end is None:
-        return None
-    need, run = rules.outcome.trapped_run_days, list[int]()
+        return []
+    need, run, found = rules.outcome.trapped_run_days, list[int](), list[int]()
     for day in range(item.entry_day + 1, item.window_end + 2):
         inside = day <= item.window_end
         if inside and (path.is_lower_locked(day) or not path.did_trade(day)):
             run.append(day)
             continue
         if len(run) >= need and any(path.is_lower_locked(d) for d in run):
-            return run[need - 1]
+            found.append(run[need - 1])
         run = []
-    raise ValueError("a trapped window has no trapped run")
+    return found
 
 
 def below_entry(view: View, data: OpenData, rules: Definitions, few: int) -> dict[str, Any]:
-    """Trapped holders, split by whether the price was already below their entry."""
+    """Trapped holders who were already below entry: in the first trap, or in any trap."""
+    other = view.study.matches.days["stock_id"].to_list()
 
-    def lost(stock: str, item: JumpOutcome) -> float | None:
-        value = TRAPPED(item)
-        if not value:
-            return value
-        path = data.market.paths[stock]
-        day = trapped_since(path, item, rules)
-        assert day is not None and item.entry_day is not None
-        return float(path.price(day) < path.price(item.entry_day))
+    def compared(traps: int | None) -> dict[str, Any]:
+        def lost(stock: str, item: JumpOutcome) -> float | None:
+            value = TRAPPED(item)
+            if not value or item.entry_day is None:
+                return value
+            path = data.market.paths[stock]
+            entry = path.price(item.entry_day)
+            return float(any(path.price(d) < entry for d in trap_days(path, item, rules)[:traps]))
 
-    study = view.study
-    other = study.matches.days["stock_id"].to_list()
-    own = [lost(s, i) for s, i in zip(view.stocks, view.outcomes, strict=True)]
-    others = [[lost(other[p], study.matches.outcomes[p]) for p in group] for group in study.groups]
+        study = view.study
+        own = [lost(s, i) for s, i in zip(view.stocks, view.outcomes, strict=True)]
+        others = [
+            [lost(other[p], study.matches.outcomes[p]) for p in group] for group in study.groups
+        ]
+        return judged_lists(view, own, others, few)
+
     trapped = sum(bool(TRAPPED(item)) for item in view.outcomes)
+    first = compared(1)
     return {
         "trapped": trapped,
-        "not_below_entry": trapped - int(sum(value or 0 for value in own)),
-        "compared": judged_lists(view, own, others, few),
+        "not_below_entry": trapped - int(first["together"]["all_bad"]),
+        "compared": first,
+        "any_trap": compared(None),
     }
 
 
@@ -147,8 +153,8 @@ def locked_levels(view: View, data: OpenData, rules: Definitions) -> dict[str, i
     for stock, item in zip(view.stocks, view.outcomes, strict=True):
         if not TRAPPED(item):
             continue
-        since = trapped_since(data.market.paths[stock], item, rules)
-        assert since is not None and item.window_end is not None
+        assert item.window_end is not None
+        since = trap_days(data.market.paths[stock], item, rules)[0]
         first = since - rules.outcome.trapped_run_days + 1
         level = next(
             levels[stock, day]
