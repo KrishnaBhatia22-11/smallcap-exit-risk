@@ -9,7 +9,9 @@ Checks that try to prove the outcome results of Phase 4 wrong. They look at days
 | `outcome_agreement.py` | compares each of our answers with the second one |
 | `fake_jumps.py` | treats ordinary stocks as jumps. The comparison should then find no difference |
 | `range_check.py` | tries our 95% ranges on made-up data whose truth is known |
+| `feature_alarm.py` | Phase 5: does one feature alone separate crashes too well? Train only. It never chooses a feature |
+| `feature_raw.py` | Phase 5: cuts the raw download, builds the whole dataset again and compares the features |
 | `cases.py` | draws 20 jumps with everything that followed, for a check by eye |
 
-They run with `uv run exitrisk outcomes`.
-Tests: `uv run pytest tests/test_outcome_results.py tests/test_ranges.py tests/test_outcome_command.py`
+They run with `uv run exitrisk outcomes`, the two of Phase 5 with `uv run exitrisk features`.
+Tests: `uv run pytest tests/test_outcome_results.py tests/test_ranges.py tests/test_outcome_command.py tests/test_feature_raw.py`

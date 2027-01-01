@@ -1,11 +1,11 @@
 # Phase 5: what was known on the jump day
 
-Made by `uv run exitrisk features` with rules version 1.1.0. Code commit `e6d2e069b951fbd022123dbbf055485d3a3aa5e5`. The first real run used commit `e6d2e069b951fbd022123dbbf055485d3a3aa5e5` and started at 2027-01-01T09:43:33+00:00. The plan is `docs/feature_plan_phase5.md`. **Train and tune only. The years from 2022 on are sealed.**
+Made by `uv run exitrisk features` with rules version 1.1.0. Code commit `d0282ec36299db75f76dc45e4b974b7ee3487ba9`. The first real run used commit `e6d2e069b951fbd022123dbbf055485d3a3aa5e5` and started at 2027-01-01T09:43:33+00:00. The plan is `docs/feature_plan_phase5.md`. **Train and tune only. The years from 2022 on are sealed.**
 
 ## 1. On one page
 
 - **3,497 jumps** (2,414 train, 1,083 tune), each described by 20 facts that were known at the close of its day
-- **No leak found.** Cutting off the future, filling it with nonsense and a made-up later split changed 0 values
+- **No leak found.** Cutting off the future, filling it with nonsense, a made-up later split and a cut of the raw files changed 0 values. That is no proof that none exists: part 3 says what the tests cannot see
 - **A second program** gives 0 differences
 - **The alarm** did not ring. Its line is 0.75, and the strongest single feature is `raw_price` with 0.66. 0.5 is a coin toss
 - **Missing values:** 28 of 3,497 jumps miss at least one feature
@@ -24,8 +24,8 @@ The sets below are those of the plan after the rule for near-copies. They were c
 | `largest_day_share` | share of the rise that came on its best day | t-30 to t | yes |  |
 | `days_since_high` | days since the highest close of the rise | t-29 to t |  |  |
 | `fall_from_high` | how far below that close it is now | t-29 to t | yes |  |
-| `swing_before` | usual size of a daily move before the rise | t-90 to t-30 | yes |  |
-| `swing_during` | usual size of a daily move during the rise | t-30 to t | yes |  |
+| `swing_before` | how uneven its daily moves were before the rise | t-90 to t-30 | yes |  |
+| `swing_during` | how uneven its daily moves were during the rise | t-30 to t | yes |  |
 | `turnover_multiple` | trading in the rise against normal | t-89 to t | yes |  |
 | `turnover_vs_market` | normal trading against the middle small stock | t-89 to t-30, and t | yes | yes |
 | `no_trade_days` | days without a trade | t-89 to t |  |  |
@@ -47,25 +47,30 @@ The sets below are those of the plan after the rule for near-copies. They were c
 Gate: **PASSED**.
 
 - yes: the plan (commit `5974332`, 2027-01-01T14:47:18+05:30) came before the first run (2027-01-01T09:43:33+00:00) and was not changed since
-- yes: all three leak tests ran
+- yes: the three leak tests on every jump ran
 - yes: cut: 3,497 jumps on 1,418 days, 20 features each, 0 values changed. Largest relative gap 0e+00
 - yes: nonsense: 3,497 jumps on 1,418 days, 20 features each, 0 values changed. Largest relative gap 0e+00
 - yes: later split: 3,497 jumps on 1,418 days, 20 features each, 0 values changed. Largest relative gap 0e+00
+- yes: raw files cut, and the whole dataset built again from them: 50 jumps on 20 days spread over all years, 0 values changed
 - yes: the second method agrees on 3,497 jumps, 0 differences. Largest relative gap 0e+00
 - yes: the feature file holds the names of the jumps and the features of the plan, and no outcome
 - yes: two builds give identical files: features.parquet, labels_for_training.parquet
 - yes: the labels give the same counts as the report of Phase 4
 - yes: no single feature is above the alarm line of 0.75
 - yes: the alarm rings for a column that knows the future
-- yes: no sealed data was read: the last price is from 2021-12-31, and the sealed part starts on 2022-01-01
+- yes: no price or jump of the sealed years was read: the last price is from 2021-12-31, and the sealed part starts on 2022-01-01
 
-**How the tests work.** *Cut* deletes every row after the jump day and uses the function for one new jump. *Nonsense* fills the next 95 trading days with random prices, trades and price breaks, and uses the code that builds the whole list. *Later split* multiplies all adjusted prices of each stock by its own random number. **They cannot see** a value that the publisher corrected later and that already sits in the rows up to the jump day.
+**How the tests work.** *Cut* deletes every row after the jump day and uses the function for one new jump. *Nonsense* fills the next 95 trading days with random prices, trades and price breaks, drops the days after them, and uses the code that builds the whole list. *Later split* multiplies all adjusted prices of each stock by its own random number. These three start from the finished dataset. *Raw files* goes further back: it cuts the download itself, but only for some days.
 
-Files that were read: `calendar.parquet`, `doubtful_days.parquet`, `dropped_jumps.parquet`, `events.parquet`, `jumps.parquet`, `matches.parquet`, `panel_2012.parquet`, `panel_2013.parquet`, `panel_2014.parquet`, `panel_2015.parquet`, `panel_2016.parquet`, `panel_2017.parquet`, `panel_2018.parquet`, `panel_2019.parquet`, `panel_2020.parquet`, `panel_2021.parquet`.
+**What no test here can see:** a value that the publisher corrected or filled in later. The download was made in 2026. Gaps below 1e-12 are rounding and count as 0.
+
+**How independent is the second method?** It has its own steps and no project code. But it starts from the same clean dataset, the same jump list and the same list of price breaks. A mistake in those would be in both.
+
+Files that were read: `open_until_2021/calendar.parquet`, `open_until_2021/events.parquet`, `open_until_2021/doubtful_days.parquet`, `open_until_2021/jumps/jumps.parquet`, `open_until_2021/jumps/dropped_jumps.parquet`, `open_until_2021/panel: panel_2012 to panel_2021`, `processed/outcomes/jump_outcomes.parquet`, `processed/outcomes/results.json`, `raw: prices_adjusted, delivery, actions, universe, demerger_factors, years up to the cut`. The list of most traded stocks and the demerger file cover all years. Their rows after the cut are dropped while reading.
 
 ## 4. The alarm
 
-Train only, jumps in the main rates. AUC is the chance that a crashed jump has the higher value. "Either way" is the larger of AUC and 1 - AUC. **This is an alarm for leaks. No feature was chosen, dropped or changed because of it, and it says nothing about how good a model will be.** The last line knows the future and shows that the alarm can ring.
+Train only, jumps in the main rates. AUC is the chance that a crashed jump has the higher value. "Either way" is the larger of AUC and 1 - AUC. **This is an alarm for leaks. No feature was chosen, dropped or changed because of it, and it says nothing about how good a model will be.** The last line knows the future and shows that the alarm can ring. Missing values are left out, so a gap that gives something away would not ring.
 
 | column | jumps | crashed | AUC | either way | alarm |
 |---|---|---|---|---|---|
@@ -120,11 +125,14 @@ Train and tune together. Far out means more than 3 times the width of the middle
 | `old_rise` | 0 | 0 | 0 | 0 | 1 | 1 | 229 |
 | `trade_to_trade` | 0 | 0 | 0 | 0 | 1 | 1 | 392 |
 
+The largest rise, and a few more, may hold a price break and no real trading. The shape features are missing there, but `own_return` stays. Such jumps are not in the main rates. A very small `swing_during` is not a quiet stock: see limit 5.
+
 **Missing:** `largest_day_share` 3, `days_since_high` 3, `fall_from_high` 3, `price_vs_past_high` 7, `market_jump_share` 21.
 
 **Values that are known but rest on less:**
 
-- 281 jumps have a past high from fewer than 250 days: 163 came too early in the data, and 123 belong to a young stock. A jump can be both
+- 286 jumps have a past high from fewer than 220 days, because the data or the stock starts late, or because of a price break
+- price errors that we know of lie in the 250 days before, but not in the rise: 22 rights, 2 unadjusted demerger, 0 unclear demerger, 8 doubtful day. They can move `swing_before` and `price_vs_past_high`
 - 197 jumps came so early that `earlier_jumps` can be too low
 - 6 jumps are on the very first possible day. Their rise may be old, but `old_rise` cannot know it
 
@@ -182,14 +190,34 @@ Distance is the largest gap between the two cumulative curves, from 0 (alike) to
 | near-copies | 0 to 3 | 1 | right |
 | highest AUC of one feature | 0.58 to 0.7 | 0.66 | right |
 | features that differ clearly between train and tune | 2 to 7 | 4 | right |
-| jumps whose past high comes from a shorter history | 8.0% to 25.0% | 8.0% | right |
+| jumps whose past high comes from a shorter history | 8.0% to 25.0% | 8.2% | right |
 
 ## 9. Limits, worst first
 
-1. **Jumps of one day share two features.** `market_return` and `market_jump_share` are the same for every jump of a day, so a model could learn days by heart. Phase 7 must keep whole quarters together when it checks itself
+1. **Jumps of one day share two features.** `market_return` and `market_jump_share` are the same, or almost the same, for every jump of a day, so a model could learn days by heart. Phase 7 must keep whole quarters together when it checks itself
 2. **The features were not chosen blind,** and tune was seen in Phase 4. Only the sealed years are new
 3. **Corrections that the publisher made later** cannot be seen by any test here
 4. **Price limits are worked out, not given.** The locked days depend on them
-5. **Rupees of 2012 are not rupees of 2021.** `raw_price` is not corrected for that
-6. **BZ trading is hidden before July 2014,** so `no_trade_days` can be too high and `trade_to_trade` too low there
-7. **A young stock may be an old company** that came from another exchange or came back
+5. **The two swings measure how uneven the moves are, not how large.** The plan calls them the usual size of a daily move. Not exact: a stock that rises by its limit of 5% every day has a swing near 0. The formula stays as planned
+6. **Rupees of 2012 are not rupees of 2021.** `raw_price` is not corrected for that
+7. **BZ trading is hidden before July 2014,** so `no_trade_days` can be too high and `trade_to_trade` too low there
+8. **A young stock may be an old company** that came from another exchange or came back
+
+## 10. Added later, after the first run
+
+A reviewer asked for the cut of the raw files, the two counts in part 5 and this table. No feature, formula or set changed because of it.
+
+| year | jumps | market_return | market_jump_share | raw_price | turnover_vs_market |
+|---|---|---|---|---|---|
+| 2012 | 164 | 0.0113 | 0.0356 | 45.1 | 0.455 |
+| 2013 | 182 | 0.0313 | 0.0346 | 39.9 | 0.663 |
+| 2014 | 533 | 0.0765 | 0.0914 | 58 | 0.671 |
+| 2015 | 446 | 0.0355 | 0.067 | 53.2 | 0.444 |
+| 2016 | 383 | 0.0496 | 0.0638 | 59.4 | 0.46 |
+| 2017 | 439 | 0.0404 | 0.0523 | 78 | 0.571 |
+| 2018 | 194 | 0.0171 | 0.0315 | 60.2 | 0.297 |
+| 2019 | 73 | -0.0118 | 0.0162 | 49.1 | 0.476 |
+| 2020 | 566 | 0.102 | 0.086 | 45.6 | 0.619 |
+| 2021 | 517 | 0.115 | 0.113 | 81.4 | 0.507 |
+
+**So the features tell a lot about the time.** `market_return` is almost a name for the day, and an empty `market_jump_share` means early 2012. No model may be judged on days it has already seen.

@@ -11,6 +11,7 @@ Rules for counting. Run on real data since Phase 4.
 | `resample.py` | 95% ranges, found by drawing whole quarters again and again |
 | `swings.py` | how jumpy a stock was before its rise |
 | `waited.py` | jumps that had to wait out the 61 days |
+| `labels.py` | the three answers for training, taken from the saved outcomes. They know the future |
 | `runs.py` | the 7 sensitivity runs, each changing one number |
 
 Try the tests:

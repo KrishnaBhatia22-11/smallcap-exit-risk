@@ -168,7 +168,7 @@
    "features.parquet": true,
    "labels_for_training.parquet": true
   },
-  "commit": "e6d2e069b951fbd022123dbbf055485d3a3aa5e5",
+  "commit": "d0282ec36299db75f76dc45e4b974b7ee3487ba9",
   "control": {
    "auc": 0.04009405177100631,
    "crashed": 254,
@@ -203,23 +203,20 @@
    "old_rise",
    "trade_to_trade"
   ],
+  "files": {
+   "features.parquet": "b8de0890215c3817e9fc4d982e8c0482c220cdc44b12e021d6cd653841bb97e5",
+   "labels_for_training.parquet": "0d00477b13f654dc3023cb513e9e10857a780ee81da7d60341b895df5778a3ba"
+  },
   "files_read": [
-   "calendar.parquet",
-   "doubtful_days.parquet",
-   "dropped_jumps.parquet",
-   "events.parquet",
-   "jumps.parquet",
-   "matches.parquet",
-   "panel_2012.parquet",
-   "panel_2013.parquet",
-   "panel_2014.parquet",
-   "panel_2015.parquet",
-   "panel_2016.parquet",
-   "panel_2017.parquet",
-   "panel_2018.parquet",
-   "panel_2019.parquet",
-   "panel_2020.parquet",
-   "panel_2021.parquet"
+   "open_until_2021/calendar.parquet",
+   "open_until_2021/events.parquet",
+   "open_until_2021/doubtful_days.parquet",
+   "open_until_2021/jumps/jumps.parquet",
+   "open_until_2021/jumps/dropped_jumps.parquet",
+   "open_until_2021/panel: panel_2012 to panel_2021",
+   "processed/outcomes/jump_outcomes.parquet",
+   "processed/outcomes/results.json",
+   "raw: prices_adjusted, delivery, actions, universe, demerger_factors, years up to the cut"
   ],
   "first": {
    "commit": "e6d2e069b951fbd022123dbbf055485d3a3aa5e5",
@@ -255,6 +252,14 @@
    "commit": "59743320b8bcd433c851decac1366886263a14ab",
    "committed": "2027-01-01T14:47:18+05:30"
   },
+  "raw": {
+   "changed": [],
+   "days": 20,
+   "jumps": 50,
+   "largest_gap": 0.0,
+   "name": "raw files"
+  },
+  "raw_days": 20,
   "sealed_from": "2022-01-01",
   "second_changed": [],
   "second_gap": 0.0,
@@ -277,7 +282,12 @@
    "market_jump_share"
   ],
   "earlier_jumps_not_covered": 197,
-  "early_in_the_data": 163,
+  "errors_before": {
+   "doubtful day": 8,
+   "rights": 22,
+   "unadjusted_demerger": 2,
+   "unclear_demerger": 0
+  },
   "first_possible_day": 6,
   "jumps": {
    "train": 2414,
@@ -2317,7 +2327,7 @@
     }
    }
   },
-  "short_past": 281,
+  "short_past": 286,
   "train_against_tune": {
    "cheap_locked_days": 0.03475532462604636,
    "days_since_high": 0.027899213860143157,
@@ -2347,6 +2357,87 @@
    "lower_locked_days",
    "trade_to_trade"
   ],
-  "young_or_new": 123
+  "years": [
+   {
+    "jumps": 164,
+    "market_jump_share": 0.03559127439724455,
+    "market_return": 0.011273106977085778,
+    "raw_price": 45.075,
+    "turnover_vs_market": 0.4545875499316061,
+    "year": 2012
+   },
+   {
+    "jumps": 182,
+    "market_jump_share": 0.03456239547662658,
+    "market_return": 0.03127844788657308,
+    "raw_price": 39.9,
+    "turnover_vs_market": 0.6625825137610873,
+    "year": 2013
+   },
+   {
+    "jumps": 533,
+    "market_jump_share": 0.0913907284768212,
+    "market_return": 0.07650974991198445,
+    "raw_price": 58.0,
+    "turnover_vs_market": 0.6705168165887788,
+    "year": 2014
+   },
+   {
+    "jumps": 446,
+    "market_jump_share": 0.06699751861042183,
+    "market_return": 0.0354880164492708,
+    "raw_price": 53.224999999999994,
+    "turnover_vs_market": 0.4441437583449771,
+    "year": 2015
+   },
+   {
+    "jumps": 383,
+    "market_jump_share": 0.06382978723404255,
+    "market_return": 0.049595334958804416,
+    "raw_price": 59.4,
+    "turnover_vs_market": 0.46020979556625746,
+    "year": 2016
+   },
+   {
+    "jumps": 439,
+    "market_jump_share": 0.05228758169934641,
+    "market_return": 0.04042271082426385,
+    "raw_price": 78.0,
+    "turnover_vs_market": 0.5709922148487592,
+    "year": 2017
+   },
+   {
+    "jumps": 194,
+    "market_jump_share": 0.03151263981251303,
+    "market_return": 0.017098500604041833,
+    "raw_price": 60.225,
+    "turnover_vs_market": 0.2973796533080256,
+    "year": 2018
+   },
+   {
+    "jumps": 73,
+    "market_jump_share": 0.016198704103671708,
+    "market_return": -0.011830635118306287,
+    "raw_price": 49.1,
+    "turnover_vs_market": 0.4764279346107778,
+    "year": 2019
+   },
+   {
+    "jumps": 566,
+    "market_jump_share": 0.08598726114649681,
+    "market_return": 0.10220151052547011,
+    "raw_price": 45.65,
+    "turnover_vs_market": 0.6192481708471482,
+    "year": 2020
+   },
+   {
+    "jumps": 517,
+    "market_jump_share": 0.11258278145695365,
+    "market_return": 0.11494252873563227,
+    "raw_price": 81.4,
+    "turnover_vs_market": 0.5071915250652037,
+    "year": 2021
+   }
+  ]
  }
 }

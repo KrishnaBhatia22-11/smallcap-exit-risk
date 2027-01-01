@@ -514,7 +514,7 @@ def year_rows(years: Sequence[dict[str, Any]]) -> str:
         return EMPTY
     return rows_table(
         [
-            {name: value if name == "year" else short(value) for name, value in row.items()}
+            {name: str(value) if name == "year" else short(value) for name, value in row.items()}
             for row in years
         ]
     )

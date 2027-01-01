@@ -20,4 +20,6 @@ Made by commands, unless the table says otherwise. Do not edit them by hand, exc
 | `phase4_charts/`, `phase4_cases/` | `outcomes`: five charts, and 20 single jumps drawn by lot |
 | `phase4_manual_check.csv` | `outcomes`: the same 20 jumps. **The owner fills in the `my_` columns by hand** |
 | `phase4_first_run.json`, `phase4_first_run/` | commit and time of the first run, and its report, unchanged |
+| `phase5_features.md`, `phase5_features.json` | `features`: what was known on the jump day, the leak checks, and every number behind it |
+| `phase5_first_run.json`, `phase5_first_run/` | commit and time of the first run, and its report, unchanged |
 | `phase3_rules_1.0.0/`, `phase3_rules_1.1.0-rc1/` | the runs with the older rules, kept as they were |

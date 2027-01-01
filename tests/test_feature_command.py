@@ -187,6 +187,11 @@ def test_every_failed_check_fails_the_gate(ran: Path) -> None:
         assert not all(ok for ok, _ in command.gate_lines(broken))
 
 
+def test_a_year_is_printed_without_a_comma() -> None:
+    text = command.year_rows([{"year": 2012, "jumps": 1640, "raw_price": 45.0}])
+    assert "| 2012 | 1,640 | 45 |" in text
+
+
 def test_the_report_never_says_no_leak_when_there_is_one(ran: Path) -> None:
     rows = pl.read_parquet(ran / "data" / "features" / FEATURE_FILE)
     settings = load_data_config(CONFIG_PATH).features
