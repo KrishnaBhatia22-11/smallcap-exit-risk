@@ -3,7 +3,7 @@
 **Pump-and-Dump Risk Radar: A Machine Learning System for Estimating Crash and Exit Risk After Sharp
 Price Rises in Small Indian Stocks**
 
-Last updated: 2027-01-01. Read this first in every session, then `CLAUDE.md`.
+Last updated: 2027-01-02. Read this first in every session, then `CLAUDE.md`.
 
 **Price check: closed.** A script compared our prices with NSE's own files and with Yahoo Finance. It was not done by
 hand, and neither source is fully independent of our data. `reports/price_audit.md` says what we may claim.
@@ -15,7 +15,8 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
 | Phases 4 and 5 | pushed on 2027-01-01, last commit `1619666`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53147727520) |
-| Phases 5B and 6, and the tag `rule-v1` | pushed on 2027-01-01 |
+| Phases 5B and 6, and the tag `rule-v1` | pushed on 2027-01-01, last commit `a3d4874`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53166980198) |
+| Phase 7 and the tag `model-v1` | **not pushed** |
 | tags on GitHub | `definitions-v1` on commit `3ce8d1c`, `rule-v1` on `2240212`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
 
@@ -41,7 +42,7 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 5, features | **passed**, accepted by the owner and published |
 | Phase 5B, answers to two outside reviews | **passed**, accepted by the owner and published |
 | Phase 6, simple rule | **passed**, frozen as `rule-v1`, accepted by the owner and published |
-| Phase 7, models | approved by the owner, being built |
+| Phase 7, models | **passed**, frozen as `model-v1`. Not shown to be better than the share price. Waits for the owner |
 
 All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4, 5, 5B and 6 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
@@ -49,8 +50,8 @@ approval first.
 
 ## Exact next step
 
-1. Phase 7, the models. The plan comes first. A model must beat the share price, `rule-v1`.
-2. Phase 8 may not start without approval.
+1. The owner reads `reports/phase7_models.md` and answers open decisions 56 and 57.
+2. The final test on 2022 and later stays closed. Only the owner can approve it.
 
 ## Who looked at the charts
 
@@ -79,7 +80,8 @@ every number is in `config/definitions.yaml`.
 with the old results kept next to the new ones.
 
 **The one look at tune for the simple rule is used.** `reports/phase6_tune_look.json` holds it. `config/rule_v1.json` and
-the tag `rule-v1` never change. Phase 7 may use tune once more, to compare its chosen model with the rule.
+the tag `rule-v1` never change. **Phase 7 used tune once too:** `reports/phase7_tune_look.json`. `config/model_v1.json` and the tag `model-v1`
+never change. Tune may not be used again to choose or improve anything.
 
 **Still forbidden:** anything about test jumps apart from jumps and stocks per year, and any price after 2021-12-31 in
 an outcome, a feature, a check or a review. Columns that start with `future_` may never become features.
@@ -106,7 +108,7 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | `src/exitrisk/proofs/` | tries to prove the outcomes wrong, and the two feature checks that may see outcomes or raw files |
 | `src/exitrisk/reporting/` | the reports, charts and Word files |
 | `src/exitrisk/features` | 20 facts known on the jump day, for the whole list or one new jump |
-| `src/exitrisk/models` | the guarded door to features and labels, and the simple rule. No machine learning yet |
+| `src/exitrisk/models` | the guarded door to features and labels, the simple rule, and the two machine learning models |
 | `tests/` | tests on tiny made-up tables, no internet |
 | `api`, `web`, `agent`, `mcp_server` | a one-line README each |
 
@@ -153,6 +155,20 @@ Source: `reports/phase6_rule.md`.
 
 - second implementation: 15,276 answers, 0 differences. 1,000 shuffles: 20.0% to 22.1%
 - **never say** that the rule is proven. We had seen crash rates by price before, and luck "holds up" in 669 of 1,000 shuffles
+
+**Machine learning, `model-v1`:** logistic regression, 12 facts. Source: `reports/phase7_models.md`. Card: `docs/model_card.md`.
+
+| crashes among the riskiest 20%. Luck gives 20% | train, 2015 to 2019 | tune, one look | without Covid windows |
+|---|---|---|---|
+| share price R1 | 36.4% | **36.2%** | 43.4% |
+| M1 logistic regression, chosen | 42.9% (33.4% to 48.1%) | **23.7%** (7.5% to 65.0%) | 42.9% |
+| M2 LightGBM | 41.0% | 27.2% | 35.7% |
+| M1 minus R1, points, quarters | +6.5 (-2.4 to +11.1) | -12.5 (-25.4 to +20.5) | -0.5 |
+
+- verdict, fixed words: **not shown to be better than the share price**. It may only say low, medium or high
+- rough trapped model: 54.8% and 43.4%, not shown to be better than the rough card
+- second implementation: 42,656 answers, 0 differences
+- **never say** that machine learning beats the price, or quote 42.9% without 23.7%
 
 **What was known on the jump day,** rules `1.1.0`. Source: `reports/phase5_features.md`.
 
@@ -242,6 +258,7 @@ features almost give away the day.
 | 2027-01-01 | The feature plan calls the two swings "the usual size of a daily move" | They measure how uneven the moves are. Formula unchanged |
 
 | 2027-01-01 | Claude's first 5B report said that most of the trapped result remains in series EQ, and not that 97% of the cases are at narrow limits | Said in bold now. A reviewer spotted this |
+| 2027-01-01 | Claude's first `model` command would have spent the look at tune even if a check on train had failed, and gave reasons that pointed the wrong way for a quarter of the jumps | Both repaired before the look. A reviewer spotted this |
 | 2027-01-01 | The first `rule` command would have opened tune in any run after the freeze | It needs a flag and the tag. Found by a reviewer before the look |
 
 ## How we work
@@ -264,6 +281,7 @@ uv run exitrisk features
 uv run exitrisk review-checks
 uv run exitrisk rule
 uv run exitrisk rule --fact raw_price=33.55
+uv run exitrisk model
 uv run ruff check
 uv run ruff format --check
 uv run mypy

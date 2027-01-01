@@ -8,8 +8,8 @@ The repo keeps its short name, `smallcap-exit-risk`.
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
 holders even sell?
 
-This is a historical study. The machine learning part and the web application are **planned and not built
-yet**.
+This is a historical study. Machine learning was tried and is **not shown to be better than looking at the share price**. The web
+application is not built yet.
 
 ## The main result, 2012 to 2021
 
@@ -56,6 +56,19 @@ to 53.6%). Luck gives 20%. This is not a proof: we had seen before that cheap ju
 also crash more often without a jump, and most jumps of the high group did not crash. A real test needs the sealed years.
 In simple words: `docs/phase6_explained.md`.
 
+## Does machine learning beat the share price?
+
+**We could not show it.** Two models with 12 facts each had to beat `rule-v1`. The plan, the settings and the words for every result were fixed first.
+
+| crashes among the riskiest 20% of jumps. Luck gives 20% | 2015 to 2019 | 2020 and 2021, one look |
+|---|---|---|
+| share price, `rule-v1` | 36.4% | **36.2%** |
+| logistic regression, chosen, `model-v1` | **42.9%** | 23.7% |
+| LightGBM | 41.0% | 27.2% |
+
+The lead of 6.5 points has a range of -2.4 to +11.1, and later it was gone. Its percentages were wrong in both periods, so it may only
+say low, medium or high. In simple words: `docs/phase7_explained.md`. One page: `docs/model_card.md`.
+
 **What we do not claim**
 
 - That a jump *causes* a crash. This is a comparison, not proof of a cause
@@ -88,11 +101,11 @@ prices. It never says that anybody manipulated a stock.
 | 20 facts about each jump that were known on its day | done and checked for leaks, see `reports/phase5_features.md`. Six of them were used in the simple rules |
 | Answers to two outside reviews | done, see `reports/phase5b_checks.md` |
 | A simple rule that a person can use | done and frozen as `rule-v1`, see `reports/phase6_rule.md` |
-| Machine learning models that must beat the simple rule | next |
+| Machine learning models that must beat the simple rule | done, frozen as `model-v1`, not shown to be better, see `reports/phase7_models.md` |
 | Final test on 2022 and later | planned. These years are **sealed**: only the number of jumps and stocks per year is known |
 | Stocks named in SEBI orders, and a web application | planned |
 
-Phases 2 to 6 each have a **second implementation** that must give the same numbers. The same AI wrote both, so they can
+Phases 2 to 7 each have a **second implementation** that must give the same numbers. The same AI wrote both, so they can
 share a misunderstanding. It catches slips, and it is not an independent check.
 
 ## How it works

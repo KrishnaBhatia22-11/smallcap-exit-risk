@@ -27,4 +27,7 @@ Made by commands, unless the table says otherwise. Do not edit them by hand, exc
 | `phase6_rule.md`, `phase6_rule.json` | `rule`: the simple rules, the choice, and the one look at tune |
 | `phase6_first_run.json` | commit and time of the first run |
 | `phase6_tune_look.json` | the record of the one look at tune. **Never delete or change it** |
+| `phase7_models.md`, `phase7_models.json`, `phase7_charts/` | `model`: machine learning against the share price, and the one look at tune |
+| `phase7_first_run.json` | commit and time of the first run |
+| `phase7_tune_look.json` | the record of that look. **Never delete or change it** |
 | `phase3_rules_1.0.0/`, `phase3_rules_1.1.0-rc1/` | the runs with the older rules, kept as they were |

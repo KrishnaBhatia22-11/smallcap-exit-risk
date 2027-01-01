@@ -23,7 +23,7 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 4 | Outcomes | done and published |
 | V1 | 5 | Features | done and published |
 | V1 | 6 | Simple rule | done and published. With phase 5B, answers to two outside reviews |
-| V1 | 7 | Models | planned, next, needs approval |
+| V1 | 7 | Models | done. Not shown to be better than the share price. Not published yet |
 | V1 | 8 | Final test | planned |
 | V1 | 9 | Backend | planned |
 | V1 | 10 | Website | planned |
@@ -160,14 +160,15 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 **Steps**
 
 1. Train a few simple models on train
-2. Choose on tune only
+2. Choose inside train, walking forward, and look at tune once
 3. Check if an estimate of 30% really comes true about 30% of the time
 
 - **Pass mark.** One model and its settings are fixed in writing, with its result on tune next to the simple rule. A
   model that does not beat the rule is reported as such.
 - **The owner checks.** Read the comparison with the simple rule.
 - **Main risk.** Trying so many models that one wins by luck.
-- **Status.** Planned.
+- **Status.** Done. `model-v1`, a logistic regression, is frozen. The riskiest 20% held 42.9% of the crashes on train and 23.7% in the
+  one look at tune. The share price held 36.4% and 36.2%. So the model is **not shown to be better than the share price**.
 
 ### Phase 8: Final test
 

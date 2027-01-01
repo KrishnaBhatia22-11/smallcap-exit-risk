@@ -73,3 +73,9 @@ approved Phase 1 and Phase 2 in advance.
 | 2027-01-01 20:28 | **The one look at tune,** 14:58:33 UTC, commit `2240212`: 36.2% of the crashes in the riskiest 20% (`63087b5`) | Exit code 0. Gate passed |
 | 2027-01-01 20:44 | Ran the `rule` command again twice from `ec63762`: identical files | The run before had shown the rows of a table in another order. Repaired with a test. No number changed |
 | 2027-01-01 21:01 | The 5B report got the one guess of the plan that it had left out. Last run from `c0b4bef`: 124,101 answers, 0 differences, all other numbers the same. Wrote the records and refreshed `Project Files` | Exit code 0, 1,008 tests passed. Nothing of Phases 5B and 6 is pushed |
+| 2027-01-01 | Published Phases 5B and 6: `main` up to `a3d4874`, and only the tag `rule-v1`. No old tag moved | GitHub Actions passed for both |
+| 2027-01-01 22:10 | Plan of Phase 7 (`a940f19`), before any model code. Code and tests (`a11758f`, 22:44) | Full test run: exit code 0 |
+| 2027-01-01 22:45 | First real run, train only. M1 chosen | **Gate not passed:** three jumps of exactly 50% were refused when scored alone, because of rounding. Kept as it was (`af0a11d`), repaired (`e940527`) |
+| 2027-01-01 23:00 | A fresh reviewer with a written ban on tune, and deliberate mistakes in a copy | No leak, no wrong number. 13 findings, all repaired, tests first. 83 different mistakes, and 23 more by the reviewer |
+| 2027-01-01 23:55 | Ran again on train: gate passed, same weights. Frozen and tagged `model-v1` at `d87c67c` | 32,157 answers, 0 differences |
+| 2027-01-02 00:06 | **The one look at tune,** 18:36:08 UTC, commit `d87c67c`: M1 23.7%, share price 36.2% (`f782001`) | Gate passed. 42,656 answers, 0 differences |

@@ -17,6 +17,9 @@
 | `plan_phase5b.md` | the plan for the answers to two outside reviews. Never to be changed |
 | `market_rule_changes.md` | when NSE and SEBI changed their rules, with links, and what we could not confirm |
 | `rule_plan_phase6.md` | the plan of Phase 6, written before any code. Never to be changed |
+| `model_plan_phase7.md` | the plan of Phase 7, written before any model code. Never to be changed |
+| `model_card.md` | one page about the frozen model |
+| `phase7_explained.md` | what a model is, and two real jumps scored step by step |
 | `phase6_explained.md` | the simple rule, with two real jumps scored step by step |
 | `phase5_explained.md` | what a feature is, with one real jump step by step |
 | `phase4_explained.md` | what happened after the jumps, with one real crash and one real trapped case |

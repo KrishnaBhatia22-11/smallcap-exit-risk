@@ -51,6 +51,7 @@ from exitrisk.proofs import second_model as second
 from exitrisk.reporting import model as report
 from exitrisk.reporting import model_questions as questions
 from exitrisk.reporting import model_study as study
+from exitrisk.reporting import model_words
 from exitrisk.reporting.model_questions import (
     latest,
     mixed,
@@ -695,6 +696,23 @@ def test_a_fact_at_its_middle_value_is_no_reason() -> None:
     assert not [s for side in reasons(model, facts).values() for s in side if "upper limit" in s]
     facts["upper_locked_days"] = 9.0
     assert any("upper limit on 9 days" in s for s in reasons(model, facts)["higher"])
+
+
+def test_reasons_start_from_the_middle_and_not_from_the_average(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A value halfway between the two goes the other way if the average is the start."""
+    monkeypatch.setattr(model_words, "SMALL_SHARE", 0.0)
+    model, seen = learn_model(spec(), {"alpha": 1}, JUMPS), 0
+    middle = {line.name: back(line.name, line.fill) for line in model.preparation.lines}
+    weights = model.fitted.as_dict()["weights"]
+    for line, weight in zip(model.preparation.lines, weights, strict=True):
+        half = back(line.name, (line.fill + line.average) / 2)
+        found = reasons(model, {**middle, line.name: half})
+        side = "higher" if weight * (line.average - line.fill) > 0 else "lower"
+        seen += len(found[side])
+        assert sum(map(len, found.values())) == len(found[side]), line.name
+    assert seen >= 3
 
 
 def test_a_value_never_seen_is_called_strange() -> None:

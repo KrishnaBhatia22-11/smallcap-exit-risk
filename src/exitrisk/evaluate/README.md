@@ -10,6 +10,7 @@ Rules for counting. Run on real data since Phase 4.
 | `paired.py` | each jump next to the average of its own matches |
 | `resample.py` | 95% ranges, found by drawing whole quarters, or quarters and stocks, again and again |
 | `ranking.py` | how many crashes are in the riskiest 20%, AUC and average precision |
+| `drawn.py` | the same scores for thousands of draws at once, and ranges for the difference of two models |
 | `stuck.py` | the worst loss during one run of blocked days |
 | `fall_score.py` | a fall, divided by what is usual for the stock |
 | `swings.py` | how jumpy a stock was before its rise |

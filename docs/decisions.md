@@ -114,3 +114,12 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2027-01-01 | The fresh review and the deliberate mistakes came before the one look at tune | A bug found after the look could not be repaired honestly | Look first |
 | 2027-01-01 | Tune opens only with `--open-tune`, a commit and the tag, and the look is written down before the file is opened | An ordinary run would have spent the look. A reviewer saw it | Open it as soon as the rule is in Git |
 | 2027-01-01 | The words "it held up" stay as planned, and next to them stands how often luck earns them: 669 of 1,000 | The plan may not change after results. But a reader must know how weak the words are | Change the plan, or keep silent |
+| 2027-01-01 | Owner accepted Phases 5B and 6 and answered open decisions 52 to 55. Pushed with the tag `rule-v1` | Each answer is written under its item in `docs/open_decisions.md` | Keep them local |
+| 2027-01-01 | scikit-learn 1.10.0 and LightGBM 4.7.0, pinned | The owner allowed these two. They are well known | Write both by hand |
+| 2027-01-01 | Two models, at most 12 settings each, chosen by log loss inside the learning years | With 254 crashes, many tries would find luck | A large search |
+| 2027-01-01 | "Adds value" needs the range of the difference above zero with quarters, and with quarters and stocks | One kind of range is a little too narrow | Only quarters |
+| 2027-01-01 | The logistic regression was chosen, 1.9 points above LightGBM on train | Within 2 points the plan takes it. It was also the better one | LightGBM |
+| 2027-01-01 | The model is frozen although it is not shown to beat the share price | The final test needs a fixed object, and "no" is an answer | Keep trying until one wins |
+| 2027-01-01 | Every check on train must pass before tune opens, and the numbers of the look are saved before anything else uses them | A reviewer showed that a failed check would still have spent the look | Judge the gate at the end |
+| 2027-01-01 | Reasons compare with the middle jump, and not with the average | The text shows the middle jump. For a quarter of the jumps one reason pointed the wrong way | Show the average |
+| 2027-01-01 | We do not explain why the model fell back in 2020 and 2021 | That would be a second look at tune | Search for the reason |

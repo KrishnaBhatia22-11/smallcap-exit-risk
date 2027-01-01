@@ -557,3 +557,17 @@ and it must come **before** the first outcome is seen.
   rule. Phase 7 needs it once more, to compare the chosen model with R1.
 - **Recommendation.** Yes, with a plan first. All choices inside train, walking forward as here. Tune only once, at the end.
 - **Alternative.** Publish first and pause.
+
+## After Phase 7
+
+### 56. May Phase 7 be published, with the tag `model-v1`?
+
+- **Question.** The answer is "not shown to be better than the share price".
+- **Recommendation.** Yes. An honest "no" is a result.
+- **Alternative.** Keep it local until the final test.
+
+### 57. Which one does the website show as the main answer?
+
+- **Question.** The share price rule is simpler and was steadier. The model gives reasons.
+- **Recommendation.** Show `rule-v1` as the risk level. Show the model next to it, with its reasons and the sentence that it is not shown to be better.
+- **Alternative.** Show the model alone. That would sell the weaker answer as the cleverer one.
