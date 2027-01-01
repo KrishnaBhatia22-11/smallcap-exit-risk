@@ -1,27 +1,27 @@
 # Phase 7: does machine learning beat the share price?
 
-It is about the risk for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk model` with rules version 1.1.0, code commit `a11758f6ae259fd9fb94435268ed5e54614e64a8`. The first real run used commit `a11758f6ae259fd9fb94435268ed5e54614e64a8`. The plan is `docs/model_plan_phase7.md`. **Tune was not opened yet.**
+It is about the risk for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk model` with rules version 1.1.0, code commit `ede5e5b096e2b4f22ea978a631a67970c67e0ce3`. The first real run used commit `a11758f6ae259fd9fb94435268ed5e54614e64a8`. The plan is `docs/model_plan_phase7.md`. **Tune was not opened yet.**
 
 ## 1. The answer
 
 1. **Not shown to be better than the share price.** That is the verdict for the chosen model, M1 logistic regression, in the words fixed before the first run
-2. 2015 to 2019: the riskiest 20% by the model held 42.9% of the crashes, by the share price 36.4%. Luck gives 20%. Difference +6.5 points, range -2.4 to +11.1
+2. 2015 to 2019: the riskiest 20% by the model held 42.9% of the crashes, by the share price 36.4%. Luck gives 20%. Difference +6.5 points, range -2.4 to +11.1 from whole quarters, -5.6 to +16.2 from quarters and stocks. We had seen these years before, so they flatter
 3. 2020 and 2021: [X], not opened yet
 4. Its percentages were not right in later years, so it may only say low, medium or high
 5. Only the sealed years from 2022 on are a real test. Nothing here is a cause or a forecast
 
 ## 2. Gate
 
-Gate: **NOT PASSED**. It is about correctness, not about a good score.
+Gate: **PASSED**. It is about correctness, not about a good score.
 
 - yes: the plan (commit `a940f19`) came before the first run and was not changed since
 - yes: M1 logistic regression: shuffled endings give 21.1% on average inside quarters and 20.1% inside years. Luck is 20%
 - yes: M2 LightGBM: shuffled endings give 22.6% on average inside quarters and 19.9% inside years. Luck is 20%
 - yes: rough logistic regression: shuffled endings give 19.9% on average inside quarters and 19.7% inside years. Luck is 20%
 - yes: a planted future column was refused: added to the file, asked for by name, hidden in an honest column
-- yes: the second implementation agrees: 31,985 answers, 0 differences
+- yes: the second implementation agrees: 32,157 answers, 0 differences. It covers M1 and the rough model from the facts on, all scores and ranges, and questions A, B, C and D for M1. For M2 it adds up the finished trees by hand, but it does not train them
 - yes: everything on train comes out the same twice, LightGBM bit by bit
-- **NO**: each opened jump, scored alone from the frozen file, gets the same group as in the list, and the 30 jumps with a missing fact are refused
+- yes: each opened jump, scored alone from the frozen file, gets the same group as in the list. Only the 23 jumps with a missing fact are refused
 - yes: R0, R1 and R3 get the scores and ranges of Phase 6
 - yes: the files of features and labels are those checked in Phase 5, with the jumps and endings of Phase 4
 - yes: the locked rules equal the tag `definitions-v1.1.0`
@@ -46,7 +46,11 @@ All of them on exactly the same jumps. Luck finds 20%. **These scores are flatte
 | M1 logistic regression | +6.5 | -2.4 to +11.1 | -5.6 to +16.2 | no |
 | M2 LightGBM | +4.6 | -3.9 to +9.3 | -8.5 to +13.2 | no |
 
-Chosen: **M1 logistic regression**. Within 2 points of each other the logistic regression is taken. Verdict on train: **not shown to be better than the share price**. Its range stays above 20%, so it is better than luck.
+Chosen: **M1 logistic regression**. Within 2 points of each other the logistic regression is taken. Verdict on train: **not shown to be better than the share price**. Its own range is 33.4% to 48.1% from whole quarters, 30.5% to 51.8% from quarters and stocks. Both stay above 20%, so it is better than luck in these years.
+
+**Part of the difference comes from R1 itself,** which knows only five price groups. Against the plain price without groups the difference is +4.6 points (-4.8 to +10.3 from whole quarters, -8.4 to +16.0 from quarters and stocks). This line was added after the first run and decides nothing.
+
+31 of 2,414 main jumps of train have no crash answer, 20 of them in the test years. Nobody is judged on them. Why, for example because the stock could not be bought, is counted in `reports/phase4_outcomes.md`.
 
 ![Crashes found](phase7_charts/1_found.png)
 
@@ -111,7 +115,9 @@ Only pairs of the same test year and the same price group are compared. 0.5 is l
 | plain price, no groups | medium risk by price | 599 | 83 | 0.480 | 0.421 to 0.563 | 0.346 to 0.635 |
 | plain price, no groups | high risk by price | 291 | 77 | 0.594 | 0.444 to 0.702 | 0.384 to 0.749 |
 
-For the chosen model: **it knows more than the price** inside the price groups. How closely the order follows the price (1 is a copy): M1 logistic regression 0.71, M2 LightGBM 0.70.
+The chosen model passes the test of the plan: both ranges lie above 0.5, so **it orders jumps better than luck inside the price groups**. How closely the order follows the price (1 is a copy): M1 logistic regression 0.71, M2 LightGBM 0.70.
+
+**But that test is weak.** The price groups are wide, so the plain price alone still orders a little inside them (0.532). Is the model better than that? The difference in AUC is +0.120, +0.047 to +0.203 from whole quarters and -0.004 to +0.249 from quarters and stocks: **this is not shown**. The reviewer asked for this after the first run. It decides nothing.
 
 A check of R1: the plain price without groups finds 38.3%, +1.9 points against R1 (-1.6 to +6.2).
 
@@ -130,11 +136,11 @@ Everything learned again. These models are only a check and can never be chosen.
 | trading | 43.3% | +0.5 | -3.1 to +5.3 | 38.4% | -2.6 | -5.5 to +2.2 |
 | wildness | 42.6% | -0.3 | -6.3 to +5.8 | 41.8% | +0.8 | -3.5 to +5.7 |
 
-Needed, which means that the whole range lies under zero: **none**.
+Needed, which means that the whole range lies under zero: **none**. Not needed does not mean useless: several facts say similar things and can stand in for each other. And among 16 comparisons one can stand out by luck alone.
 
 ### C. Other seeds, and without each year
 
-M2 with 20 seeds: lowest 36.8%, middle 39.0%, highest 41.6%. 20 of 20 are above the share price (36.4%). M1 has no chance in it: with its rows in other orders no estimate changes by more than 2e-16.
+M2 with 20 seeds: lowest 36.8%, middle 39.0%, highest 41.6%. The seed of the plan, 41.0%, is number 2 from the top. 20 of 20 are above the share price (36.4%). M1 has no chance in it: with its rows in other orders no estimate changes by more than 3e-16. All seeds are judged on the same crashes, so this is no proof against luck.
 
 | without | R1 share price | M1 logistic regression | M2 LightGBM | chosen |
 |---|---|---|---|---|
@@ -149,7 +155,7 @@ M2 with 20 seeds: lowest 36.8%, middle 39.0%, highest 41.6%. 20 of 20 are above 
 
 ### D. More training years
 
-Test years 2017, 2018 and 2019 only, 100 crashes, so this is rough.
+Test years 2017, 2018 and 2019 only, 100 crashes, so this is rough: one crash is 1.0 points. Nobody may pick a number of years from this table.
 
 | learned from | crashes to learn from | R1 share price | M1 logistic regression | M2 LightGBM |
 |---|---|---|---|---|

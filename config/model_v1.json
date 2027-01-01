@@ -1,0 +1,269 @@
+{
+ "version": "model-v1",
+ "rules_version": "1.1.0",
+ "chosen": "M1",
+ "learning_years": "2012 to 2019, all main jumps of train",
+ "learned_from": {
+  "crash": [
+   2383,
+   254
+  ],
+  "crash_first_year": [
+   758,
+   41
+  ],
+  "trapped": [
+   1700,
+   100
+  ],
+  "trapped_first_year": [
+   150,
+   5
+  ]
+ },
+ "percentages_on_train": false,
+ "packages": {
+  "python": "3.12.10",
+  "scikit-learn": "1.10.0",
+  "lightgbm": "4.7.0",
+  "numpy": "2.6.0",
+  "scipy": "1.18.1",
+  "polars": "2.2.0"
+ },
+ "crash": {
+  "kind": "logistic regression",
+  "setting": {
+   "alpha": 30.0
+  },
+  "facts": [
+   "own_return",
+   "market_return",
+   "largest_day_share",
+   "fall_from_high",
+   "swing_before",
+   "swing_during",
+   "turnover_multiple",
+   "turnover_vs_market",
+   "upper_locked_days",
+   "raw_price",
+   "price_vs_past_high",
+   "market_jump_share"
+  ],
+  "preparation": [
+   {
+    "name": "own_return",
+    "fill": 0.47413112879959285,
+    "low": 0.4073456794008149,
+    "high": 0.7773875312604723,
+    "average": 0.4908029485686982,
+    "spread": 0.06831009028275352,
+    "lowest": 0.4054651081081642,
+    "highest": 1.3936926686013356
+   },
+   {
+    "name": "market_return",
+    "fill": 0.039668110903017806,
+    "low": -0.11286067521128869,
+    "high": 0.3239397321428572,
+    "average": 0.048863762393856945,
+    "spread": 0.08050677347305872,
+    "lowest": -0.2154745244344926,
+    "highest": 0.3512607246240995
+   },
+   {
+    "name": "largest_day_share",
+    "fill": 0.3166950808712065,
+    "low": 0.0717652914443422,
+    "high": 0.4424964541162913,
+    "average": 0.2920103484956358,
+    "spread": 0.10200627201602452,
+    "lowest": 0.0350078358512112,
+    "highest": 0.44966028678679143
+   },
+   {
+    "name": "fall_from_high",
+    "fill": 0.0,
+    "low": -0.15030391103438956,
+    "high": 0.0,
+    "average": -0.006630694099900603,
+    "spread": 0.023721027399468127,
+    "lowest": -0.3006134969325154,
+    "highest": 0.0
+   },
+   {
+    "name": "swing_before",
+    "fill": -3.3958119538107465,
+    "low": -4.247490303373756,
+    "high": -2.78812049955844,
+    "average": -3.4165506261634837,
+    "spread": 0.3089897279707128,
+    "lowest": -5.130720256654251,
+    "highest": -2.4927417674779444
+   },
+   {
+    "name": "swing_during",
+    "fill": -3.00182602152991,
+    "low": -3.733795411077827,
+    "high": -2.5715990201272976,
+    "average": -3.040641660058801,
+    "spread": 0.2582050605070427,
+    "lowest": -6.234889129063215,
+    "highest": -2.436478641359017
+   },
+   {
+    "name": "turnover_multiple",
+    "fill": 0.803403540548239,
+    "low": -1.4155673598463099,
+    "high": 3.090736414516466,
+    "average": 0.8170829889472743,
+    "spread": 0.917643888536684,
+    "lowest": -4.605170185988091,
+    "highest": 7.288776456610953
+   },
+   {
+    "name": "turnover_vs_market",
+    "fill": -0.6993406272207676,
+    "low": -5.654508987126485,
+    "high": 2.606773855044322,
+    "average": -0.8933924771965867,
+    "spread": 1.9961685378826275,
+    "lowest": -6.907755278982137,
+    "highest": 5.391335038521978
+   },
+   {
+    "name": "upper_locked_days",
+    "fill": 0.0,
+    "low": null,
+    "high": null,
+    "average": 0.23049221718778304,
+    "spread": 0.557514927618807,
+    "lowest": 0.0,
+    "highest": 3.1354942159291497
+   },
+   {
+    "name": "raw_price",
+    "fill": 4.0526541351678915,
+    "low": 2.1330981889755156,
+    "high": 7.57797661677152,
+    "average": 4.167638206381344,
+    "spread": 1.2753817105283687,
+    "lowest": -0.2231435513142097,
+    "highest": 10.241164420440498
+   },
+   {
+    "name": "price_vs_past_high",
+    "fill": 0.21223151786322694,
+    "low": -1.5001025241023385,
+    "high": 0.6596408111621085,
+    "average": 0.09794500240732164,
+    "spread": 0.3835225594987703,
+    "lowest": -3.5420629246459447,
+    "highest": 1.3205429835571103
+   },
+   {
+    "name": "market_jump_share",
+    "fill": 0.06009381722571906,
+    "low": 0.006252555630158487,
+    "high": 0.14917825537294563,
+    "average": 0.06405228792517462,
+    "spread": 0.03241226144145311,
+    "lowest": 0.001040582726326743,
+    "highest": 0.15443037974683543
+   }
+  ],
+  "constant": -2.384808092707965,
+  "weights": [
+   0.2322635715137767,
+   -0.16735359632540614,
+   -0.09722198676035511,
+   -0.08002488986926096,
+   0.2590597228259775,
+   0.18224707131240525,
+   -0.020859951281665227,
+   -0.2106861130241042,
+   -0.05542433578068763,
+   -0.20967575220376874,
+   -0.41222008084953343,
+   0.34573527868430187
+  ],
+  "low_under": 0.06878465009837927,
+  "high_from": 0.15492015140608884
+ },
+ "trapped": {
+  "kind": "logistic regression",
+  "setting": {
+   "alpha": 1.0
+  },
+  "facts": [
+   "own_return",
+   "turnover_vs_market",
+   "upper_locked_days",
+   "lower_locked_days",
+   "trade_to_trade"
+  ],
+  "preparation": [
+   {
+    "name": "own_return",
+    "fill": 0.4699557521763438,
+    "low": 0.4068841313107468,
+    "high": 0.7902977087269973,
+    "average": 0.48468841460941936,
+    "spread": 0.06448059888514804,
+    "lowest": 0.4054651081081642,
+    "highest": 1.3936926686013356
+   },
+   {
+    "name": "turnover_vs_market",
+    "fill": -0.7072649304969894,
+    "low": -5.610481965722272,
+    "high": 2.4323944083886313,
+    "average": -0.9150814375969074,
+    "spread": 1.9633054602565467,
+    "lowest": -6.907755278982137,
+    "highest": 3.032635671393534
+   },
+   {
+    "name": "upper_locked_days",
+    "fill": 0.0,
+    "low": null,
+    "high": null,
+    "average": 0.20689975868696608,
+    "spread": 0.5313275704827397,
+    "lowest": 0.0,
+    "highest": 3.1354942159291497
+   },
+   {
+    "name": "lower_locked_days",
+    "fill": 0.0,
+    "low": null,
+    "high": null,
+    "average": 0.02878119104356702,
+    "spread": 0.17204070999763493,
+    "lowest": 0.0,
+    "highest": 1.791759469228055
+   },
+   {
+    "name": "trade_to_trade",
+    "fill": 0.0,
+    "low": null,
+    "high": null,
+    "average": 0.058823529411764705,
+    "spread": 0.23529411764705882,
+    "lowest": 0.0,
+    "highest": 1.0
+   }
+  ],
+  "constant": -3.1764379787661268,
+  "weights": [
+   0.16665050335394901,
+   -0.5078034470450948,
+   0.4201215705816865,
+   0.02906953225479631,
+   0.20258990322556433
+  ],
+  "low_under": 0.02840687214622821,
+  "high_from": 0.06604914236375882
+ },
+ "note": "Risk for a buyer after a sharp rise. It does not show that anybody manipulated a stock. The trapped model is rough: it rests on few cases, nearly all at narrow limits.",
+ "checksum": "5897a65ddba7a9acc1ec0adf315430b2c0349de5e4bb55f226bb08b610148789"
+}

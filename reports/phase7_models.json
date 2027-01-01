@@ -1,14 +1,14 @@
 {
  "proof": {
-  "alone_same": false,
+  "alone_same": true,
   "calendar_end": "2021-12-31",
-  "commit": "a11758f6ae259fd9fb94435268ed5e54614e64a8",
+  "commit": "ede5e5b096e2b4f22ea978a631a67970c67e0ce3",
   "counts_same": true,
   "files": {
    "features.parquet": "b8de0890215c3817e9fc4d982e8c0482c220cdc44b12e021d6cd653841bb97e5",
    "labels_for_training.parquet": "0d00477b13f654dc3023cb513e9e10857a780ee81da7d60341b895df5778a3ba"
   },
-  "fingerprint": "82ee8d579f6542bed9968f7212cd42e4ae3aeffb173bf81b2e22bd6ef88b57a3",
+  "fingerprint": "58d667162fb82bd35ca8e5d88809335a4f9abf6909da8be9865a33939cabfce6",
   "first": {
    "commit": "a11758f6ae259fd9fb94435268ed5e54614e64a8",
    "started_utc": "2027-01-01T17:14:38+00:00"
@@ -26,13 +26,13 @@
    "asked for by name": true,
    "hidden in an honest column": true
   },
-  "refused_alone": 30,
+  "refused_alone": 23,
   "rule_v1_same": true,
   "rules_same": true,
   "rules_version": "1.1.0",
   "sealed_from": "2022-01-01",
   "second": {
-   "compared": 31985,
+   "compared": 32157,
    "differences": 0,
    "examples": [],
    "largest": 3.7027647614706893e-10
@@ -83,6 +83,27 @@
  "train": {
   "A": {
    "M1": {
+    "against_plain_price": {
+     "inside": 0.12019315188762081,
+     "inside_both": [
+      -0.003515641278603178,
+      0.24855934225661427
+     ],
+     "inside_range": [
+      0.046932272279992436,
+      0.2034143156990795
+     ],
+     "main": 0.04571428571428565,
+     "main_both": [
+      -0.08444742729306491,
+      0.1599190685045949
+     ],
+     "main_range": [
+      -0.04817562219681637,
+      0.10301756792058515
+     ]
+    },
+    "beats_luck": true,
     "follows_price": 0.7069847908578232,
     "inside": {
      "all": {
@@ -137,10 +158,30 @@
        0.8064710535278933
       ]
      }
-    },
-    "knows_more": true
+    }
    },
    "M2": {
+    "against_plain_price": {
+     "inside": 0.07607550482879721,
+     "inside_both": [
+      -0.06478152179150796,
+      0.23996386988158117
+     ],
+     "inside_range": [
+      -0.013314138136964745,
+      0.19335887525045317
+     ],
+     "main": 0.027238095238095228,
+     "main_both": [
+      -0.10800053475935832,
+      0.12949324324324313
+     ],
+     "main_range": [
+      -0.059155346278856547,
+      0.07777927927927926
+     ]
+    },
+    "beats_luck": true,
     "follows_price": 0.6950629470450939,
     "inside": {
      "all": {
@@ -195,10 +236,10 @@
        0.8063597632421641
       ]
      }
-    },
-    "knows_more": true
+    }
    },
    "plain price": {
+    "beats_luck": false,
     "follows_price": 1.0,
     "gain": 0.019161686328220573,
     "gain_both": [
@@ -263,7 +304,6 @@
       ]
      }
     },
-    "knows_more": false,
     "main": 0.3828571428571429,
     "range": [
      0.2945724864051834,
@@ -450,7 +490,7 @@
    }
   },
   "C": {
-   "order_changes": 1.942890293094024e-16,
+   "order_changes": 3.3306690738754696e-16,
    "seeds": [
     0.4100952380952381,
     0.4054761904761905,
@@ -1753,6 +1793,12 @@
     150,
     5
    ]
+  },
+  "left_out": {
+   "crash": 31,
+   "crash_test_years": 20,
+   "every": 2414,
+   "trapped": 714
   },
   "lines": {
    "M1": {
