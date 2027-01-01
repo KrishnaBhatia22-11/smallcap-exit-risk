@@ -22,6 +22,10 @@ class LaterRowsError(ValueError):
     """The history of a new jump has rows after the jump day."""
 
 
+class IncompleteHistoryError(ValueError):
+    """Rows or events are missing, so some features would be wrong without any sign of it."""
+
+
 class NotAJumpError(ValueError):
     """The stock has no jump on that day."""
 
@@ -101,6 +105,18 @@ def _windows(
         past_high=close.filter(past).max(),
         past_days=past.sum(),
     )
+
+
+def past_days_used(
+    table: pl.DataFrame,
+    wanted: pl.DataFrame,
+    breaks: pl.DataFrame,
+    rules: Definitions,
+    settings: FeatureSettings,
+) -> pl.Series:
+    """How many days stand behind the past high of each wanted jump, in the same order."""
+    used = _windows(_daily(table, breaks, rules), wanted, rules, settings)
+    return wanted.select(PAIR).join(used, on=PAIR, how="left", maintain_order="left")["past_days"]
 
 
 def _small_stocks(table: pl.DataFrame, wanted: pl.DataFrame) -> pl.DataFrame:
@@ -236,6 +252,22 @@ def check_possible(rows: pl.DataFrame, rules: Definitions, settings: FeatureSett
             raise ImpossibleValueError(f"{name} has {wrong.sum()} values that cannot be right")
 
 
+def _check_whole(history: pl.DataFrame) -> None:
+    """Refuse a history that starts late, or has a hole or a double row.
+
+    A stock that is missing completely cannot be noticed here.
+    """
+    days = history["day"]
+    first, last = days.min(), days.max()
+    if first != 0 or days.n_unique() != int(pl.select(pl.lit(last) + 1).item()):
+        raise IncompleteHistoryError("the history must hold every trading day of the data")
+    span = pl.col("day").max() - pl.col("day").min() + 1
+    whole = (pl.len() == span) & (pl.col("day").n_unique() == span)
+    broken = history.group_by("stock_id").agg(whole=whole).filter(~pl.col("whole"))
+    if broken.height:
+        raise IncompleteHistoryError(f"{broken.height} stocks have missing or double days")
+
+
 def features_for_jump(
     history: pl.DataFrame,
     events: pl.DataFrame,
@@ -245,9 +277,13 @@ def features_for_jump(
     rules: Definitions,
     settings: FeatureSettings,
     *,
+    events_until: int,
     after_final_test: bool = False,
 ) -> dict[str, object]:
-    """The features of one new jump, from the panel rows of all companies up to that day."""
+    """The features of one new jump, from the panel rows of all companies up to that day.
+
+    `events_until` is the last day for which the events are complete.
+    """
     rows = features_on_day(
         history,
         events,
@@ -256,6 +292,7 @@ def features_for_jump(
         day,
         rules,
         settings,
+        events_until=events_until,
         after_final_test=after_final_test,
     )
     return rows.row(0, named=True)
@@ -270,18 +307,23 @@ def features_on_day(
     rules: Definitions,
     settings: FeatureSettings,
     *,
+    events_until: int,
     after_final_test: bool = False,
 ) -> pl.DataFrame:
     """The features of some stocks that jumped on `day`, worked out as on the evening of that day.
 
-    The history must start with the first trading day of the data and may not go past `day`. Days of
-    the test period need the clear word `after_final_test`.
+    The history must hold every trading day from the first day of the data, and none after `day`.
+    `events_until` is the last day for which the events are complete. Days of the test period need
+    the clear word `after_final_test`.
     """
     latest = history.select(pl.col("day").max(), pl.col("date").max()).row(0)
     if latest[0] is not None and latest[0] > day:
         raise LaterRowsError(f"the history goes on to day {latest[0]}, after the jump day {day}")
     if latest[1] is not None and latest[1] >= test_start(rules) and not after_final_test:
         raise SealedError(f"{latest[1]} is in the sealed test period")
+    _check_whole(history)
+    if events_until < day:
+        raise IncompleteHistoryError(f"the events are complete only up to day {events_until}")
     # An added row after a stock's last trade exists only because the stock traded again later.
     last_trade = pl.col("day").filter(pl.col("traded")).max().over("stock_id")
     table = measure(history.filter(pl.col("day") <= last_trade), rules)

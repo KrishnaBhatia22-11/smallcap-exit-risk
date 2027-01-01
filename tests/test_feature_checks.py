@@ -27,12 +27,14 @@ from exitrisk.features.catalog import CRASH_SET, KEYS, NAMES, TRAPPED_SET
 from exitrisk.ingest.download import CONFIG_PATH, load_data_config
 from exitrisk.jumps.build import DROPPED, JUMPS, build_jumps
 from exitrisk.models.inputs import (
+    CHECKSUMS,
     FEATURE_FILE,
     LABEL_FILE,
     InputError,
     check_inputs,
     load_inputs,
     load_training,
+    write_checksums,
 )
 from exitrisk.outcomes.build import copy_open_part
 from exitrisk.proofs.feature_alarm import auc, single_feature_aucs
@@ -90,6 +92,7 @@ def saved(tmp_path: Path, rows: pl.DataFrame) -> Path:
         future_trapped=pl.when(pl.int_range(pl.len()) % 2 == 0).then(pl.lit(True)),
     )
     labels.write_parquet(tmp_path / LABEL_FILE, metadata={"knows_the_future": "yes"})
+    write_checksums(tmp_path)
     return tmp_path
 
 
@@ -100,7 +103,7 @@ def test_only_features_of_the_plan_may_be_inputs(saved: Path, bad: str) -> None:
     with pytest.raises(InputError):
         check_inputs(["own_return", bad])
     with pytest.raises(InputError):
-        load_inputs(saved, ["own_return", bad])
+        load_inputs(saved, ["own_return", bad], "train")
     with pytest.raises(InputError):
         load_training(saved, "future_crashed", ["own_return", bad], "train")
 
@@ -118,14 +121,67 @@ def test_no_input_and_a_repeated_input_are_refused() -> None:
 
 def test_a_feature_file_with_an_outcome_inside_is_refused(saved: Path, rows: pl.DataFrame) -> None:
     rows.with_columns(future_crashed=True).write_parquet(saved / FEATURE_FILE)
+    write_checksums(saved)
     with pytest.raises(InputError):
-        load_inputs(saved, ["own_return"])
+        load_inputs(saved, ["own_return"], "train")
 
 
 def test_a_file_that_says_it_knows_the_future_is_refused(saved: Path, rows: pl.DataFrame) -> None:
     rows.write_parquet(saved / FEATURE_FILE, metadata={"knows_the_future": "yes"})
+    write_checksums(saved)
     with pytest.raises(InputError):
-        load_inputs(saved, ["own_return"])
+        load_inputs(saved, ["own_return"], "train")
+
+
+def test_a_file_that_changed_after_the_checks_is_refused(saved: Path, rows: pl.DataFrame) -> None:
+    # A label under the name of a feature has an allowed name. Only the checksum sees it.
+    rows.with_columns(
+        lower_locked_days=(pl.int_range(pl.len()) % 3 == 0).cast(pl.Int64)
+    ).write_parquet(saved / FEATURE_FILE)
+    with pytest.raises(InputError, match="changed"):
+        load_inputs(saved, ["own_return"], "train")
+    (saved / CHECKSUMS).unlink()
+    with pytest.raises(InputError, match="checked"):
+        load_training(saved, "future_crashed", ["own_return"], "train")
+
+
+def test_changed_labels_are_refused(saved: Path) -> None:
+    pl.read_parquet(saved / LABEL_FILE).with_columns(future_crashed=True).write_parquet(
+        saved / LABEL_FILE
+    )
+    with pytest.raises(InputError, match="changed"):
+        load_training(saved, "future_crashed", ["own_return"], "train")
+
+
+@pytest.mark.parametrize(
+    ("day", "period"),
+    [
+        (date(2022, 3, 1), "train"),
+        (date(2022, 3, 1), "test"),
+        (date(2020, 3, 2), "train"),
+        (date(2019, 3, 1), "tune"),
+    ],
+)
+def test_a_date_that_does_not_fit_its_period_is_refused(
+    saved: Path, rows: pl.DataFrame, day: date, period: str
+) -> None:
+    first = pl.int_range(pl.len()) == 0
+    rows.with_columns(
+        date=pl.when(first).then(pl.lit(day)).otherwise("date"),
+        period=pl.when(first).then(pl.lit(period)).otherwise("period"),
+    ).write_parquet(saved / FEATURE_FILE)
+    write_checksums(saved)
+    with pytest.raises(InputError, match="period"):
+        load_inputs(saved, ["own_return"], "tune")
+
+
+def test_inputs_come_from_one_period_only(saved: Path, rows: pl.DataFrame) -> None:
+    for period in ("train", "tune"):
+        wanted = rows.filter(pl.col("period") == period).select("own_return")
+        assert load_inputs(saved, ["own_return"], period).equals(wanted)
+    for period in ("test", "all"):
+        with pytest.raises(InputError):
+            load_inputs(saved, ["own_return"], period)
 
 
 def test_training_data_keep_inputs_and_answers_apart(saved: Path, rows: pl.DataFrame) -> None:

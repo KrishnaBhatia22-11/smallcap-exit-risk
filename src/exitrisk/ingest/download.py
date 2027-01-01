@@ -182,6 +182,7 @@ class FeatureSettings(BaseModel):
     alarm_explained: dict[str, str]
     seed: int
     nonsense_days: int = Field(gt=0)
+    raw_cut_days: int = Field(gt=0)
     workers: int = Field(gt=0)
     possible: dict[str, tuple[float, float | None]]
     guesses: dict[str, tuple[float, float]]

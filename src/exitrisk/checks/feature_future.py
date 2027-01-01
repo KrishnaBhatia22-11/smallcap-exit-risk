@@ -3,8 +3,10 @@
 Three tests: the rows after the jump day are cut off, they are filled with nonsense, and all
 adjusted prices of a stock are multiplied by one number, as a later split would do.
 
-These tests cannot see values that the publisher filled in later and that already sit in rows up to
-the jump day, such as a corrected price.
+These tests start from the finished panel. They cannot see a look-ahead that was made while the
+panel was built: `proofs/feature_raw.py` looks for that. And they cannot see values that the
+publisher filled in later and that already sit in rows up to the jump day, such as a corrected
+price.
 """
 
 import random
@@ -66,7 +68,7 @@ def compare(
 
 
 def nonsense_after(panel: pl.DataFrame, day: int, days: int, source: random.Random) -> pl.DataFrame:
-    """Keep every row up to `day`, and fill the rows of the next `days` days with nonsense."""
+    """Keep every row up to `day`, fill the next `days` days with nonsense, drop the rest."""
     past = panel.filter(pl.col("day") <= day)
     later = panel.filter(pl.col("day") > day, pl.col("day") <= day + days)
     size, seed = pl.len(), source.randrange(2**32)
@@ -108,7 +110,14 @@ def _cut_day(
     """The features as on the evening of that day, by the function for new jumps."""
     past = panel.filter(pl.col("day") <= day)
     return features_on_day(
-        past, events.filter(pl.col("day") <= day), doubtful, stocks, day, rules, settings
+        past,
+        events.filter(pl.col("day") <= day),
+        doubtful,
+        stocks,
+        day,
+        rules,
+        settings,
+        events_until=day,
     )
 
 

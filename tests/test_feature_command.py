@@ -10,11 +10,12 @@ import polars as pl
 import pytest
 from typer.testing import CliRunner
 
+from exitrisk.checks.feature_future import LeakTest
 from exitrisk.cli import app
 from exitrisk.features.catalog import KEYS, NAMES
 from exitrisk.ingest.download import CONFIG_PATH, load_data_config
 from exitrisk.jumps.build import SEALED
-from exitrisk.models.inputs import FEATURE_FILE, LABEL_FILE, load_training
+from exitrisk.models.inputs import CHECKSUMS, FEATURE_FILE, LABEL_FILE, load_training
 from exitrisk.reporting import features as command
 from tests import test_outcome_command as outcome_tests
 from tests.helpers import RULES
@@ -44,6 +45,9 @@ def run(folder: Path, leaks: bool = True) -> int:
     )
     for name in ("REPORT", "NUMBERS", "FIRST_RUN"):
         patch.setattr(command, name, folder / getattr(command, name).name)
+    days = settings.features.raw_cut_days
+    raw = LeakTest("raw files", 30, days, [], 0.0)  # It has its own tests.
+    patch.setattr(command, "raw_test", lambda *_: raw)
     gate = command.gate_lines
 
     def watch(found: command.Found) -> list[tuple[bool, str]]:
@@ -88,7 +92,7 @@ def test_the_gate_passes_and_the_report_says_so(ran: Path) -> None:
 
 def test_the_feature_file_has_no_outcome(ran: Path) -> None:
     folder = ran / "data" / "features"
-    assert {file.name for file in folder.iterdir()} == {FEATURE_FILE, LABEL_FILE}
+    assert {file.name for file in folder.iterdir()} == {FEATURE_FILE, LABEL_FILE, CHECKSUMS}
     assert list(pl.read_parquet_schema(folder / FEATURE_FILE)) == [*KEYS, *NAMES]
     labels = list(pl.read_parquet_schema(folder / LABEL_FILE))
     assert all(name.startswith("future_") for name in labels if name not in ("stock_id", "day"))
@@ -125,6 +129,8 @@ def test_nothing_after_2021_can_change_a_feature(
         )
         outcome_tests.run(tmp_path, other)
     assert run(tmp_path, leaks=False) == 1
+    # Nobody may load features that did not pass.
+    assert not (tmp_path / "data" / "features" / CHECKSUMS).exists()
     file = Path("data") / "features" / FEATURE_FILE
     assert pl.read_parquet(tmp_path / file).equals(pl.read_parquet(ran / file))
 
@@ -157,10 +163,16 @@ def test_every_failed_check_fails_the_gate(ran: Path) -> None:
     change = ("A", 1, "raw_price")
     bad_test = replace(good.leaks[0], changed=[change])
     ring = replace(good.alarm[0], rings=True)
+    explained = replace(good, alarm=[ring], alarm_explained={ring.name: "a reason"})
+    assert all(ok for ok, _ in command.gate_lines(explained))
     for broken in (
         replace(good, leaks=[bad_test, *good.leaks[1:]]),
         replace(good, leaks=[*good.leaks[:-1], replace(good.leaks[-1], jumps=1)]),
         replace(good, leaks=good.leaks[:-1]),
+        replace(good, raw=replace(good.raw, changed=[change])),
+        replace(good, raw=replace(good.raw, days=1)),
+        replace(good, raw=replace(good.raw, jumps=0)),
+        replace(good, alarm=[ring], alarm_explained={ring.name: " "}),
         replace(good, second_changed=[change]),
         replace(good, second_jumps=1),
         replace(good, builds={"a": True, "b": False}),
@@ -173,6 +185,23 @@ def test_every_failed_check_fails_the_gate(ran: Path) -> None:
         replace(good, control=replace(good.control, rings=False)),
     ):
         assert not all(ok for ok, _ in command.gate_lines(broken))
+
+
+def test_the_report_never_says_no_leak_when_there_is_one(ran: Path) -> None:
+    rows = pl.read_parquet(ran / "data" / "features" / FEATURE_FILE)
+    settings = load_data_config(CONFIG_PATH).features
+    facts, pairs = command.describe(rows, RULES, settings)
+    facts |= {"short_past": 1, "years": [], "errors_before": {"rights": 0}}
+    good: command.Found = SEEN["good"]
+    bad = replace(good.leaks[0], changed=[("A", 1, "raw_price")] * 1500)
+    for found, clean in (
+        (good, True),
+        (replace(good, leaks=[bad, *good.leaks[1:]]), False),
+        (replace(good, raw=bad), False),
+        (replace(good, leaks=[]), False),
+    ):
+        text = command.build_report(found, facts, pairs, RULES, settings)
+        assert ("No leak found" in text) == clean
 
 
 def test_the_alarm_uses_train_only(ran: Path) -> None:

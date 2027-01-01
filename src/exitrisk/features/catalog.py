@@ -22,8 +22,10 @@ FEATURES = (
     ),
     Feature("days_since_high", "days since the highest close of the rise", "t-29 to t"),
     Feature("fall_from_high", "how far below that close it is now", "t-29 to t", crash=True),
-    Feature("swing_before", "usual size of a daily move before the rise", "t-90 to t-30", True),
-    Feature("swing_during", "usual size of a daily move during the rise", "t-30 to t", True),
+    Feature(
+        "swing_before", "how uneven its daily moves were before the rise", "t-90 to t-30", True
+    ),
+    Feature("swing_during", "how uneven its daily moves were during the rise", "t-30 to t", True),
     Feature("turnover_multiple", "trading in the rise against normal", "t-89 to t", crash=True),
     Feature(
         "turnover_vs_market",

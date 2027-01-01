@@ -39,12 +39,13 @@ def features(
     data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
         "data/processed"
     ),
+    raw_dir: Annotated[Path, typer.Option(help="Folder with the download.")] = Path("data/raw"),
 ) -> None:
     """Describe every train and tune jump by what was known on its day, and check for leaks."""
     # Loaded only here, for the same reason.
     from exitrisk.reporting.features import run_features
 
-    run_features(data_dir)
+    run_features(data_dir, raw_dir)
 
 
 if __name__ == "__main__":

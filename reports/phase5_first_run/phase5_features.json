@@ -1,0 +1,2352 @@
+{
+ "checks": {
+  "alarm": [
+   {
+    "auc": 0.5856498004682247,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "own_return",
+    "rings": false,
+    "strength": 0.5856498004682247
+   },
+   {
+    "auc": 0.5561841905741115,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "market_return",
+    "rings": false,
+    "strength": 0.5561841905741115
+   },
+   {
+    "auc": 0.4730974210656735,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "largest_day_share",
+    "rings": false,
+    "strength": 0.5269025789343265
+   },
+   {
+    "auc": 0.5088809207679477,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "days_since_high",
+    "rings": false,
+    "strength": 0.5088809207679477
+   },
+   {
+    "auc": 0.489584219422079,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "fall_from_high",
+    "rings": false,
+    "strength": 0.510415780577921
+   },
+   {
+    "auc": 0.6367578582973042,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "swing_before",
+    "rings": false,
+    "strength": 0.6367578582973042
+   },
+   {
+    "auc": 0.5774068635971936,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "swing_during",
+    "rings": false,
+    "strength": 0.5774068635971936
+   },
+   {
+    "auc": 0.4722615696992784,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "turnover_multiple",
+    "rings": false,
+    "strength": 0.5277384303007215
+   },
+   {
+    "auc": 0.3928519914343727,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "turnover_vs_market",
+    "rings": false,
+    "strength": 0.6071480085656273
+   },
+   {
+    "auc": 0.5173189512654272,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "no_trade_days",
+    "rings": false,
+    "strength": 0.5173189512654272
+   },
+   {
+    "auc": 0.521132060817433,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "upper_locked_days",
+    "rings": false,
+    "strength": 0.521132060817433
+   },
+   {
+    "auc": 0.5095355477230448,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "lower_locked_days",
+    "rings": false,
+    "strength": 0.5095355477230448
+   },
+   {
+    "auc": 0.5331437257519889,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "cheap_locked_days",
+    "rings": false,
+    "strength": 0.5331437257519889
+   },
+   {
+    "auc": 0.34492923001815945,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "raw_price",
+    "rings": false,
+    "strength": 0.6550707699818406
+   },
+   {
+    "auc": 0.5126080411860213,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "listed_days",
+    "rings": false,
+    "strength": 0.5126080411860213
+   },
+   {
+    "auc": 0.3958173687386397,
+    "crashed": 254,
+    "jumps": 2381,
+    "name": "price_vs_past_high",
+    "rings": false,
+    "strength": 0.6041826312613603
+   },
+   {
+    "auc": 0.532432697321947,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "earlier_jumps",
+    "rings": false,
+    "strength": 0.532432697321947
+   },
+   {
+    "auc": 0.5801805550089303,
+    "crashed": 253,
+    "jumps": 2362,
+    "name": "market_jump_share",
+    "rings": false,
+    "strength": 0.5801805550089303
+   },
+   {
+    "auc": 0.5297540895692406,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "old_rise",
+    "rings": false,
+    "strength": 0.5297540895692406
+   },
+   {
+    "auc": 0.5180456981393061,
+    "crashed": 254,
+    "jumps": 2383,
+    "name": "trade_to_trade",
+    "rings": false,
+    "strength": 0.5180456981393061
+   }
+  ],
+  "alarm_explained": {},
+  "alarm_line": 0.75,
+  "builds": {
+   "features.parquet": true,
+   "labels_for_training.parquet": true
+  },
+  "commit": "e6d2e069b951fbd022123dbbf055485d3a3aa5e5",
+  "control": {
+   "auc": 0.04009405177100631,
+   "crashed": 254,
+   "jumps": 2383,
+   "name": "future_return_at_end",
+   "rings": true,
+   "strength": 0.9599059482289937
+  },
+  "feature_columns": [
+   "stock_id",
+   "date",
+   "day",
+   "period",
+   "own_return",
+   "market_return",
+   "largest_day_share",
+   "days_since_high",
+   "fall_from_high",
+   "swing_before",
+   "swing_during",
+   "turnover_multiple",
+   "turnover_vs_market",
+   "no_trade_days",
+   "upper_locked_days",
+   "lower_locked_days",
+   "cheap_locked_days",
+   "raw_price",
+   "listed_days",
+   "price_vs_past_high",
+   "earlier_jumps",
+   "market_jump_share",
+   "old_rise",
+   "trade_to_trade"
+  ],
+  "files_read": [
+   "calendar.parquet",
+   "doubtful_days.parquet",
+   "dropped_jumps.parquet",
+   "events.parquet",
+   "jumps.parquet",
+   "matches.parquet",
+   "panel_2012.parquet",
+   "panel_2013.parquet",
+   "panel_2014.parquet",
+   "panel_2015.parquet",
+   "panel_2016.parquet",
+   "panel_2017.parquet",
+   "panel_2018.parquet",
+   "panel_2019.parquet",
+   "panel_2020.parquet",
+   "panel_2021.parquet"
+  ],
+  "first": {
+   "commit": "e6d2e069b951fbd022123dbbf055485d3a3aa5e5",
+   "started_utc": "2027-01-01T09:43:33+00:00"
+  },
+  "jumps": 3497,
+  "labels_match": true,
+  "last_date": "2021-12-31",
+  "leaks": [
+   {
+    "changed": [],
+    "days": 1418,
+    "jumps": 3497,
+    "largest_gap": 0.0,
+    "name": "cut"
+   },
+   {
+    "changed": [],
+    "days": 1418,
+    "jumps": 3497,
+    "largest_gap": 0.0,
+    "name": "nonsense"
+   },
+   {
+    "changed": [],
+    "days": 1418,
+    "jumps": 3497,
+    "largest_gap": 0.0,
+    "name": "later split"
+   }
+  ],
+  "plan": {
+   "commit": "59743320b8bcd433c851decac1366886263a14ab",
+   "committed": "2027-01-01T14:47:18+05:30"
+  },
+  "sealed_from": "2022-01-01",
+  "second_changed": [],
+  "second_gap": 0.0,
+  "second_jumps": 3497
+ },
+ "facts": {
+  "any_missing": 28,
+  "crash_set": [
+   "own_return",
+   "market_return",
+   "largest_day_share",
+   "fall_from_high",
+   "swing_before",
+   "swing_during",
+   "turnover_multiple",
+   "turnover_vs_market",
+   "upper_locked_days",
+   "raw_price",
+   "price_vs_past_high",
+   "market_jump_share"
+  ],
+  "earlier_jumps_not_covered": 197,
+  "early_in_the_data": 163,
+  "first_possible_day": 6,
+  "jumps": {
+   "train": 2414,
+   "tune": 1083
+  },
+  "pairs": [
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.27305886870963986,
+    "second": "market_return",
+    "spearman": 0.647385072995895
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.2909972749005521,
+    "second": "largest_day_share",
+    "spearman": -0.28821346590052793
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.030270568631071984,
+    "second": "days_since_high",
+    "spearman": -0.057690736725106384
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.04286487084815149,
+    "second": "fall_from_high",
+    "spearman": 0.05115288910057589
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.06977255527387723,
+    "second": "swing_before",
+    "spearman": 0.07865043966451818
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.016354729935903388,
+    "second": "swing_during",
+    "spearman": 0.15808283789111344
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.047031196480388,
+    "second": "turnover_multiple",
+    "spearman": 0.1658472722526288
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.006513481867020453,
+    "second": "turnover_vs_market",
+    "spearman": -0.054228464271077845
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.08967154483542027,
+    "second": "no_trade_days",
+    "spearman": 0.04831307068187071
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.24898660187354582,
+    "second": "upper_locked_days",
+    "spearman": 0.03482214624966298
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.008385605186398602,
+    "second": "lower_locked_days",
+    "spearman": -0.004762220033367514
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.10528472302940797,
+    "second": "cheap_locked_days",
+    "spearman": 0.06124750083389566
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.009090991339352001,
+    "second": "raw_price",
+    "spearman": -0.08015430874137214
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": -0.03157936553676411,
+    "second": "listed_days",
+    "spearman": -0.00544444361495412
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.40912220321222736,
+    "second": "price_vs_past_high",
+    "spearman": 0.23895370098833243
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.051224870556317,
+    "second": "earlier_jumps",
+    "spearman": 0.03730789165630912
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.19501718677339472,
+    "second": "market_jump_share",
+    "spearman": 0.4054474353318902
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.3242844805496374,
+    "second": "old_rise",
+    "spearman": 0.23528210542784656
+   },
+   {
+    "first": "own_return",
+    "near": false,
+    "pearson": 0.07161995959256948,
+    "second": "trade_to_trade",
+    "spearman": 0.01628026392761749
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.19145031519612069,
+    "second": "largest_day_share",
+    "spearman": -0.2250159019379434
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.07585640806799429,
+    "second": "days_since_high",
+    "spearman": -0.0582151968924689
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.06028534766272508,
+    "second": "fall_from_high",
+    "spearman": 0.055838768898819044
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.018720084115045336,
+    "second": "swing_before",
+    "spearman": -0.0057484074804674285
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.0060396581082149845,
+    "second": "swing_during",
+    "spearman": 0.0075077125246442245
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.024706597851328237,
+    "second": "turnover_multiple",
+    "spearman": 0.16744376596599053
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.0175789637140809,
+    "second": "turnover_vs_market",
+    "spearman": 0.014238803916908006
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.012155119051861098,
+    "second": "no_trade_days",
+    "spearman": -0.0037574986249363364
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.011142010824565196,
+    "second": "upper_locked_days",
+    "spearman": 0.0016504787862022846
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.028533908250525434,
+    "second": "lower_locked_days",
+    "spearman": -0.024942103640135216
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.001715958660177615,
+    "second": "cheap_locked_days",
+    "spearman": 0.011863986948824182
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.007581060649377251,
+    "second": "raw_price",
+    "spearman": -0.1019264674962572
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.0296220629538353,
+    "second": "listed_days",
+    "spearman": 0.026735412750820302
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.15379039221512808,
+    "second": "price_vs_past_high",
+    "spearman": 0.09999285480737792
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.048921578469547373,
+    "second": "earlier_jumps",
+    "spearman": -0.020092364979053368
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.6788063807923201,
+    "second": "market_jump_share",
+    "spearman": 0.5751372501964289
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": -0.0076291656153161,
+    "second": "old_rise",
+    "spearman": -0.010896294479160623
+   },
+   {
+    "first": "market_return",
+    "near": false,
+    "pearson": 0.04880821532358472,
+    "second": "trade_to_trade",
+    "spearman": 0.005673153026923038
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.03411258879657747,
+    "second": "days_since_high",
+    "spearman": -0.058856984035247834
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": 0.09500048237655077,
+    "second": "fall_from_high",
+    "spearman": 0.06445255063348365
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.05169788579633438,
+    "second": "swing_before",
+    "spearman": -0.045946994361321394
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": 0.7161656929830198,
+    "second": "swing_during",
+    "spearman": 0.6981964369698799
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.07245996738635439,
+    "second": "turnover_multiple",
+    "spearman": -0.15938453124224813
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": 0.017402602132832852,
+    "second": "turnover_vs_market",
+    "spearman": 0.06424152397859016
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.19373926919383044,
+    "second": "no_trade_days",
+    "spearman": -0.15108231961496543
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.5066330438171098,
+    "second": "upper_locked_days",
+    "spearman": -0.46411753800413164
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.1952996397795199,
+    "second": "lower_locked_days",
+    "spearman": -0.17791573888353088
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.3131619913797337,
+    "second": "cheap_locked_days",
+    "spearman": -0.29245996648077266
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": 0.01887356761554167,
+    "second": "raw_price",
+    "spearman": 0.10578191889661662
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": 0.06027829614952708,
+    "second": "listed_days",
+    "spearman": 0.05999597671390819
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.06925797230677987,
+    "second": "price_vs_past_high",
+    "spearman": -0.09557649374213946
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.04669386695549116,
+    "second": "earlier_jumps",
+    "spearman": -0.024463866250069626
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.11685553153308495,
+    "second": "market_jump_share",
+    "spearman": -0.1212270348914363
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.24803893360234236,
+    "second": "old_rise",
+    "spearman": -0.21406294521573982
+   },
+   {
+    "first": "largest_day_share",
+    "near": false,
+    "pearson": -0.44624786046192466,
+    "second": "trade_to_trade",
+    "spearman": -0.3718808076249866
+   },
+   {
+    "first": "days_since_high",
+    "near": true,
+    "pearson": -0.6350346103199693,
+    "second": "fall_from_high",
+    "spearman": -0.9956070958226313
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.08805427802854704,
+    "second": "swing_before",
+    "spearman": 0.10368133516801781
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.03663004863002702,
+    "second": "swing_during",
+    "spearman": -0.023290446790972325
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.033219044009446336,
+    "second": "turnover_multiple",
+    "spearman": 0.0969571948285256
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.008562954384752065,
+    "second": "turnover_vs_market",
+    "spearman": 0.026702370126367597
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.06514622204129068,
+    "second": "no_trade_days",
+    "spearman": 0.005311759338827271
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.09717026231717783,
+    "second": "upper_locked_days",
+    "spearman": 0.0967108556433806
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.14885437779430427,
+    "second": "lower_locked_days",
+    "spearman": 0.12518458549323724
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.06953554494991608,
+    "second": "cheap_locked_days",
+    "spearman": 0.11132108057136163
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": -0.002940300806546466,
+    "second": "raw_price",
+    "spearman": -0.07311397366136663
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": -0.012976962588233191,
+    "second": "listed_days",
+    "spearman": -0.023856212117661663
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": -0.07317461674505837,
+    "second": "price_vs_past_high",
+    "spearman": -0.05034024860423974
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.05567364978514863,
+    "second": "earlier_jumps",
+    "spearman": 0.05000699018067671
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": -0.06589847900345143,
+    "second": "market_jump_share",
+    "spearman": -0.06685767998151754
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.22588492155086604,
+    "second": "old_rise",
+    "spearman": 0.34765620957276494
+   },
+   {
+    "first": "days_since_high",
+    "near": false,
+    "pearson": 0.1664856805483685,
+    "second": "trade_to_trade",
+    "spearman": 0.18207371779809747
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.1281106594982161,
+    "second": "swing_before",
+    "spearman": -0.10986106603793643
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.037871247570468045,
+    "second": "swing_during",
+    "spearman": 0.022921187440259238
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.041826274456372894,
+    "second": "turnover_multiple",
+    "spearman": -0.0990726951386116
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.006841817501620544,
+    "second": "turnover_vs_market",
+    "spearman": -0.025730957540490124
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.02950682076067085,
+    "second": "no_trade_days",
+    "spearman": -0.005082942334581124
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.19050512024309646,
+    "second": "upper_locked_days",
+    "spearman": -0.1000978165385488
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.2952566582437582,
+    "second": "lower_locked_days",
+    "spearman": -0.13115931607822634
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.1040812501850602,
+    "second": "cheap_locked_days",
+    "spearman": -0.11608884669409161
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": 0.025077232765073502,
+    "second": "raw_price",
+    "spearman": 0.0784972623607614
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": 0.010397095438167855,
+    "second": "listed_days",
+    "spearman": 0.025801927864742464
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": 0.039860172474102604,
+    "second": "price_vs_past_high",
+    "spearman": 0.045301843276852785
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.0964032678062092,
+    "second": "earlier_jumps",
+    "spearman": -0.05308058015625663
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": 0.046921495917854,
+    "second": "market_jump_share",
+    "spearman": 0.06424830391517754
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.3843516274531727,
+    "second": "old_rise",
+    "spearman": -0.3681027333926222
+   },
+   {
+    "first": "fall_from_high",
+    "near": false,
+    "pearson": -0.1532641361205181,
+    "second": "trade_to_trade",
+    "spearman": -0.18239939366899985
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.19621044798445245,
+    "second": "swing_during",
+    "spearman": 0.18592250196295754
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.03789395329609339,
+    "second": "turnover_multiple",
+    "spearman": -0.1825302560048436
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.11016485198215349,
+    "second": "turnover_vs_market",
+    "spearman": -0.2073292041052793
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.10840520113252752,
+    "second": "no_trade_days",
+    "spearman": 0.12310531522638828
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.09860072648718872,
+    "second": "upper_locked_days",
+    "spearman": 0.1334986317413519
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.08539802547785941,
+    "second": "lower_locked_days",
+    "spearman": 0.08818264683635191
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.07067660247904374,
+    "second": "cheap_locked_days",
+    "spearman": 0.08696473202815423
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.1518203295238511,
+    "second": "raw_price",
+    "spearman": -0.3048146975434003
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.01621976913142539,
+    "second": "listed_days",
+    "spearman": -0.005858115984352721
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.10801177009192937,
+    "second": "price_vs_past_high",
+    "spearman": -0.14177864415670527
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.32870011509212993,
+    "second": "earlier_jumps",
+    "spearman": 0.3274961690401323
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.0334169293719839,
+    "second": "market_jump_share",
+    "spearman": 0.036644477661492834
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": 0.1589170291325704,
+    "second": "old_rise",
+    "spearman": 0.14712220573194823
+   },
+   {
+    "first": "swing_before",
+    "near": false,
+    "pearson": -0.0036241050667461844,
+    "second": "trade_to_trade",
+    "spearman": 0.0028984267035454567
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.033160591309412984,
+    "second": "turnover_multiple",
+    "spearman": -0.08274453417124635
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.028802749794303743,
+    "second": "turnover_vs_market",
+    "spearman": -0.09965372089300581
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.07294091082066112,
+    "second": "no_trade_days",
+    "spearman": -0.043784775149292965
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.31912508890074276,
+    "second": "upper_locked_days",
+    "spearman": -0.32633512212689053
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.04253805005548671,
+    "second": "lower_locked_days",
+    "spearman": -0.0836205061764167
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.184874410136979,
+    "second": "cheap_locked_days",
+    "spearman": -0.19315407883149951
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.07289172575505652,
+    "second": "raw_price",
+    "spearman": -0.13344546886646527
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": 0.04538684749928132,
+    "second": "listed_days",
+    "spearman": 0.059233803890543425
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.0761773826051831,
+    "second": "price_vs_past_high",
+    "spearman": -0.0843813689834053
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": 0.056117653712869385,
+    "second": "earlier_jumps",
+    "spearman": 0.062296489882815755
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": 0.05669686046732265,
+    "second": "market_jump_share",
+    "spearman": 0.06971482506516764
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.06532076251366101,
+    "second": "old_rise",
+    "spearman": -0.06195683824873737
+   },
+   {
+    "first": "swing_during",
+    "near": false,
+    "pearson": -0.331020196976487,
+    "second": "trade_to_trade",
+    "spearman": -0.3283094445065354
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": -0.012678108478429923,
+    "second": "turnover_vs_market",
+    "spearman": -0.0310253963944761
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.10149789660524065,
+    "second": "no_trade_days",
+    "spearman": 0.056388288038135934
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.12013151064270108,
+    "second": "upper_locked_days",
+    "spearman": -0.05818801657548424
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.09943705342259462,
+    "second": "lower_locked_days",
+    "spearman": -0.030200689741371564
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.020401289340866408,
+    "second": "cheap_locked_days",
+    "spearman": 0.026297734973512083
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.12893476062147458,
+    "second": "raw_price",
+    "spearman": 0.09841941970727425
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": -0.18280118742387216,
+    "second": "listed_days",
+    "spearman": -0.0016641848494401504
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.0731959140421621,
+    "second": "price_vs_past_high",
+    "spearman": 0.33757028620396795
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": -0.03091605070706413,
+    "second": "earlier_jumps",
+    "spearman": -0.12181420692190172
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.011123984863506766,
+    "second": "market_jump_share",
+    "spearman": 0.2329163054076037
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.12461125653355483,
+    "second": "old_rise",
+    "spearman": 0.17916964123084506
+   },
+   {
+    "first": "turnover_multiple",
+    "near": false,
+    "pearson": 0.07572097973487985,
+    "second": "trade_to_trade",
+    "spearman": 0.023973618312655955
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.10502333791872535,
+    "second": "no_trade_days",
+    "spearman": -0.5472410660262192
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.06747362518136574,
+    "second": "upper_locked_days",
+    "spearman": -0.2316878564509454
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.012421174826720921,
+    "second": "lower_locked_days",
+    "spearman": -0.12371263843362558
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.04109755996484,
+    "second": "cheap_locked_days",
+    "spearman": -0.21812309474652333
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": 0.07071376472173273,
+    "second": "raw_price",
+    "spearman": 0.38630325775741675
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.1418343251777569,
+    "second": "listed_days",
+    "spearman": 0.016895826814035963
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": 0.07330133159757966,
+    "second": "price_vs_past_high",
+    "spearman": 0.13992131901324015
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.01836266193765238,
+    "second": "earlier_jumps",
+    "spearman": 0.04719449594444114
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": 0.006410757465981125,
+    "second": "market_jump_share",
+    "spearman": -0.006076169168378689
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": 0.023948399797265017,
+    "second": "old_rise",
+    "spearman": -0.016379629469652147
+   },
+   {
+    "first": "turnover_vs_market",
+    "near": false,
+    "pearson": -0.06340991475845359,
+    "second": "trade_to_trade",
+    "spearman": -0.17262047968491068
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.2458829009564676,
+    "second": "upper_locked_days",
+    "spearman": 0.2675507922785455
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.14179756415056854,
+    "second": "lower_locked_days",
+    "spearman": 0.19429860588398226
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.21646555227422581,
+    "second": "cheap_locked_days",
+    "spearman": 0.191192492717996
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": -0.026051069949046133,
+    "second": "raw_price",
+    "spearman": -0.12831997233146633
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": -0.023376373968539713,
+    "second": "listed_days",
+    "spearman": -0.04104499682662537
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.0005671627919348586,
+    "second": "price_vs_past_high",
+    "spearman": -0.00623599287798846
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": -0.13629687855010325,
+    "second": "earlier_jumps",
+    "spearman": -0.13334934284266112
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.02006579805231839,
+    "second": "market_jump_share",
+    "spearman": 0.03461360051776311
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.08854824313013937,
+    "second": "old_rise",
+    "spearman": 0.05164834509148782
+   },
+   {
+    "first": "no_trade_days",
+    "near": false,
+    "pearson": 0.20896406952119173,
+    "second": "trade_to_trade",
+    "spearman": 0.19438763045881358
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.382623247650656,
+    "second": "lower_locked_days",
+    "spearman": 0.3254695599027575
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.08677588573712464,
+    "second": "cheap_locked_days",
+    "spearman": 0.17010742978817212
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": -0.015949520326251975,
+    "second": "raw_price",
+    "spearman": -0.13900562721828244
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": -0.04493949747154452,
+    "second": "listed_days",
+    "spearman": -0.009335041479610699
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.03504307897274827,
+    "second": "price_vs_past_high",
+    "spearman": -0.042452705234879665
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.09453076622303326,
+    "second": "earlier_jumps",
+    "spearman": 0.06534293977883517
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.01964683821807512,
+    "second": "market_jump_share",
+    "spearman": 0.014909058446707316
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.2604518999610263,
+    "second": "old_rise",
+    "spearman": 0.15989681795435318
+   },
+   {
+    "first": "upper_locked_days",
+    "near": false,
+    "pearson": 0.38004151385401075,
+    "second": "trade_to_trade",
+    "spearman": 0.40225919877527977
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": -0.016271048244646313,
+    "second": "cheap_locked_days",
+    "spearman": 0.009913066333458086
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": -0.011878074179630816,
+    "second": "raw_price",
+    "spearman": -0.07733565604657369
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": -0.018885955948831714,
+    "second": "listed_days",
+    "spearman": -0.025225277224721395
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": -0.09023130081327478,
+    "second": "price_vs_past_high",
+    "spearman": -0.04549688892969508
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": 0.022856755057862436,
+    "second": "earlier_jumps",
+    "spearman": -0.010916981231699664
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": -0.01806409401090679,
+    "second": "market_jump_share",
+    "spearman": -0.01260270299775269
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": 0.10981775617828417,
+    "second": "old_rise",
+    "spearman": 0.1292497773858975
+   },
+   {
+    "first": "lower_locked_days",
+    "near": false,
+    "pearson": 0.12014921775894315,
+    "second": "trade_to_trade",
+    "spearman": 0.18689158213944715
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": -0.04736629819981751,
+    "second": "raw_price",
+    "spearman": -0.3755374728462291
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": 0.02791455506876185,
+    "second": "listed_days",
+    "spearman": 0.04076334159901657
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": -0.020226682526147267,
+    "second": "price_vs_past_high",
+    "spearman": -0.050807959153366236
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": -0.07665872663749852,
+    "second": "earlier_jumps",
+    "spearman": -0.09037084940955419
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": 0.017224499205165125,
+    "second": "market_jump_share",
+    "spearman": -0.009444191033060781
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": 0.2464654868225141,
+    "second": "old_rise",
+    "spearman": 0.22007579981545697
+   },
+   {
+    "first": "cheap_locked_days",
+    "near": false,
+    "pearson": 0.2651682130810396,
+    "second": "trade_to_trade",
+    "spearman": 0.26059176194318445
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": -0.04119937779802552,
+    "second": "listed_days",
+    "spearman": -0.06723584397097208
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": 0.12161110799806482,
+    "second": "price_vs_past_high",
+    "spearman": 0.33447897825472134
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": -0.029283063494498274,
+    "second": "earlier_jumps",
+    "spearman": 0.01627014350207298
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": 0.01634749820981218,
+    "second": "market_jump_share",
+    "spearman": -0.026111635838321455
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": 0.00381446100332321,
+    "second": "old_rise",
+    "spearman": -0.06330369127156714
+   },
+   {
+    "first": "raw_price",
+    "near": false,
+    "pearson": -0.022406061469842968,
+    "second": "trade_to_trade",
+    "spearman": -0.1333123367820186
+   },
+   {
+    "first": "listed_days",
+    "near": false,
+    "pearson": -0.04478557021887575,
+    "second": "price_vs_past_high",
+    "spearman": -0.01610479498566325
+   },
+   {
+    "first": "listed_days",
+    "near": false,
+    "pearson": 0.08572399574407785,
+    "second": "earlier_jumps",
+    "spearman": 0.08809138521648012
+   },
+   {
+    "first": "listed_days",
+    "near": false,
+    "pearson": 0.031109136550265575,
+    "second": "market_jump_share",
+    "spearman": 0.01949662658430545
+   },
+   {
+    "first": "listed_days",
+    "near": false,
+    "pearson": -0.091982577549471,
+    "second": "old_rise",
+    "spearman": -0.05023668389478411
+   },
+   {
+    "first": "listed_days",
+    "near": false,
+    "pearson": -0.04682309978772958,
+    "second": "trade_to_trade",
+    "spearman": -0.019066773863276144
+   },
+   {
+    "first": "price_vs_past_high",
+    "near": false,
+    "pearson": 0.029333279403169817,
+    "second": "earlier_jumps",
+    "spearman": -0.019326864315266198
+   },
+   {
+    "first": "price_vs_past_high",
+    "near": false,
+    "pearson": 0.2876364742450883,
+    "second": "market_jump_share",
+    "spearman": 0.2905289763198232
+   },
+   {
+    "first": "price_vs_past_high",
+    "near": false,
+    "pearson": 0.28685684617088497,
+    "second": "old_rise",
+    "spearman": 0.22942224969031352
+   },
+   {
+    "first": "price_vs_past_high",
+    "near": false,
+    "pearson": -0.011195969297531503,
+    "second": "trade_to_trade",
+    "spearman": -0.003902883298140475
+   },
+   {
+    "first": "earlier_jumps",
+    "near": false,
+    "pearson": -0.02040122244322469,
+    "second": "market_jump_share",
+    "spearman": -0.005285197495101796
+   },
+   {
+    "first": "earlier_jumps",
+    "near": false,
+    "pearson": 0.13689292168205439,
+    "second": "old_rise",
+    "spearman": 0.10960964475120617
+   },
+   {
+    "first": "earlier_jumps",
+    "near": false,
+    "pearson": -0.0012782920054811128,
+    "second": "trade_to_trade",
+    "spearman": -0.019941597788548572
+   },
+   {
+    "first": "market_jump_share",
+    "near": false,
+    "pearson": 0.03572881466667508,
+    "second": "old_rise",
+    "spearman": 0.03297667220408931
+   },
+   {
+    "first": "market_jump_share",
+    "near": false,
+    "pearson": 0.026494522314639554,
+    "second": "trade_to_trade",
+    "spearman": -0.002117888568293801
+   },
+   {
+    "first": "old_rise",
+    "near": false,
+    "pearson": 0.1849716305575269,
+    "second": "trade_to_trade",
+    "spearman": 0.18497163055752694
+   }
+  ],
+  "ranges": {
+   "cheap_locked_days": {
+    "together": {
+     "average": 0.38747497855304547,
+     "far_out": 239,
+     "high_99": 10.039999999999964,
+     "highest": 25.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.3007456503728252,
+     "far_out": 139,
+     "high_99": 9.0,
+     "highest": 16.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.5807940904893814,
+     "far_out": 100,
+     "high_99": 14.0,
+     "highest": 25.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "days_since_high": {
+    "together": {
+     "average": 0.9049799656554093,
+     "far_out": 490,
+     "high_99": 15.0,
+     "highest": 26.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 3
+    },
+    "train": {
+     "average": 0.8257984238905018,
+     "far_out": 326,
+     "high_99": 15.0,
+     "highest": 26.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 3
+    },
+    "tune": {
+     "average": 1.0812557710064634,
+     "far_out": 164,
+     "high_99": 15.0,
+     "highest": 23.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "earlier_jumps": {
+    "together": {
+     "average": 0.406062339147841,
+     "far_out": 0,
+     "high_99": 2.0,
+     "highest": 4.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.39353769676884837,
+     "far_out": 0,
+     "high_99": 2.0,
+     "highest": 4.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.4339796860572484,
+     "far_out": 0,
+     "high_99": 2.0,
+     "highest": 3.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "fall_from_high": {
+    "together": {
+     "average": -0.00889580348725016,
+     "far_out": 490,
+     "high_99": 0.0,
+     "highest": 0.0,
+     "jumps": 3497,
+     "low_1": -0.1782192934195778,
+     "lowest": -0.40859457555477274,
+     "middle": 0.0,
+     "missing": 3
+    },
+    "train": {
+     "average": -0.007111402724778869,
+     "far_out": 326,
+     "high_99": 0.0,
+     "highest": 0.0,
+     "jumps": 2414,
+     "low_1": -0.1503440723843747,
+     "lowest": -0.3006134969325154,
+     "middle": 0.0,
+     "missing": 3
+    },
+    "tune": {
+     "average": -0.012868278314875536,
+     "far_out": 164,
+     "high_99": 0.0,
+     "highest": 0.0,
+     "jumps": 1083,
+     "low_1": -0.22540493661307184,
+     "lowest": -0.40859457555477274,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "largest_day_share": {
+    "together": {
+     "average": 0.27437774561154377,
+     "far_out": 0,
+     "high_99": 0.4418573779936504,
+     "highest": 0.44966028678679143,
+     "jumps": 3497,
+     "low_1": 0.0655421366915308,
+     "lowest": 0.033357459340234805,
+     "middle": 0.29749160646064965,
+     "missing": 3
+    },
+    "train": {
+     "average": 0.29122161958670845,
+     "far_out": 0,
+     "high_99": 0.44243715881207707,
+     "highest": 0.44966028678679143,
+     "jumps": 2414,
+     "low_1": 0.07190450989188525,
+     "lowest": 0.0350078358512112,
+     "middle": 0.3166743439479411,
+     "missing": 3
+    },
+    "tune": {
+     "average": 0.2368795183224192,
+     "far_out": 0,
+     "high_99": 0.4394829255678484,
+     "highest": 0.44867971045024585,
+     "jumps": 1083,
+     "low_1": 0.055180351154619216,
+     "lowest": 0.033357459340234805,
+     "middle": 0.2382699360417804,
+     "missing": 0
+    }
+   },
+   "listed_days": {
+    "together": {
+     "average": 246.62424935659138,
+     "far_out": 123,
+     "high_99": 250.0,
+     "highest": 250.0,
+     "jumps": 3497,
+     "low_1": 103.92,
+     "lowest": 90.0,
+     "middle": 250.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 247.4088649544325,
+     "far_out": 64,
+     "high_99": 250.0,
+     "highest": 250.0,
+     "jumps": 2414,
+     "low_1": 126.13,
+     "lowest": 90.0,
+     "middle": 250.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 244.8753462603878,
+     "far_out": 59,
+     "high_99": 250.0,
+     "highest": 250.0,
+     "jumps": 1083,
+     "low_1": 91.82,
+     "lowest": 90.0,
+     "middle": 250.0,
+     "missing": 0
+    }
+   },
+   "lower_locked_days": {
+    "together": {
+     "average": 0.0852158993422934,
+     "far_out": 139,
+     "high_99": 3.0,
+     "highest": 9.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.06006628003314002,
+     "far_out": 84,
+     "high_99": 2.0,
+     "highest": 6.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.14127423822714683,
+     "far_out": 55,
+     "high_99": 4.0,
+     "highest": 9.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "market_jump_share": {
+    "together": {
+     "average": 0.07296939770890527,
+     "far_out": 0,
+     "high_99": 0.14525691699604742,
+     "highest": 0.15443037974683543,
+     "jumps": 3497,
+     "low_1": 0.006802721088435374,
+     "lowest": 0.001040582726326743,
+     "middle": 0.07021946520043235,
+     "missing": 21
+    },
+    "train": {
+     "average": 0.06402731905704409,
+     "far_out": 0,
+     "high_99": 0.14917825537294563,
+     "highest": 0.15443037974683543,
+     "jumps": 2414,
+     "low_1": 0.006204244190518515,
+     "lowest": 0.001040582726326743,
+     "middle": 0.060064935064935064,
+     "missing": 21
+    },
+    "tune": {
+     "average": 0.09272784111971212,
+     "far_out": 0,
+     "high_99": 0.1405940594059406,
+     "highest": 0.14525691699604742,
+     "jumps": 1083,
+     "low_1": 0.01380897583429229,
+     "lowest": 0.0022471910112359553,
+     "middle": 0.09590517241379311,
+     "missing": 0
+    }
+   },
+   "market_return": {
+    "together": {
+     "average": 0.06530213192927568,
+     "far_out": 1,
+     "high_99": 0.32136358173076907,
+     "highest": 0.3512607246240995,
+     "jumps": 3497,
+     "low_1": -0.11860098531045507,
+     "lowest": -0.36936936936936937,
+     "middle": 0.05073318952074113,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.048552112587872016,
+     "far_out": 4,
+     "high_99": 0.3239397321428572,
+     "highest": 0.3512607246240995,
+     "jumps": 2414,
+     "low_1": -0.11415731033501934,
+     "lowest": -0.2154745244344926,
+     "middle": 0.039668110903017806,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.10263781677705819,
+     "far_out": 0,
+     "high_99": 0.2813455657492354,
+     "highest": 0.29814037192561504,
+     "jumps": 1083,
+     "low_1": -0.1633708013972421,
+     "lowest": -0.36936936936936937,
+     "middle": 0.10511230825434414,
+     "missing": 0
+    }
+   },
+   "no_trade_days": {
+    "together": {
+     "average": 0.8573062625107235,
+     "far_out": 501,
+     "high_99": 16.0,
+     "highest": 35.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 1.1184755592377795,
+     "far_out": 446,
+     "high_99": 17.0,
+     "highest": 35.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.27516158818097874,
+     "far_out": 55,
+     "high_99": 9.0,
+     "highest": 20.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "old_rise": {
+    "together": {
+     "average": 0.06548470117243352,
+     "far_out": 229,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.05716652858326429,
+     "far_out": 138,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.0840258541089566,
+     "far_out": 91,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "own_return": {
+    "together": {
+     "average": 0.6638401896727826,
+     "far_out": 45,
+     "high_99": 1.3547123758809307,
+     "highest": 8.520320308748458,
+     "jumps": 3497,
+     "low_1": 0.5031358269888557,
+     "lowest": 0.4999999999999998,
+     "middle": 0.6234475906607053,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.647270366854027,
+     "far_out": 35,
+     "high_99": 1.1778314923449131,
+     "highest": 8.520320308748458,
+     "jumps": 2414,
+     "low_1": 0.5028377440777085,
+     "lowest": 0.4999999999999998,
+     "middle": 0.6067152218835582,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.7007742176362881,
+     "far_out": 16,
+     "high_99": 1.368817405544508,
+     "highest": 3.317128139085641,
+     "jumps": 1083,
+     "low_1": 0.5045849111899552,
+     "lowest": 0.4999999999999998,
+     "middle": 0.6759776536312854,
+     "missing": 0
+    }
+   },
+   "price_vs_past_high": {
+    "together": {
+     "average": 0.17292975103544986,
+     "far_out": 8,
+     "high_99": 1.0430463718205578,
+     "highest": 3.317128139085641,
+     "jumps": 3497,
+     "low_1": -0.7840625576835337,
+     "lowest": -0.9710464635323315,
+     "middle": 0.24053618342488647,
+     "missing": 7
+    },
+    "train": {
+     "average": 0.1733759627814958,
+     "far_out": 3,
+     "high_99": 0.9247374210175603,
+     "highest": 2.7454545454545456,
+     "jumps": 2414,
+     "low_1": -0.7753492597708126,
+     "lowest": -0.9710464635323315,
+     "middle": 0.23584905660377342,
+     "missing": 5
+    },
+    "tune": {
+     "average": 0.17193537166798945,
+     "far_out": 3,
+     "high_99": 1.2224045097196594,
+     "highest": 3.317128139085641,
+     "jumps": 1083,
+     "low_1": -0.8125626258964757,
+     "lowest": -0.9432739059967585,
+     "middle": 0.2598639455782312,
+     "missing": 2
+    }
+   },
+   "raw_price": {
+    "together": {
+     "average": 185.3795824992851,
+     "far_out": 242,
+     "high_99": 1944.5599999999997,
+     "highest": 28033.75,
+     "jumps": 3497,
+     "low_1": 8.398,
+     "lowest": 0.8,
+     "middle": 58.35,
+     "missing": 0
+    },
+    "train": {
+     "average": 178.35457746478872,
+     "far_out": 169,
+     "high_99": 1953.067499999999,
+     "highest": 28033.75,
+     "jumps": 2414,
+     "low_1": 8.45,
+     "lowest": 0.8,
+     "middle": 57.275000000000006,
+     "missing": 0
+    },
+    "tune": {
+     "average": 201.03827331486613,
+     "far_out": 71,
+     "high_99": 1816.6970000000038,
+     "highest": 12605.05,
+     "jumps": 1083,
+     "low_1": 8.282,
+     "lowest": 4.55,
+     "middle": 61.5,
+     "missing": 0
+    }
+   },
+   "swing_before": {
+    "together": {
+     "average": 0.03463295395076966,
+     "far_out": 1,
+     "high_99": 0.0612513095298044,
+     "highest": 0.08268295806969553,
+     "jumps": 3497,
+     "low_1": 0.014680335356752823,
+     "lowest": 0.0005785968898142145,
+     "middle": 0.03372364569163337,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.03441859306278159,
+     "far_out": 1,
+     "high_99": 0.06149581633944296,
+     "highest": 0.08268295806969553,
+     "jumps": 2414,
+     "low_1": 0.01430928667732878,
+     "lowest": 0.005912300565928024,
+     "middle": 0.03357837814269805,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.03511076298456762,
+     "far_out": 0,
+     "high_99": 0.06069024772695816,
+     "highest": 0.06382624790719646,
+     "jumps": 1083,
+     "low_1": 0.016332453425567023,
+     "lowest": 0.0005785968898142145,
+     "middle": 0.03396347794823932,
+     "missing": 0
+    }
+   },
+   "swing_during": {
+    "together": {
+     "average": 0.04836675464473086,
+     "far_out": 0,
+     "high_99": 0.07677544502597648,
+     "highest": 0.09194165608089348,
+     "jumps": 3497,
+     "low_1": 0.022874351787265105,
+     "lowest": 2.814558916997979e-05,
+     "middle": 0.04835583100646409,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.04930223723795072,
+     "far_out": 0,
+     "high_99": 0.07636222034448438,
+     "highest": 0.08746831711012722,
+     "jumps": 2414,
+     "low_1": 0.023860419517490877,
+     "lowest": 0.001959846492297627,
+     "middle": 0.049671516899783406,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.04628156999096101,
+     "far_out": 0,
+     "high_99": 0.07700935044041946,
+     "highest": 0.09194165608089348,
+     "jumps": 1083,
+     "low_1": 0.021222869544382447,
+     "lowest": 2.814558916997979e-05,
+     "middle": 0.04471419830284046,
+     "missing": 0
+    }
+   },
+   "trade_to_trade": {
+    "together": {
+     "average": 0.1120960823563054,
+     "far_out": 392,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.0932062966031483,
+     "far_out": 225,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 0.15420129270544783,
+     "far_out": 167,
+     "high_99": 1.0,
+     "highest": 1.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   },
+   "turnover_multiple": {
+    "together": {
+     "average": 4.1484539704605075,
+     "far_out": 107,
+     "high_99": 20.776346513534307,
+     "highest": 1463.7786044414383,
+     "jumps": 3497,
+     "low_1": 0.24877555836686024,
+     "lowest": 0.0,
+     "middle": 2.199195311226095,
+     "missing": 0
+    },
+    "train": {
+     "average": 4.490157670251684,
+     "far_out": 70,
+     "high_99": 23.768824219240578,
+     "highest": 1463.7786044414383,
+     "jumps": 2414,
+     "low_1": 0.23954259689183408,
+     "lowest": 0.0,
+     "middle": 2.230208022243275,
+     "missing": 0
+    },
+    "tune": {
+     "average": 3.386798632237141,
+     "far_out": 21,
+     "high_99": 16.422423298069948,
+     "highest": 177.50607815161788,
+     "jumps": 1083,
+     "low_1": 0.33028960205748886,
+     "lowest": 0.017588553698702856,
+     "middle": 2.1145677444905644,
+     "missing": 0
+    }
+   },
+   "turnover_vs_market": {
+    "together": {
+     "average": 2.0967701874578273,
+     "far_out": 155,
+     "high_99": 14.374081919014685,
+     "highest": 757.8512488772268,
+     "jumps": 3497,
+     "low_1": 0.002617253162810882,
+     "lowest": 5.6215459227108756e-05,
+     "middle": 0.5116410539694786,
+     "missing": 0
+    },
+    "train": {
+     "average": 1.743266148664435,
+     "far_out": 90,
+     "high_99": 13.522125115128299,
+     "highest": 219.4962259509277,
+     "jumps": 2414,
+     "low_1": 0.0029932967118792746,
+     "lowest": 5.6215459227108756e-05,
+     "middle": 0.4943401330883279,
+     "missing": 0
+    },
+    "tune": {
+     "average": 2.8847284050453146,
+     "far_out": 51,
+     "high_99": 15.898505901896913,
+     "highest": 757.8512488772268,
+     "jumps": 1083,
+     "low_1": 0.0018261649199407086,
+     "lowest": 0.00016308702256114232,
+     "middle": 0.5373392844164385,
+     "missing": 0
+    }
+   },
+   "upper_locked_days": {
+    "together": {
+     "average": 0.8452959679725479,
+     "far_out": 785,
+     "high_99": 11.0,
+     "highest": 28.0,
+     "jumps": 3497,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "train": {
+     "average": 0.6350455675227837,
+     "far_out": 427,
+     "high_99": 10.0,
+     "highest": 22.0,
+     "jumps": 2414,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    },
+    "tune": {
+     "average": 1.3139427516158817,
+     "far_out": 111,
+     "high_99": 13.180000000000064,
+     "highest": 28.0,
+     "jumps": 1083,
+     "low_1": 0.0,
+     "lowest": 0.0,
+     "middle": 0.0,
+     "missing": 0
+    }
+   }
+  },
+  "short_past": 281,
+  "train_against_tune": {
+   "cheap_locked_days": 0.03475532462604636,
+   "days_since_high": 0.027899213860143157,
+   "earlier_jumps": 0.028296387416891777,
+   "fall_from_high": 0.03818410003703401,
+   "largest_day_share": 0.21409452597417267,
+   "listed_days": 0.029623288588190924,
+   "lower_locked_days": 0.0199849906019135,
+   "market_jump_share": 0.376728986783937,
+   "market_return": 0.34060202833425507,
+   "no_trade_days": 0.1339707354987565,
+   "old_rise": 0.026859325525692368,
+   "own_return": 0.26061348810914475,
+   "price_vs_past_high": 0.05741996652239567,
+   "raw_price": 0.04298410090109939,
+   "swing_before": 0.05103271849881538,
+   "swing_during": 0.13923894242648877,
+   "trade_to_trade": 0.060994996102299526,
+   "turnover_multiple": 0.061973819998913715,
+   "turnover_vs_market": 0.058977677919125115,
+   "upper_locked_days": 0.153678411788421
+  },
+  "trapped_set": [
+   "own_return",
+   "turnover_vs_market",
+   "upper_locked_days",
+   "lower_locked_days",
+   "trade_to_trade"
+  ],
+  "young_or_new": 123
+ }
+}

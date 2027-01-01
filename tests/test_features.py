@@ -11,10 +11,12 @@ import pytest
 
 from exitrisk.evaluate.waited import waited_jumps
 from exitrisk.features.build import (
+    IncompleteHistoryError,
     LaterRowsError,
     NotAJumpError,
     feature_rows,
     features_for_jump,
+    past_days_used,
     price_break_days,
 )
 from exitrisk.features.catalog import CRASH_SET, FEATURES, NAMES, TRAPPED_SET
@@ -378,7 +380,9 @@ def test_one_new_jump_gets_the_same_features_as_the_whole_list(market: pl.DataFr
     for place in range(0, found.height, 9):
         stock, day = found["stock_id"][place], found["day"][place]
         past = opened.filter(pl.col("day") <= day)
-        one = features_for_jump(past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS)
+        one = features_for_jump(
+            past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day
+        )
         for name in NAMES:
             assert one[name] == pytest.approx(every[name][place], abs=1e-12), name
 
@@ -388,13 +392,48 @@ def test_one_new_jump_refuses_later_rows_and_days_without_a_jump(market: pl.Data
     first = jumps_in(table, RULES, RULES.jump.excess_threshold).row(0, named=True)
     stock, day = first["stock_id"], first["day"]
     with pytest.raises(LaterRowsError):
-        features_for_jump(market, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS)
+        features_for_jump(market, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day)
     past = market.filter(pl.col("day") <= day)
     with pytest.raises(NotAJumpError):
-        features_for_jump(past, EVENTS, DOUBTFUL, "QUIET01", day, RULES, SETTINGS)
+        features_for_jump(past, EVENTS, DOUBTFUL, "QUIET01", day, RULES, SETTINGS, events_until=day)
     short = market.filter(pl.col("day") < day)
     with pytest.raises(NotAJumpError):
-        features_for_jump(short, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS)
+        features_for_jump(short, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day)
+
+
+def test_one_new_jump_refuses_an_incomplete_history(market: pl.DataFrame) -> None:
+    # Each of these gave a wrong feature without any error before the review.
+    opened = market.filter(pl.col("date") < date(2022, 1, 1))
+    found = jumps_in(measure(opened, RULES), RULES, RULES.jump.excess_threshold)
+    stock, day = found.sort("day").select("stock_id", "day").row(-1)
+    past = opened.filter(pl.col("day") <= day)
+    own = pl.col("stock_id") == stock
+    broken = {
+        "starts late": past.filter(pl.col("day") >= day - 260),
+        "a market day is missing": past.filter(pl.col("day") != day - 15),
+        "days of the stock are missing": past.filter(
+            ~(own & pl.col("day").is_between(day - 60, day - 40))
+        ),
+        "a double row": pl.concat([past, past.filter(own & (pl.col("day") == day - 3))]),
+    }
+    for history in broken.values():
+        with pytest.raises(IncompleteHistoryError):
+            features_for_jump(
+                history, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day
+            )
+    with pytest.raises(IncompleteHistoryError):
+        features_for_jump(past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day - 1)
+
+
+def test_the_days_behind_the_past_high_are_counted() -> None:
+    table = pl.DataFrame({"stock_id": ["A"] * 300, "day": range(300)}).with_columns(
+        traded=True, adj_close=pl.lit(5.0), locked_low_confidence=False, lower_locked=False
+    )
+    wanted = pl.DataFrame({"stock_id": ["A", "A"], "day": [299, 200]})
+    used = past_days_used(table, wanted, NO_BREAKS, RULES, SETTINGS)
+    assert used.to_list() == [220, 171]
+    breaks = pl.DataFrame({"stock_id": ["A"], "day": [180]})
+    assert past_days_used(table, wanted, breaks, RULES, SETTINGS).to_list() == [90, 0]
 
 
 def test_one_new_jump_of_the_sealed_years_needs_a_clear_word(market: pl.DataFrame) -> None:
@@ -405,9 +444,17 @@ def test_one_new_jump_of_the_sealed_years_needs_a_clear_word(market: pl.DataFram
     stock, day = later["stock_id"][0], later["day"][0]
     past = market.filter(pl.col("day") <= day)
     with pytest.raises(SealedError):
-        features_for_jump(past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS)
+        features_for_jump(past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day)
     row = features_for_jump(
-        past, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, after_final_test=True
+        past,
+        EVENTS,
+        DOUBTFUL,
+        stock,
+        day,
+        RULES,
+        SETTINGS,
+        events_until=day,
+        after_final_test=True,
     )
     assert isinstance(row["own_return"], float)
     assert row["own_return"] >= 0.5
@@ -423,7 +470,7 @@ def test_added_rows_after_the_last_trade_give_nothing_away(market: pl.DataFrame)
     without = past.filter(pl.col("day") <= last)
     assert without.height < past.height
     one, two = (
-        features_for_jump(rows, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS)
+        features_for_jump(rows, EVENTS, DOUBTFUL, stock, day, RULES, SETTINGS, events_until=day)
         for rows in (past, without)
     )
     assert one == two

@@ -214,6 +214,7 @@ features:
   alarm_explained: {}           # What such a search found, by feature. Empty until the alarm rings.
   seed: 20270101
   nonsense_days: 95             # Days of nonsense after each jump day.
+  raw_cut_days: 20              # Jump days for which the raw download is cut and all is rebuilt.
   workers: 4                    # Programs that run side by side in the leak checks.
 
   # Low and high. A value outside cannot be right and stops the run. null means no upper end.
