@@ -212,6 +212,7 @@ review_checks:
     stuck_ten: [0.02, 0.05]
     stuck_twenty: [0.005, 0.025]
     score_two: [0.0, 0.06]
+    two_ways: [0.035, 0.075]
     without_covid: [0.04, 0.065]
     tune_crashes_left: [25, 50]
 

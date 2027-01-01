@@ -15,6 +15,8 @@ All tests use tiny made-up tables. They need no internet and no downloaded data.
 | `test_features.py` | every feature on tables worked out by hand, and the function for one new jump |
 | `test_feature_checks.py` | the guard, the labels, the leak checks, the second implementation and the alarm |
 | `test_feature_raw.py` | rebuilds everything from a cut download, and finds a planted look-ahead |
+| `test_review_checks.py`, `test_review_command.py` | the answers to the two reviews: loss while stuck, fall score, ranges, charts, and the command |
+| `test_rule.py`, `test_rule_command.py` | the simple rules, their scores, walking forward, the freeze and the one look at tune |
 | `test_feature_command.py` | the `features` command, its gate and its report |
 | `test_outcome_rules.py` | entry, crash, trapped, exit gap, exclusions, rates |
 | `test_comparison_rules.py` | who may be compared with a jump, and the averages |

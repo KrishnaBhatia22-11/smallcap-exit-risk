@@ -207,3 +207,10 @@ def test_what_the_new_measures_add(ran: tuple[int, dict[str, Any]]) -> None:
     for line in found["scores_apart"]:
         assert line["jumps_crashed_too"] + line["only"]["together"]["all_bad"] == line["jumps"]
         assert line["jumps"] == scores[line["line"], False]
+
+
+def test_every_guess_of_the_plan_is_in_the_report(folder: Path) -> None:
+    guesses = load_data_config(command.CONFIG_PATH).review_checks.guesses
+    text = (folder / "phase5b_checks.md").read_text(encoding="utf-8")
+    table = text.split("## 8. Our guesses")[1].strip().splitlines()
+    assert len(table) - 2 == len(guesses) == 8

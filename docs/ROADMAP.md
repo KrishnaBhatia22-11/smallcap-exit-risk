@@ -22,8 +22,8 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 3 | Jumps | done. The rules are locked as version 1.1.0 |
 | V1 | 4 | Outcomes | done and published |
 | V1 | 5 | Features | done and published |
-| V1 | 6 | Simple rule | planned, next, needs approval |
-| V1 | 7 | Models | planned |
+| V1 | 6 | Simple rule | done, not published yet. With phase 5B, answers to two outside reviews |
+| V1 | 7 | Models | planned, next, needs approval |
 | V1 | 8 | Final test | planned |
 | V1 | 9 | Backend | planned |
 | V1 | 10 | Website | planned |
@@ -150,7 +150,8 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **Pass mark.** The rule and its result are saved before phase 7 starts.
 - **The owner checks.** Agree that the rule is fair and not weak on purpose.
 - **Main risk.** A weak rule makes every model look clever.
-- **Status.** Planned.
+- **Status.** Done. The rule is the share price alone, frozen as `rule-v1`. The riskiest 20% of jumps held 36% of the
+  crashes, on train and in the one look at tune.
 
 ### Phase 7: Models
 

@@ -652,6 +652,14 @@ def guess_table(f: dict[str, Any], guesses: dict[str, tuple[float, float]]) -> s
                 "our guess was": "right" if right else "wrong",
             }
         )
+    rows.append(
+        {
+            "question": "crash range, drawing quarters and stocks",
+            "guess": span(list(guesses["two_ways"]), signed=True),
+            "found": span(f["two_ways"]["crash"], signed=True),
+            "our guess was": "no line was set for right or wrong",
+        }
+    )
     return rows_table(rows)
 
 

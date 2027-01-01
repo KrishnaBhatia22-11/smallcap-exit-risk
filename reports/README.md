@@ -22,4 +22,9 @@ Made by commands, unless the table says otherwise. Do not edit them by hand, exc
 | `phase4_first_run.json`, `phase4_first_run/` | commit and time of the first run, and its report, unchanged |
 | `phase5_features.md`, `phase5_features.json` | `features`: what was known on the jump day, the leak checks, and every number behind it |
 | `phase5_first_run.json`, `phase5_first_run/` | commit and time of the first run, and its report, unchanged |
+| `phase5b_checks.md`, `phase5b_checks.json` | `review-checks`: answers to two outside reviews |
+| `phase5b_first_run.json`, `phase5b_first_results.json` | commit and time of the first run, and its numbers, unchanged |
+| `phase6_rule.md`, `phase6_rule.json` | `rule`: the simple rules, the choice, and the one look at tune |
+| `phase6_first_run.json` | commit and time of the first run |
+| `phase6_tune_look.json` | the record of the one look at tune. **Never delete or change it** |
 | `phase3_rules_1.0.0/`, `phase3_rules_1.1.0-rc1/` | the runs with the older rules, kept as they were |

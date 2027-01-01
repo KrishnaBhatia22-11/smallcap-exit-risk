@@ -1,6 +1,6 @@
 # Open decisions
 
-Choices Claude made while the owner was away. **1 to 43 are answered. 44 and 45 are open** and come before Phase 4.
+Choices Claude made while the owner was away. **1 to 51 are answered. 52 to 55 are open.**
 The answers to 1 to 35 gave version `1.0.0`, and 36 to 43 gave `1.1.0`. The text under an answered item is kept as it was written, so
 "Choice" there can be the old one. The rule for choosing was: use the reading that is most careful
 about future information and least flattering to our results.
@@ -520,3 +520,32 @@ and it must come **before** the first outcome is seen.
 - **Recommendation.** Yes, with a plan first. The plan must say how many rules are tried, and how they are judged. Checks
   inside train must keep whole quarters together, because two features almost give away the day.
 - **Alternative.** Pause until the owner has looked at the open charts of Phases 3 and 4.
+
+## After Phases 5B and 6
+
+### 52. May Phases 5B and 6 be published?
+
+- **Question.** Both are committed locally. The tag `rule-v1` is local too.
+- **Recommendation.** Yes, push `main` and the tag `rule-v1`. A public tag with a date shows that the rule was fixed before Phase 7. The
+  README then says that "trapped" is mostly about narrow limits.
+- **Alternative.** Wait until Phase 7 is done. Then nobody can see that the rule came first.
+
+### 53. What must a model beat in Phase 7?
+
+- **Question.** R1, the share price, is the chosen rule. R3, the points card, was 1.1 points better on train and 9.2 points worse on tune.
+- **Recommendation.** A model must beat R1, with a range for the difference that stays above zero. Show R3 next to it, for information.
+- **Alternative.** It must beat both. That is stricter, but R3 was not chosen, so this would be a second choice after the look.
+
+### 54. Show the final test in two parts, before and from 5 June 2023?
+
+- **Question.** From that day ESM can put a limit of 5% or 2% on small stocks after a sharp rise. That lies in the sealed years.
+- **Recommendation.** Yes. The whole period stays the main result, and the two parts stand next to it. This must be in the plan of Phase 8
+  before the seal is opened.
+- **Alternative.** One result only. A worse result would then mix a weaker model with new market rules.
+
+### 55. May Phase 7, the models, start?
+
+- **Question.** The plan would name the few models, how they are judged, and what "beats the rule" means. Tune was now used once for the
+  rule. Phase 7 needs it once more, to compare the chosen model with R1.
+- **Recommendation.** Yes, with a plan first. All choices inside train, walking forward as here. Tune only once, at the end.
+- **Alternative.** Publish first and pause.

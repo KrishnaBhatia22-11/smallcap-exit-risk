@@ -14,6 +14,10 @@
 | `expected_results.md` | what we expected before seeing any result |
 | `analysis_plan_phase4.md` | the plan of Phase 4, written before any result. Never to be changed |
 | `feature_plan_phase5.md` | the plan of Phase 5, written before any code. Never to be changed |
+| `plan_phase5b.md` | the plan for the answers to two outside reviews. Never to be changed |
+| `market_rule_changes.md` | when NSE and SEBI changed their rules, with links, and what we could not confirm |
+| `rule_plan_phase6.md` | the plan of Phase 6, written before any code. Never to be changed |
+| `phase6_explained.md` | the simple rule, with two real jumps scored step by step |
 | `phase5_explained.md` | what a feature is, with one real jump step by step |
 | `phase4_explained.md` | what happened after the jumps, with one real crash and one real trapped case |
 | `phase3_explained.md` | what a jump is, one real example, and how the owner checks the charts |
