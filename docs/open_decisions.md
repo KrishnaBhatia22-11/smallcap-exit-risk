@@ -438,6 +438,8 @@ and it must come **before** the first outcome is seen.
 
 ### 44. Should "seen late" also cover jumps that had to wait?
 
+**Answered 2027-01-01:** keep the rule. Count jumps that had to wait out the 61 days as an extra check.
+
 - **Question.** After a jump, the next one must wait 61 trading days. If the stock is in a jump again after 40 days,
   the new jump is dated on day 61, although the rise is 21 days old. Rule 26 does not call that late. The same is
   true for jumps on 2012-05-09, the first day with a known market return.
@@ -446,6 +448,8 @@ and it must come **before** the first outcome is seen.
 - **Alternative.** Widen the mark in a new version.
 
 ### 45. The group `earlier` holds every price
+
+**Answered 2027-01-01:** show trapped counts only for `earlier`, never a rate.
 
 - **Question.** You said that one trapped rate for all prices must never be shown. Rule 14 puts all jumps before
   July 2014 into one group, `earlier`, at any price. It has 607 jumps, and 27 of them are under Rs 10.
