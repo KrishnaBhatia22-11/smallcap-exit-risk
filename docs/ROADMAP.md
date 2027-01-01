@@ -20,7 +20,7 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 1 | Rules | done |
 | V1 | 2 | Clean data | done, with phase 2b that finished the rules |
 | V1 | 3 | Jumps | done. The rules are locked as version 1.1.0 |
-| V1 | 4 | Outcomes | done. The owner still has to approve the results for publishing |
+| V1 | 4 | Outcomes | done and published |
 | V1 | 5 | Features | planned, next, needs approval |
 | V1 | 6 | Simple rule | planned |
 | V1 | 7 | Models | planned |
@@ -120,7 +120,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **The owner checks.** Follow some jumps by hand on a chart, and read the warning signs.
 - **Main risk.** Wanting to change a rule after seeing a result. That is not allowed. A change needs a new version,
   and the old results stay.
-- **Status.** Done. The results wait for the owner.
+- **Status.** Done. The owner accepted the results, and they are published.
 
 ### Phase 5: Features
 

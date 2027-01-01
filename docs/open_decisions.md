@@ -463,6 +463,8 @@ and it must come **before** the first outcome is seen.
 
 ### 46. May the results be published?
 
+**Answered 2027-01-01:** yes, publish, with the main result, its limits and what we do not claim in the README.
+
 - **Question.** The commits of Phase 4 are local. The repo is public, so a push shows the results to everyone. The
   README names no result.
 - **Recommendation.** Read the report first. Then push, and add two sentences to the README: the main result with its
@@ -471,6 +473,8 @@ and it must come **before** the first outcome is seen.
 
 ### 47. Should Phase 7 build a model for trapped?
 
+**Answered 2027-01-01:** the crash model first. Trapped is a rough second model with few inputs and a warning.
+
 - **Question.** The plan asks for 100 bad cases in train. There are exactly 100. So the written rule says yes, but only
   just.
 - **Recommendation.** Build the crash model first. Treat trapped as a second, rough model with few inputs, and say on
@@ -478,6 +482,8 @@ and it must come **before** the first outcome is seen.
 - **Alternative.** Describe trapped cases, and build no model.
 
 ### 48. Is a research paper worth the work?
+
+**Answered 2027-01-01:** decide after the final test.
 
 - **Question.** The main difference is clear and held in every check. But part of it goes with how wild the stocks are,
   and nobody has yet looked at what others have published.

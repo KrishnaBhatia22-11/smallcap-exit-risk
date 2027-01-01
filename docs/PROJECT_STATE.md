@@ -35,7 +35,7 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 2, clean dataset 2012 to 2026 | passed. Prices compared by a script, see `reports/price_audit.md` |
 | Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
 | Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. The owner still looks at ten charts |
-| Phase 4, outcomes | **passed**. Not pushed. The owner still reads the results and looks at some of the 20 charts |
+| Phase 4, outcomes | **passed**, accepted by the owner and published. The owner still looks at some of the 20 charts |
 | Phase 5, features | not started and **not approved** |
 
 All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3 and 4 were built while the owner was away, with approval given
@@ -44,11 +44,9 @@ approval first.
 
 ## Exact next step
 
-1. The owner reads `reports/phase4_outcomes.md` and `docs/phase4_explained.md`, and answers open decisions 46 to 48.
+1. Phase 5, features, is approved by the owner and is being built. It is not pushed.
 2. The owner looks at some of the 20 charts and fills in `reports/phase4_manual_check.csv`. The ten charts of Phase 3
    are still open too, `reports/phase3_manual_check.csv`.
-3. The owner decides if the commits of Phase 4 are pushed. **Until then the README names no result.**
-4. Only then: a **plan** for Phase 5, which the owner approves before anything is built.
 
 ## Rules and their version
 

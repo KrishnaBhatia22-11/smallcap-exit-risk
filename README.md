@@ -8,6 +8,36 @@ holders even sell?
 This is a historical study. The machine learning part and the web application are **planned and not built
 yet**.
 
+## The main result, 2012 to 2021
+
+**Crashes were more common after jumps than in similar stocks.** A jump is a rise of 50% or more in 30 trading days,
+and 50 points more than the typical small stock. A crash is a close 40% or more below the entry price within
+60 trading days after the day on which somebody could first buy.
+
+| | cases | crashed | share |
+|---|---|---|---|
+| after a jump | 3,426 | 335 | **9.8%** |
+| similar stocks that did not jump, same days | 16,813 comparisons | averaged per jump | **4.4%** |
+
+The difference is **+5.4 points, with a 95% range of +3.9 to +7.1**.
+
+- **Most jumps did not crash.** About 90 of 100 did not. After 60 days 39.8% stood more than 5% higher
+- **Part of the gap goes with how wild these stocks are.** Against stocks that swung as much during the rise, the gap is
+  smaller: **+3.8 points (+2.3 to +5.3)**. We added this check after seeing the results, so it is weaker evidence
+- **Heavy activity was not a clear warning sign.** With much more trading or many locked days on the way up, 10.2%
+  crashed, and 9.6% without. The range of that difference, -2.6 to +3.8 points, holds zero
+- "Similar" means nearly the same price and turnover. It does not mean alike in every way
+
+**What we do not claim**
+
+- That a jump *causes* a crash. This is a comparison, not proof of a cause
+- That anybody manipulated a stock. We describe prices only
+- That we can predict what a stock will do. This describes 2012 to 2021, and later years are still sealed
+- That 3,426 jumps are 3,426 separate pieces of evidence. They come in waves, in 37 quarters
+
+The full report, with trapped holders, other versions and limits, is `reports/phase4_outcomes.md`. In simple words:
+`docs/phase4_explained.md`.
+
 **What "small" means here.** Small means *less traded*: a company share outside the monthly list of the
 500 most traded securities. We have no company size, so a big company that trades little can count as
 small. The full rule is in `docs/definitions.md`.
@@ -28,7 +58,7 @@ outcome study of 2012 to 2021 exist.
 | Download at a fixed version, with checksums | built |
 | Clean dataset, 2012 to 2026 | built. It matches its source. A script also compared it with NSE's files and Yahoo Finance, see `reports/price_audit.md` |
 | Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested and locked as version `1.1.0`. Since then they have been run on jumps of 2012 to 2021 only |
-| What happened after the jumps, 2012 to 2021 | calculated and checked. The owner is reading the results, and they are not named here yet |
+| What happened after the jumps, 2012 to 2021 | calculated and checked with a second program. See `reports/phase4_outcomes.md` |
 | List of jumps, 2012 to 2021 | built and checked: 3,497 jumps from 1,241 stocks. See `reports/phase3_jumps.md` |
 | Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |
 
@@ -39,8 +69,6 @@ outcome study of 2012 to 2021 exist.
 | Machine learning models, tested on later data against a simple rule | planned |
 | Check on stocks named in SEBI orders | planned |
 | Web application | planned |
-
-**This page names no study result yet.** The owner reads the results first.
 
 **The rules were changed twice after a first count, and are now locked.** The first market line ran too low, so it
 found 5,025 jumps, and many of them had hardly beaten a typical small stock. The second version found 3,634, but 418
