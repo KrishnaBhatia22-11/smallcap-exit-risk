@@ -1,6 +1,6 @@
 # Phase 6: a simple rule
 
-It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `824cdd33de5781a759d8496089da33f09abe846f`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`. **Tune was not opened yet.**
+It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `caaddc3d7bf2d019953cdfd702839b1d9fe19fcd`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`. **Tune was not opened yet.**
 
 ## 1. The rule (rule-v1)
 
@@ -20,13 +20,17 @@ Gate: **PASSED**. It is about correctness, not about a good score.
 - yes: 1,000 shuffles of the endings give between 20.0% and 22.1% on average. Luck is 20%
 - yes: the second implementation agrees: 15,164 answers, 0 differences
 - yes: the ranges of the second implementation, with other draws, differ by at most 0.3 points
-- yes: working everything out twice gives the same numbers
-- yes: the jumps and endings are those of Phases 4 and 5
-- yes: the last jump is from 2021-12-31, and the calendar ends before 2022-01-01, where the sealed part starts
+- yes: every score, cut point and choice comes out the same twice
+- yes: each opened jump, scored alone from its facts, gets the same group as in the list
+- yes: the files of features and labels are those checked in Phase 5, with the jumps and endings of Phase 4
+- yes: the locked rules equal the tag `definitions-v1.1.0`
+- yes: the last jump that was opened is from 2019-08-07. The calendar ends on 2021-12-31, and the sealed part starts on 2022-01-01
 
 ## 3. The candidates on train
 
 Learned on all earlier years, tested on the next one, 2015 to 2019. Luck finds 20%.
+
+**These scores are flattering.** The facts were chosen after we had seen how price, rise and swings go with crashes in these same years. Tune is not new either. Only the years from 2022 on are a real test. The ranges draw whole quarters only and keep the learned rule as it is, so they are a little too narrow.
 
 | rule | jumps | bad endings | found in the riskiest 20% | 95% range | against the chosen rule | AUC | average precision |
 |---|---|---|---|---|---|---|---|
@@ -35,7 +39,7 @@ Learned on all earlier years, tested on the next one, 2015 to 2019. Luck finds 2
 | R2 nine boxes | 1,515 | 210 | 27.3% | 18.4% to 30.1% | -19.9 to -2.6 | 0.541 | 0.212 |
 | R3 points card | 1,515 | 210 | 37.5% | 31.3% to 42.7% | -2.9 to +4.8 | 0.667 | 0.262 |
 
-Chosen: **R1 share price**, the simplest one within 2 points of the best. Its range stays above 20%, so on train it does better than luck.
+Chosen: **R1 share price**, the simplest one within 2 points of the best. Its range stays above 20%, so on train it does better than luck, **but on years whose link between facts and crashes we had seen**.
 
 ### Groups of risk, on the test years
 
@@ -69,14 +73,14 @@ Chosen: **R1 share price**, the simplest one within 2 points of the best. Its ra
 
 | without | R0 | R1 | R2 | R3 | chosen |
 |---|---|---|---|---|---|
-| 2,012 | 20.0% | 36.4% | 27.5% | 37.4% | R1 |
-| 2,013 | 20.0% | 36.4% | 25.8% | 37.8% | R1 |
-| 2,014 | 20.0% | 35.7% | 24.6% | 37.0% | R1 |
-| 2,015 | 20.0% | 35.6% | 29.2% | 36.5% | R1 |
-| 2,016 | 20.0% | 36.6% | 28.4% | 37.2% | R1 |
-| 2,017 | 20.0% | 33.7% | 27.4% | 35.1% | R1 |
-| 2,018 | 20.0% | 40.0% | 24.3% | 39.5% | R1 |
-| 2,019 | 20.0% | 36.2% | 28.9% | 37.7% | R1 |
+| 2012 | 20.0% | 36.4% | 27.5% | 37.4% | R1 |
+| 2013 | 20.0% | 36.4% | 25.8% | 37.8% | R1 |
+| 2014 | 20.0% | 35.7% | 24.6% | 37.0% | R1 |
+| 2015 | 20.0% | 35.6% | 29.2% | 36.5% | R1 |
+| 2016 | 20.0% | 36.6% | 28.4% | 37.2% | R1 |
+| 2017 | 20.0% | 33.7% | 27.4% | 35.1% | R1 |
+| 2018 | 20.0% | 40.0% | 24.3% | 39.5% | R1 |
+| 2019 | 20.0% | 36.2% | 28.9% | 37.7% | R1 |
 
 ## 4. The one look at tune
 
@@ -84,7 +88,7 @@ Chosen: **R1 share price**, the simplest one within 2 points of the best. Its ra
 
 ## 5. The rough card for being trapped
 
-**Warning: it rests on about 100 trapped cases in train.**
+**Warning: it rests on few cases:** 100 trapped among 1,700 learning jumps, and for the first test year only 5 among 150.
 
 - It was locked at its upper limit on 1 day or more: 1 point
 - Its normal daily trading is under 0.2 times that of the middle small stock: 1 point
@@ -106,13 +110,15 @@ Chosen: **R1 share price**, the simplest one within 2 points of the best. Its ra
 
 ### Shuffled endings
 
-| rule | average | shuffles as good as the real endings |
-|---|---|---|
-| R0 everybody the same | 20.0% | 1000 of 1000 |
-| R1 share price | 21.1% | 0 of 1000 |
-| R2 nine boxes | 20.6% | 5 of 1000 |
-| R3 points card | 22.1% | 0 of 1000 |
-| trapped card | 20.1% | 0 of 1000 |
+| rule | average | shuffles as good as the real endings | shuffles that would have "held up" |
+|---|---|---|---|
+| R0 everybody the same | 20.0% | 1000 of 1000 | 0 of 1000 |
+| R1 share price | 21.1% | 0 of 1000 | 669 of 1000 |
+| R2 nine boxes | 20.6% | 5 of 1000 | 448 of 1000 |
+| R3 points card | 22.1% | 0 of 1000 | 811 of 1000 |
+| trapped card | 20.1% | 0 of 1000 | 489 of 1000 |
+
+An average above 20% is no error: a shuffle inside a quarter keeps the differences between quarters, and a rule can pick these up.
 
 ### The ranges again, with other draws
 

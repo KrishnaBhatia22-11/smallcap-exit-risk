@@ -1,6 +1,8 @@
 {
  "proof": {
-  "commit": "824cdd33de5781a759d8496089da33f09abe846f",
+  "alone_same": true,
+  "calendar_end": "2021-12-31",
+  "commit": "caaddc3d7bf2d019953cdfd702839b1d9fe19fcd",
   "counts_same": true,
   "files": {
    "features.parquet": "b8de0890215c3817e9fc4d982e8c0482c220cdc44b12e021d6cd653841bb97e5",
@@ -11,12 +13,13 @@
    "started_utc": "2027-01-01T14:20:32+00:00"
   },
   "frozen": null,
-  "last_date": "2021-12-31",
+  "last_jump": "2019-08-07",
   "look": null,
   "plan": {
    "commit": "4ddda40194a5e511ec26fca452aa206ccc43db0a",
    "committed": "2027-01-01T19:28:23+05:30"
   },
+  "rules_same": true,
   "rules_version": "1.1.0",
   "sealed_from": "2022-01-01",
   "second": {
@@ -78,26 +81,31 @@
    "R0": {
     "as_good": 1000,
     "average": 0.2,
+    "held_up": 0,
     "tries": 1000
    },
    "R1": {
     "as_good": 0,
     "average": 0.2109229333146681,
+    "held_up": 669,
     "tries": 1000
    },
    "R2": {
     "as_good": 5,
     "average": 0.20587750525702625,
+    "held_up": 448,
     "tries": 1000
    },
    "R3": {
     "as_good": 0,
     "average": 0.22138690810758607,
+    "held_up": 811,
     "tries": 1000
    },
    "trapped": {
     "as_good": 0,
     "average": 0.20120586000216395,
+    "held_up": 489,
     "tries": 1000
    }
   },
@@ -546,6 +554,14 @@
     0.5825149588711285
    ]
   },
+  "trapped_first_year": [
+   150,
+   5
+  ],
+  "trapped_learned_from": [
+   1700,
+   100
+  ],
   "without_year": [
    {
     "chosen": "R1",

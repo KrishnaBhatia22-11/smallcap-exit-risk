@@ -273,7 +273,7 @@ def test_the_second_implementation_imports_no_project_code_but_the_other_second_
 
 def test_a_stock_drawn_twice_counts_twice() -> None:
     """With three stocks the weights matter. Each row is copied as often as it was drawn."""
-    how = Resampling(300, 0.025, 4)
+    how = Resampling(300, 0.1, 4)
     values = {"a": 1.0, "b": 0.0, "c": 0.0}
     rows = [(q, s, (value, 1.0)) for q in ("q1", "q2") for s, value in values.items()]
     source, results = random.Random(4), []
@@ -283,8 +283,8 @@ def test_a_stock_drawn_twice_counts_twice() -> None:
     results.sort()
     found = interval_two_ways(rows, lambda s: s[0] / s[1], how)
     assert found is not None
-    assert found.high == pytest.approx(results[round(0.975 * 299)])
-    assert found.high > 0.5
+    assert found.high == pytest.approx(results[round(0.9 * 299)])
+    assert found.high == pytest.approx(2 / 3)
 
 
 def test_too_few_moves_give_no_swing() -> None:

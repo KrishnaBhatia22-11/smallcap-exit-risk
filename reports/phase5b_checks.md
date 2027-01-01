@@ -1,20 +1,20 @@
 # Phase 5B: answers to two outside reviews
 
-**Added later.** These questions came after the results of Phase 4. They never replace the main result, and no rule changed. Made by `uv run exitrisk review-checks` with rules version 1.1.0, code commit `d69ea6dab70fea23f180073806a4d02e2b73051d`. The first real run used commit `d69ea6dab70fea23f180073806a4d02e2b73051d`. The plan is `docs/plan_phase5b.md`. Train and tune only.
+**Added later.** These questions came after the results of Phase 4. They never replace the main result, and no rule changed. Made by `uv run exitrisk review-checks` with rules version 1.1.0, code commit `caaddc3d7bf2d019953cdfd702839b1d9fe19fcd`. The first real run used commit `d69ea6dab70fea23f180073806a4d02e2b73051d`. The plan is `docs/plan_phase5b.md`. Train and tune only.
 
 ## 1. Old result next to new
 
 | question | old difference, points | new | new difference, points | 95% range | in words |
 |---|---|---|---|---|---|
 | trapped, both in EQ | +5.6 | 6.0% against 1.6% | +4.5 | +3.4 to +5.9 | most of it remains (80%) |
-| lost 10% or more while stuck | +5.6 | 7.3% against 1.3% | +6.0 | +4.5 to +7.7 | another measure: higher after jumps |
-| lost 20% or more while stuck | +5.6 | 3.0% against 0.6% | +2.5 | +1.7 to +3.3 | another measure: higher after jumps |
+| lost 10% or more while stuck | +5.6 | 7.3% against 1.3% | +6.0 | +4.5 to +7.7 | most of it remains (106%), * |
+| lost 20% or more while stuck | +5.6 | 3.0% against 0.6% | +2.5 | +1.7 to +3.3 | part of it remains (44%), * |
 | fall of 2 times the usual or more | +5.4 | 24.6% against 11.0% | +13.6 | +11.5 to +15.7 | another measure: higher after jumps |
 | fall of 3 times the usual or more | +5.4 | 8.2% against 3.7% | +4.5 | +3.3 to +5.7 | another measure: higher after jumps |
 | crash, without Covid windows | +5.4 | 8.7% against 3.4% | +5.3 | +3.8 to +7.1 | most of it remains (99%) |
 | trapped, without Covid windows | +5.6 | 7.2% against 1.8% | +5.4 | +3.9 to +7.0 | most of it remains (95%) |
 
-"Another measure" means that the two numbers count different things, so one cannot be divided by the other.
+"Another measure" means that the two numbers count different things, so one cannot be divided by the other. The same is true for the two lines with a *. There the plan had promised this number, so it stands here, but it compares two different things.
 
 ## 2. Gate
 
@@ -23,7 +23,7 @@ Gate: **PASSED**. It is about correctness, not about which answer came out.
 - yes: the plan (commit `4ddda40`) came before the first run and was not changed since
 - yes: the main results of Phase 4 come out again unchanged
 - yes: the swings of the jumps are those of the feature file
-- yes: the second implementation agrees: 124,083 answers, 0 differences
+- yes: the second implementation agrees: 124,101 answers, 0 differences
 - yes: working it out twice gives the same numbers
 - yes: 20 charts drawn again, and no label changed
 - yes: the last price is from 2021-12-31. The sealed part starts on 2022-01-01
@@ -45,6 +45,8 @@ Trapped only at a narrow limit (2% or 5%) and only at a wide one (10% or 20%):
 |---|---|---|---|---|---|---|---|
 | narrow | 2,593 | 190 | 7.3% | 5.4% to 9.4% | 1.9% | +5.5 | +3.9 to +7.2 |
 | wide | 2,593 | 7 | too few to judge |  |  |  |  |
+
+**97% of the trapped jumps were first locked at a limit of 2% or 5%.** So this result is about narrow limits. We cannot tell whether these stocks fall more, or only have narrower limits, because the true limits are not in our data.
 
 ### Jump and match both in series EQ
 
@@ -91,7 +93,18 @@ Verdict for EQ: **higher after jumps**, most of it remains (80%).
 
 10% until the run ends: higher after jumps, train +4.4, tune +8.7; 20% until the run ends: higher after jumps, train +1.7, tune +3.8; 9% until the run ends: higher after jumps, train +7.8, tune +13.1; 18% until the run ends: higher after jumps, train +2.7, tune +5.3; 10% until a sale was possible: higher after jumps, train +5.9, tune +10.2; 20% until a sale was possible: higher after jumps, train +2.2, tune +3.6; 9% until a sale was possible: higher after jumps, train +8.4, tune +13.8; 18% until a sale was possible: higher after jumps, train +3.1, tune +5.8. The lines 9% and 18% are there because two days at a 5% limit give -9.75% and two at 10% give -19%.
 
-## 4. B. A fair crash measure for wild stocks
+**How much of this is new?** *These tables were added after a reviewer asked.* At a limit of 5% a loss of 10% needs three locked days, and that is how trapped is defined:
+
+| lost while stuck | jumps | of these also trapped | matches | of these also trapped  | difference without the trapped ones, points | 95% range |
+|---|---|---|---|---|---|---|
+| 10% or more | 215 | 213 | 136 | 131 | +0.0 | -0.1 to +0.2 |
+| 20% or more | 90 | 89 | 57 | 57 | +0.0 | +0.0 to +0.1 |
+| 9% or more | 365 | 221 | 290 | 155 | +4.0 | +3.0 to +4.9 |
+| 18% or more | 128 | 126 | 80 | 78 | +0.1 | -0.0 to +0.2 |
+
+So the lines of 10% and 20% are **no independent support** for the trapped result: they count almost the same cases.
+
+## 4. B. A fall that is large for this stock
 
 The largest fall, divided by what is usual for the stock in that many days. Usual means its swings *before* the rise. "On any day" takes the largest score of all days and not the one on the day of the lowest close.
 
@@ -104,12 +117,23 @@ The largest fall, divided by what is usual for the stock in that many days. Usua
 
 2: higher after jumps, train +13.8, tune +13.4; 3: higher after jumps, train +4.3, tune +4.8; 2 on any day: higher after jumps, train +21.8, tune +22.2; 3 on any day: higher after jumps, train +9.9, tune +8.9. Left out without a known swing: 0 jumps and 0 matches.
 
+**A large fall for the stock is not always a crash.** *Added after a reviewer asked.*
+
+| score | jumps | of these fell by 40% | difference without these crashes, points | 95% range |
+|---|---|---|---|---|
+| 2 or more | 853 | 281 | +9.2 | +7.1 to +11.2 |
+| 3 or more | 287 | 125 | +2.9 | +2.0 to +3.8 |
+
+So the extra crashes are not only the wildness that these stocks had *before* the rise. It does not say why they fall.
+
 ## 5. C. Ranges that draw quarters and stocks
 
 |  | difference, points | drawing quarters | drawing quarters and stocks |
 |---|---|---|---|
 | crash | +5.4 | +3.9 to +7.1 | +3.4 to +7.6 |
 | trapped | +5.6 | +4.1 to +7.4 | +3.6 to +8.0 |
+
+Such ranges are known to be a little too wide rather than too narrow. The same stock as a match of many jumps is still not covered.
 
 ## 6. D. Without Covid windows
 
