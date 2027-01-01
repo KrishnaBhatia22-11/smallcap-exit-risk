@@ -1,0 +1,34 @@
+{
+ "version": "rule-v1",
+ "rules_version": "1.1.0",
+ "learned_on": "all main crash jumps of 2012 to 2019",
+ "crash": {
+  "name": "R1",
+  "cuts": {
+   "raw_price": [
+    20.0,
+    40.0,
+    80.0,
+    200.0
+   ]
+  },
+  "boxes": {},
+  "high_from": 4.0,
+  "low_to": 1.0
+ },
+ "trapped": {
+  "name": "trapped",
+  "cuts": {
+   "upper_locked_days": [
+    1.0
+   ],
+   "turnover_vs_market": [
+    0.2
+   ]
+  },
+  "boxes": {},
+  "high_from": 2.0,
+  "low_to": 0.0
+ },
+ "note": "Risk for a buyer after a sharp rise. It does not show that anybody manipulated a stock. The trapped card rests on few cases."
+}
