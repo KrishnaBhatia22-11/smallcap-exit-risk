@@ -1,6 +1,6 @@
 # Phase 4: what happened after the jumps?
 
-Made by `uv run exitrisk outcomes` with rules version 1.1.0. Code commit `856c424711923b7ed0dd98ccd4e797462bec96f9`. The first real run used commit `2d0c02f71061cded1faea7e3aca4acd30cd64612` and started at 2027-01-01T07:34:40+00:00. The plan is `docs/analysis_plan_phase4.md`. **Train and tune only. The years from 2022 on are sealed.**
+Made by `uv run exitrisk outcomes` with rules version 1.1.0. Code commit `94448a9f4ca241e31c40da43baf79c94fb3ee36f`. The first real run used commit `2d0c02f71061cded1faea7e3aca4acd30cd64612` and started at 2027-01-01T07:34:40+00:00. The plan is `docs/analysis_plan_phase4.md`. **Train and tune only. The years from 2022 on are sealed.**
 
 ## 1. The result on one page
 
@@ -635,13 +635,21 @@ Verdict for the first column: **higher**.
 
 ### Trapped, but not below entry
 
-Of the 229 trapped main jumps, 105 were not below the entry price on the third blocked day. Counting only holders who were below it:
+Of the 229 trapped main jumps, 105 were not below the entry price on the third blocked day of their first trap. Counting only holders who were below it then:
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
 | train | 1,637 | 52 | 3.2% | 2.2% to 4.5% | 0.9% | +2.3 | +1.4 to +3.5 |
 | tune | 956 | 57 | 6.0% | 4.5% to 8.2% | 1.0% | +4.9 | +3.7 to +6.6 |
 | **together** | 2,593 | 109 | 4.2% | 3.1% to 5.4% | 0.9% | +3.3 | +2.3 to +4.4 |
+
+Some were trapped again later. Counting holders who were below entry in any of their traps:
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| train | 1,637 | 57 | 3.5% | 2.5% to 4.8% | 0.9% | +2.6 | +1.7 to +3.8 |
+| tune | 956 | 61 | 6.4% | 4.8% to 8.9% | 1.1% | +5.3 | +4.0 to +7.1 |
+| **together** | 2,593 | 118 | 4.6% | 3.5% to 5.8% | 1.0% | +3.6 | +2.6 to +4.7 |
 
 The first locked day of these runs, by price limit: 10% limit: 7, 2% limit: 7, 5% limit: 215. A stock with a small limit is blocked sooner.
 

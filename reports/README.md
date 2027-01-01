@@ -15,4 +15,9 @@ Made by commands, unless the table says otherwise. Do not edit them by hand, exc
 | `phase3_charts/` | `jumps`: ten train charts, each ending on the jump day |
 | `phase3_manual_check.csv` | `jumps`: the same ten jumps. **The owner fills in the `my_` columns by hand** |
 | `phase3_first_runs.json` | `jumps`: commit and time of the first run of each rules version |
+| `phase4_outcomes.md` | `outcomes`: what happened after the jumps of 2012 to 2021 |
+| `phase4_results.json`, `phase4_added_later.json` | `outcomes`: every number behind it, and the numbers of later questions |
+| `phase4_charts/`, `phase4_cases/` | `outcomes`: five charts, and 20 single jumps drawn by lot |
+| `phase4_manual_check.csv` | `outcomes`: the same 20 jumps. **The owner fills in the `my_` columns by hand** |
+| `phase4_first_run.json`, `phase4_first_run/` | commit and time of the first run, and its report, unchanged |
 | `phase3_rules_1.0.0/`, `phase3_rules_1.1.0-rc1/` | the runs with the older rules, kept as they were |
