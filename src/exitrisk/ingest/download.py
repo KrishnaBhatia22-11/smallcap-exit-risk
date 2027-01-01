@@ -162,6 +162,31 @@ class AddedLaterSettings(BaseModel):
     fewer_quarters: list[int]
 
 
+class FeatureSettings(BaseModel):
+    """Settings for the features of a jump. The reasons are in docs/feature_plan_phase5.md."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    past_days: int = Field(gt=0)
+    past_least_days: int = Field(gt=0)
+    swing_least_moves: int = Field(gt=1)
+    rise_least_moves: int = Field(gt=1)
+    earlier_days: int = Field(gt=0)
+    longest_listing: int = Field(gt=0)
+    start_unknown_before_day: int = Field(gt=0)
+    trade_to_trade: list[str]
+    near_copy: float = Field(gt=0, lt=1)
+    far_out: float = Field(gt=0)
+    clear_difference: float = Field(gt=0, lt=1)
+    alarm: float = Field(gt=0.5, lt=1)
+    alarm_explained: dict[str, str]
+    seed: int
+    nonsense_days: int = Field(gt=0)
+    workers: int = Field(gt=0)
+    possible: dict[str, tuple[float, float | None]]
+    guesses: dict[str, tuple[float, float]]
+
+
 class DataConfig(BaseModel):
     """Contents of config/data.yaml."""
 
@@ -178,6 +203,7 @@ class DataConfig(BaseModel):
     jumps: JumpCheckSettings
     outcomes: OutcomeCheckSettings
     added_later: AddedLaterSettings
+    features: FeatureSettings
 
 
 class RemoteFile(BaseModel):

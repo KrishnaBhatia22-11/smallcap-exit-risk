@@ -34,5 +34,18 @@ def outcomes(
     run_outcomes(data_dir)
 
 
+@app.command()
+def features(
+    data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
+        "data/processed"
+    ),
+) -> None:
+    """Describe every train and tune jump by what was known on its day, and check for leaks."""
+    # Loaded only here, for the same reason.
+    from exitrisk.reporting.features import run_features
+
+    run_features(data_dir)
+
+
 if __name__ == "__main__":
     app()

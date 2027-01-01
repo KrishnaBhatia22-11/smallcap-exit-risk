@@ -195,3 +195,54 @@ added_later:
   rise_swing_factor: 1.25       # Swings during the rise within this many times of the jump stock's.
   strongest_quarters: 5
   fewer_quarters: [4, 7, 28]    # One year, tune, and the trapped main group.
+
+# Settings for the features of Phase 5. These are not study definitions. They were written before any
+# feature was worked out on real data. The reasons are in docs/feature_plan_phase5.md.
+features:
+  past_days: 250                # The past high looks at days t-249 to t-30.
+  past_least_days: 60           # With fewer usable days the past high is unknown.
+  swing_least_moves: 30         # Of the 60 days before the rise.
+  rise_least_moves: 20          # Of the 30 days of the rise.
+  earlier_days: 250
+  longest_listing: 250          # Otherwise this number would grow with the calendar year.
+  start_unknown_before_day: 60  # A first trade before this day of the data says nothing about age.
+  trade_to_trade: [BE, BZ]
+  near_copy: 0.9                # Correlation above this, or below its negative.
+  far_out: 3.0                  # Times the distance between the 25% and the 75% point.
+  clear_difference: 0.2         # Largest distance between the curves of train and tune.
+  alarm: 0.75                   # A single feature above this AUC starts a search for a leak.
+  alarm_explained: {}           # What such a search found, by feature. Empty until the alarm rings.
+  seed: 20270101
+  nonsense_days: 95             # Days of nonsense after each jump day.
+  workers: 4                    # Programs that run side by side in the leak checks.
+
+  # Low and high. A value outside cannot be right and stops the run. null means no upper end.
+  possible:
+    own_return: [0.5, null]
+    market_return: [-1, 5]
+    largest_day_share: [0, null]
+    days_since_high: [0, 29]
+    fall_from_high: [-1, 0]
+    swing_before: [0, null]
+    swing_during: [0, null]
+    turnover_multiple: [0, null]
+    turnover_vs_market: [0, null]
+    no_trade_days: [0, 90]
+    upper_locked_days: [0, 30]
+    lower_locked_days: [0, 30]
+    cheap_locked_days: [0, 30]
+    raw_price: [0.01, null]
+    listed_days: [90, 250]
+    price_vs_past_high: [-1, null]
+    earlier_jumps: [0, 4]
+    market_jump_share: [0, 1]
+    old_rise: [0, 1]
+    trade_to_trade: [0, 1]
+
+  # Our guesses, low and high, from the plan.
+  guesses:
+    any_missing: [0.0, 0.05]
+    near_copies: [0, 3]
+    highest_auc: [0.58, 0.70]
+    clear_differences: [2, 7]
+    short_past: [0.08, 0.25]

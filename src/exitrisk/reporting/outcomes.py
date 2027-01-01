@@ -95,13 +95,14 @@ class Checks:
     fewer_quarters: dict[int, list[RangeResult]]
 
 
-def plan_commit() -> dict[str, str]:
-    """Commit and time of the plan. It must be in Git without open changes."""
-    if git("status", "--porcelain", "--", PLAN.as_posix()):
-        raise PlanError(f"{PLAN.as_posix()} has changes that are not committed")
-    found = git("log", "-1", "--format=%H %cI", "--", PLAN.as_posix())
+def plan_commit(path: Path | None = None) -> dict[str, str]:
+    """Commit and time of a plan. It must be in Git without open changes."""
+    plan = (path or PLAN).as_posix()
+    if git("status", "--porcelain", "--", plan):
+        raise PlanError(f"{plan} has changes that are not committed")
+    found = git("log", "-1", "--format=%H %cI", "--", plan)
     if not found:
-        raise PlanError(f"{PLAN.as_posix()} is not in Git")
+        raise PlanError(f"{plan} is not in Git")
     commit, when = found.split()
     return {"commit": commit, "committed": when}
 
