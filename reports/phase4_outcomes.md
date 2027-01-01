@@ -1,16 +1,17 @@
 # Phase 4: what happened after the jumps?
 
-Made by `uv run exitrisk outcomes` with rules version 1.1.0. Code commit `2d0c02f71061cded1faea7e3aca4acd30cd64612`. The first real run used commit `2d0c02f71061cded1faea7e3aca4acd30cd64612` and started at 2027-01-01T07:34:40+00:00. The plan is `docs/analysis_plan_phase4.md`. **Train and tune only. The years from 2022 on are sealed.**
+Made by `uv run exitrisk outcomes` with rules version 1.1.0. Code commit `856c424711923b7ed0dd98ccd4e797462bec96f9`. The first real run used commit `2d0c02f71061cded1faea7e3aca4acd30cd64612` and started at 2027-01-01T07:34:40+00:00. The plan is `docs/analysis_plan_phase4.md`. **Train and tune only. The years from 2022 on are sealed.**
 
 ## 1. The result on one page
 
 **Crashes were more common after jumps** than in similar stocks: 9.8% against 4.4%. The difference is +5.4 points, with a 95% range of +3.9 to +7.1 points.
 
-- **What was compared:** 3,426 jumps, and 16,813 similar stocks that did not jump on the same day. Each window starts when somebody could really buy, and lasts 60 trading days. A crash is a close 40% or more below the entry price
+- **What was compared:** 3,426 jumps, and 16,813 times a similar stock that did not jump on the same day. They come from 1,564 different stocks. Each window starts when somebody could really buy, and lasts 60 trading days. A crash is a close 40% or more below the entry price
 - **Both periods:** train +6.1 points, tune +3.8 points
-- **Is it only because jumpy stocks move more?** With matches whose daily swings were alike, the difference is +5.0 points, range +3.5 to +6.7: higher after jumps
-- **Ordinary stocks treated as jumps** show -0.0 points on average over 20 tries. It should be near zero
-- **Trapped for 3 days or more,** main group: 7.6% after jumps against 2.0%: higher after jumps
+- **Is it only because jumpy stocks move more?** With matches whose daily swings *before the rise* were alike, the difference is +5.0 points, range +3.5 to +6.7: higher after jumps. With matches that also swung as much *during* the rise it is +3.8 points, range +2.3 to +5.3. That second check was added after the results were seen. See part 14
+- **Ordinary stocks treated as jumps** show -0.0 points on average over 20 tries. So the calculation adds no difference of its own. This cannot show that the two kinds of stocks are alike
+- **Trapped for 3 days or more,** main group: 7.6% after jumps against 2.0%: higher after jumps. Trapped does not always mean a loss: in 105 of 229 cases the price was not below entry at that moment
+- **Heavy activity** on the way up: no clear difference in crashes, and no clear difference in trapped cases
 - **The other side:** 39.8% of the jumps stood more than 5% above entry after 60 days. The middle jump stood at -2.9%, and its highest close on the way was 17.4% from entry
 
 **What this does not show**
@@ -54,6 +55,8 @@ For each jump, its matches are averaged first. So each jump counts once.
 
 Verdict: **higher after jumps**. The words need a 95% range on one side of zero, and train and tune on the same side. Counting all jumps in the main rates, also those without a usable match, 340 of 3,444 crashed: 9.9%, range 7.0% to 13.8%.
 
+**Tune has only 7 quarters, so its ranges are too narrow.** On made-up data such a range holds the truth clearly less often than 95%. We use tune for the direction only, as the plan says.
+
 ## 4. Second results
 
 ### Trapped, main group
@@ -66,7 +69,13 @@ Jumps from July 2014 on, at Rs 10 or more, without weekly windows. Trapped means
 | tune | 956 | 110 | 11.5% | 8.9% to 15.1% | 2.9% | +8.6 | +6.5 to +11.6 |
 | **together** | 2,593 | 197 | 7.6% | 5.8% to 9.6% | 2.0% | +5.6 | +4.1 to +7.4 |
 
-Verdict: **higher after jumps**. Of the 229 trapped jumps, 0 depend on silence after the last trade, and 12 on locked days under Rs 10. 16 more jumps had 3 or more days without a trade but no locked day. They do not count as trapped.
+Verdict: **higher after jumps**. **Tune has only 7 quarters, so its ranges are too narrow.** On made-up data such a range holds the truth clearly less often than 95%. We use tune for the direction only, as the plan says.
+
+**Two counts.** 229 of all 2,701 main jumps were trapped: 8.5%. The table leaves out the 108 jumps without a usable match. 32 of those were trapped.
+
+**Trapped is a word for blocked days, not for a loss.** A stock can double after entry and then be locked for 3 days. See part 14.
+
+Of the 229 trapped jumps, 0 depend on silence after the last trade, and 12 on locked days under Rs 10. 16 more jumps had 3 or more days without a trade but no locked day. They do not count as trapped.
 
 ### Trapped, cheap group
 
@@ -74,8 +83,8 @@ Under Rs 10 almost any one-price day looks locked. So this stands apart and is n
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
-| train | 81 | 19 | 23.5% | 12.9% to 35.0% | 11.2% | +12.2 | +4.4 to +21.0 |
-| tune | 52 | 21 | 40.4% | 22.6% to 57.8% | 16.3% | +24.0 | +4.3 to +44.5 |
+| train | 81 | 19 | too few to judge |  |  |  |  |
+| tune | 52 | 21 | too few to judge |  |  |  |  |
 | **together** | 133 | 40 | 30.1% | 19.7% to 40.3% | 13.2% | +16.9 | +7.5 to +26.4 |
 
 Verdict: **higher after jumps**. Of 41 trapped jumps, 27 depend on locked days under Rs 10.
@@ -116,7 +125,7 @@ Crash, all jumps in the main rates:
 
 Verdict for the first column: **no clear difference**.
 
-Crash, main group only:
+Crash, main group only. The plan does not name this table. It was written before the first run:
 
 |  | heavy activity | 95% range | no heavy activity | 95% range  | difference, points | 95% range   |
 |---|---|---|---|---|---|---|
@@ -150,12 +159,12 @@ Verdict for the first column: **higher**.
 
 Somebody decides to sell at the first close 10% or more below entry. The gap compares the first later day on which a sale was possible with the price of the decision.
 
-|  | windows | fell 10%, so decides to sell | could sell | on the next day | no exit in the window | middle gap | 95% range | worst gap | gaps worse than -10% | longest wait, days |
-|---|---|---|---|---|---|---|---|---|---|---|
-| main, jumps | 2,706 | 1,898 | 1,893 | 1,785 | 5 | -0.7% | -1.1% to -0.4% | -53.0% | 52, 2.7% | 15 |
-| main, matches | 12,012 | 6,296 | 6,260 | 6,188 | 36 | 0.0% | -0.1% to 0.1% | -42.8% | 66, 1.1% | 30 |
-| cheap, jumps | 137 | 113 | 113 | 90 | 0 | -2.3% | -3.2% to -0.6% | -21.1% | 11, 9.7% | 30 |
-| cheap, matches | 1,855 | 1,223 | 1,220 | 1,163 | 3 | 0.0% | -0.6% to 0.0% | -43.8% | 23, 1.9% | 15 |
+|  | windows | fell 10%, so decides to sell | could sell | on the next day | no exit in the window | of these decided on its last day | middle gap | 95% range | worst gap | gaps worse than -10% | longest wait, days |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| main, jumps | 2,706 | 1,898 | 1,893 | 1,785 | 5 | 5 | -0.7% | -1.1% to -0.4% | -53.0% | 52, 2.7% | 15 |
+| main, matches | 12,012 | 6,296 | 6,260 | 6,188 | 36 | 32 | 0.0% | -0.1% to 0.1% | -42.8% | 66, 1.1% | 30 |
+| cheap, jumps | 137 | 113 | 113 | 90 | 0 | 0 | -2.3% | -3.2% to -0.6% | -21.1% | 11, 9.7% | 30 |
+| cheap, matches | 1,855 | 1,223 | 1,220 | 1,163 | 3 | 1 | 0.0% | -0.6% to 0.0% | -43.8% | 23, 1.9% | 15 |
 
 ### Stocks that stopped trading
 
@@ -170,29 +179,29 @@ Stopped, jumps against matches:
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
-| all stops | 3,426 | 16 | 0.5% | 0.2% to 0.7% | 0.3% | +0.1 | -0.1 to +0.4 |
-| without mass stops | 3,421 | 11 | 0.3% | 0.1% to 0.5% | 0.3% | +0.1 | -0.1 to +0.3 |
+| all stops | 3,426 | 16 | too few to judge |  |  |  |  |
+| without mass stops | 3,421 | 11 | too few to judge |  |  |  |  |
 
 Verdict: **too few to judge**, and without mass stops **too few to judge**.
 
 ## 5. Breakdowns
 
-**These are descriptions, not proof.** With so many lines, some look special by luck. Lines with fewer than 30 jumps are too few to judge.
+**These are descriptions, not proof.** With so many lines, some look special by luck. Lines with fewer than 30 jumps or 30 bad endings are too few to judge, as the plan says. The tables by year show no ranges: a year has 4 quarters, and ranges from so few do not hold what they promise. The group `earlier` has only 9 quarters, so its range is rough.
 
 ### Crash by year of the jump
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
-| 2012 | 162 | 6 | 3.7% | 1.8% to 5.1% | 2.2% | +1.5 | +0.7 to +1.8 |
-| 2013 | 176 | 10 | 5.7% | 3.6% to 9.2% | 5.8% | -0.1 | -5.8 to +2.9 |
-| 2014 | 526 | 27 | 5.1% | 3.9% to 6.4% | 2.6% | +2.5 | +1.6 to +4.5 |
-| 2015 | 436 | 65 | 14.9% | 11.0% to 17.7% | 4.0% | +10.9 | +7.2 to +13.1 |
-| 2016 | 378 | 43 | 11.4% | 4.7% to 24.4% | 4.2% | +7.2 | +3.1 to +12.3 |
-| 2017 | 431 | 33 | 7.7% | 2.0% to 12.7% | 2.2% | +5.5 | +1.1 to +9.5 |
-| 2018 | 188 | 49 | 26.1% | 15.7% to 39.9% | 13.9% | +12.1 | +5.3 to +20.8 |
-| 2019 | 72 | 17 | 23.6% | 17.1% to 33.3% | 12.5% | +11.1 | +8.6 to +15.8 |
-| 2020 | 550 | 60 | 10.9% | 2.4% to 40.3% | 7.0% | +3.9 | +1.8 to +6.8 |
-| 2021 | 507 | 25 | 4.9% | 4.3% to 5.3% | 1.3% | +3.6 | +3.3 to +4.1 |
+| 2012 | 162 | 6 | too few to judge |  |  |  |  |
+| 2013 | 176 | 10 | too few to judge |  |  |  |  |
+| 2014 | 526 | 27 | too few to judge |  |  |  |  |
+| 2015 | 436 | 65 | 14.9% |  | 4.0% | +10.9 |  |
+| 2016 | 378 | 43 | 11.4% |  | 4.2% | +7.2 |  |
+| 2017 | 431 | 33 | 7.7% |  | 2.2% | +5.5 |  |
+| 2018 | 188 | 49 | 26.1% |  | 13.9% | +12.1 |  |
+| 2019 | 72 | 17 | too few to judge |  |  |  |  |
+| 2020 | 550 | 60 | 10.9% |  | 7.0% | +3.9 |  |
+| 2021 | 507 | 25 | too few to judge |  |  |  |  |
 
 ### Crash by price on the jump day
 
@@ -210,7 +219,7 @@ Verdict: **too few to judge**, and without mass stops **too few to judge**.
 |---|---|---|---|---|---|---|---|
 | under 75% | 2,785 | 262 | 9.4% | 6.3% to 13.6% | 4.6% | +4.9 | +3.3 to +6.6 |
 | 75% to 100% | 578 | 61 | 10.6% | 7.3% to 15.6% | 3.8% | +6.7 | +4.2 to +10.3 |
-| 100% and more | 63 | 12 | 19.0% | 10.0% to 29.8% | 2.6% | +16.4 | +7.9 to +26.0 |
+| 100% and more | 63 | 12 | too few to judge |  |  |  |  |
 
 ### Crash by activity
 
@@ -231,14 +240,14 @@ Verdict: **too few to judge**, and without mass stops **too few to judge**.
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
-| 2014 | 243 | 5 | 2.1% | 1.1% to 2.6% | 1.0% | +1.0 | -0.3 to +1.8 |
-| 2015 | 413 | 16 | 3.9% | 3.3% to 4.2% | 1.3% | +2.6 | +0.7 to +3.8 |
-| 2016 | 343 | 15 | 4.4% | 2.8% to 6.9% | 0.7% | +3.6 | +2.2 to +5.7 |
-| 2017 | 404 | 24 | 5.9% | 4.3% to 6.8% | 2.4% | +3.6 | +3.0 to +4.0 |
-| 2018 | 172 | 20 | 11.6% | 8.8% to 14.1% | 1.5% | +10.1 | +7.2 to +12.7 |
-| 2019 | 62 | 7 | 11.3% | 2.7% to 25.0% | 1.0% | +10.3 | +2.2 to +23.0 |
-| 2020 | 490 | 67 | 13.7% | 9.0% to 20.4% | 3.0% | +10.7 | +7.2 to +15.7 |
-| 2021 | 466 | 43 | 9.2% | 8.3% to 10.2% | 2.9% | +6.3 | +5.8 to +7.0 |
+| 2014 | 243 | 5 | too few to judge |  |  |  |  |
+| 2015 | 413 | 16 | too few to judge |  |  |  |  |
+| 2016 | 343 | 15 | too few to judge |  |  |  |  |
+| 2017 | 404 | 24 | too few to judge |  |  |  |  |
+| 2018 | 172 | 20 | too few to judge |  |  |  |  |
+| 2019 | 62 | 7 | too few to judge |  |  |  |  |
+| 2020 | 490 | 67 | 13.7% |  | 3.0% | +10.7 |  |
+| 2021 | 466 | 43 | 9.2% |  | 2.9% | +6.3 |  |
 
 ### Trapped, main group, by price on the jump day
 
@@ -255,7 +264,7 @@ Verdict: **too few to judge**, and without mass stops **too few to judge**.
 |---|---|---|---|---|---|---|---|
 | under 75% | 2,146 | 148 | 6.9% | 5.0% to 9.1% | 1.8% | +5.1 | +3.5 to +6.9 |
 | 75% to 100% | 404 | 33 | 8.2% | 4.9% to 11.7% | 2.6% | +5.5 | +2.3 to +9.3 |
-| 100% and more | 43 | 16 | 37.2% | 24.4% to 52.6% | 3.7% | +33.5 | +20.6 to +48.6 |
+| 100% and more | 43 | 16 | too few to judge |  |  |  |  |
 
 ### Trapped, main group, by activity
 
@@ -343,18 +352,22 @@ Middle return after 60 days: train -4.8%, tune 1.3%. An average can be far above
 
 ### Fake jumps
 
-For each used jump, one ordinary stock of the same day is treated as a jump. Done 20 times. The difference should be near zero. Our comparison is not biased by our own test.
+**What this can and cannot show.** It shows if our calculation makes up a difference. It cannot show if jump stocks differ from their matches in some other way, because fakes and matches come from the same pool.
+
+For each used jump, one ordinary stock of the same day is treated as a jump. Done 20 times. The difference should be near zero. Our comparison is not biased by the line in the plan.
 
 |  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
 |---|---|---|---|---|---|---|---|
 | crash, first set | 3,389 | 113 | 3.3% | 1.7% to 6.2% | 3.6% | -0.2 | -0.8 to +0.3 |
-| trapped, first set, main group | 2,590 | 27 | 1.0% | 0.6% to 1.5% | 1.3% | -0.2 | -0.6 to +0.1 |
+| trapped, first set, main group | 2,590 | 27 | too few to judge |  |  |  |  |
 
 - average crash difference over all sets: -0.0 points. 0 of 20 ranges leave out zero
 - average trapped difference: +0.0 points. 1 of 20 ranges leave out zero
 - middle 60-day return in the first set: 3.8% for the fake jumps and 2.8% for their matches
 
-### Similar swings
+### Similar swings before the rise
+
+**This planned check looks only at days before the rise.** Swings during the rise are another matter. See part 14.
 
 Only matches whose daily price swings before the rise were within 1.5 times of the jump stock's. 12,325 of 17,154 matches pass.
 
@@ -443,6 +456,8 @@ Verdict: **higher after jumps**. For trapped, main group: +5.2 points, **higher 
 | crashed jumps in train | in the plan | 150 to 400 | 254 | right |
 | stops still open, among used jumps | in the plan | 0 to 10 | 0 | right |
 
+We do not take credit for this. Most of the ranges were wide, and many were written when jump counts were known.
+
 **What would have shown us wrong,** written before the results:
 
 | claim | it is wrong if | we found | sign went off |
@@ -454,9 +469,9 @@ Verdict: **higher after jumps**. For trapped, main group: +5.2 points, **higher 
 | trapped cases are more common after jumps | the range touches zero, or train and tune disagree | +4.1 to +7.4 points | no |
 | it is not only because jumpy stocks move more | the range with similar swings touches zero | +3.5 to +6.7 points | no |
 | it is not one lucky year | leaving out one year moves the range onto zero | no year does | no |
-| the comparison is fair | fake jumps show a difference | -0.0 points on average | no |
+| the calculation adds no difference of its own | fake jumps show a difference | -0.0 points on average | no |
 | the answer is reliable | it changes direction when jumps are put back | no version does | no |
-| heavy activity goes with bad endings | the rate is the same or lower after heavy activity | crash +0.7, trapped +2.8 points | no |
+| heavy activity goes with bad endings | the rate is the same or lower after heavy activity | crash +0.7 (-2.6 to +3.8), trapped +2.8 (-0.1 to +6.3) points | no. **But the claim is not supported:** the ranges hold zero |
 
 ## 10. Is there enough for a model?
 
@@ -465,17 +480,21 @@ Verdict: **higher after jumps**. For trapped, main group: +5.2 points, **higher 
 | crash | 254 of 2,383 | 100 | 86 of 1,061 | 30 | yes |
 | trapped | 100 of 1,700 | 100 | 129 of 1,001 | 30 | yes |
 
+**Only just enough:** trapped in train has exactly the number that the plan asks for. One case fewer, and the answer would be no.
+
 ## 11. Limits, worst first
 
-1. **Jumps and matches are not alike.** They match on turnover and price only. A difference is not proof that the jump caused it.
-2. **The evidence is thinner than 3,426 jumps.** It comes from 37 quarters, and tune from 7.
-3. **The rules were changed twice after jumps had been counted,** though before any outcome was known.
-4. **Price limits are worked out, not given.** Trapped results depend on them, most of all under Rs 10.
-5. **Nobody knows why a stock stopped.** Silence can be a failure, a merger or a pause. Two suppliers could not be compared for most stopped companies.
-6. **Entry and exit are on paper.** They use closing prices, any amount and no costs.
-7. **Left-out jumps may differ from the others.** The versions above show them put back.
-8. **Labels end with 2021.** A stop that is open here may have been a pause.
-9. **Many lines, much luck.** The breakdowns are descriptions.
+1. **Jumps and matches are not alike.** They match on turnover and price only. A difference is not proof that the jump caused it. Jump stocks also swing more during the rise. See part 14.
+2. **The evidence is thinner than 3,426 jumps.** It comes from 37 quarters, and tune from 7. 43 of the 86 crashes in tune come from one quarter, 2020-Q1.
+3. **The 95% ranges are somewhat too narrow,** most of all those of tune.
+4. **The rules were changed twice after jumps had been counted,** though before any outcome was known.
+5. **Price limits are worked out, not given.** Trapped results depend on them, most of all under Rs 10.
+6. **Nobody knows why a stock stopped.** Silence can be a failure, a merger or a pause. Two suppliers could not be compared for most stopped companies.
+7. **Entry and exit are on paper.** They use closing prices, any amount and no costs.
+8. **Left-out jumps may differ from the others.** The versions above show them put back.
+9. **Labels end with 2021.** A stop that is open here may have been a pause.
+10. **The clean data was built with all years.** A price factor or an added row without a trade can hint at later years. Factors cancel out in a return, and such rows are cut off before anything is worked out.
+11. **Many lines, much luck.** The breakdowns are descriptions.
 
 ## 12. Checks
 
@@ -485,7 +504,7 @@ Gate: **PASSED**. It is about correctness, not about a nice result.
 - yes: all 3,497 jumps are accounted for and the numbers add up
 - yes: the second method agrees on all 20,651 windows: 0 differences
 - yes: the second method gives the same main and trapped result
-- yes: both builds give identical files: jump_outcomes.parquet, match_outcomes.parquet, results.json
+- yes: both builds give identical files: added_later.json, jump_outcomes.parquet, match_outcomes.parquet, results.json
 - yes: the 95% range holds the truth in at least 90% of made-up histories: the lowest is 90.8%
 - yes: no sealed data was used: the last price is from 2021-12-31, and the sealed part starts on 2022-01-01
 
@@ -545,4 +564,111 @@ The fourth column shows why single jumps would be wrong: with waves, that range 
 
 ## 14. Added later
 
-Nothing in this report was thought of after the results were seen.
+**Everything here was thought of after the first run,** mostly by the reviewer. It cannot support a main claim. The first report is kept in `phase4_first_run/`. Every planned number is the same as in the first run. Code compared them.
+
+### Matches that swung as much during the rise
+
+New matches were drawn by the locked rule, but only among stocks whose daily swings over the same 30 days were within 1.25 times of the jump stock's. 13,934 matches. Crash:
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| train | 2,199 | 226 | 10.3% | 7.3% to 13.8% | 6.2% | +4.1 | +2.0 to +6.1 |
+| tune | 1,012 | 79 | 7.8% | 3.2% to 19.1% | 4.7% | +3.2 | +2.0 to +4.2 |
+| **together** | 3,211 | 305 | 9.5% | 6.6% to 13.5% | 5.7% | +3.8 | +2.3 to +5.3 |
+
+Trapped, main group:
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| train | 1,532 | 77 | 5.0% | 3.9% to 6.5% | 1.5% | +3.6 | +2.5 to +4.9 |
+| tune | 920 | 103 | 11.2% | 8.4% to 15.4% | 2.4% | +8.8 | +6.2 to +12.9 |
+| **together** | 2,452 | 180 | 7.3% | 5.5% to 9.5% | 1.8% | +5.5 | +3.9 to +7.5 |
+
+Verdict for crashes: **higher after jumps**, for trapped: **higher after jumps**. This check may take away too much, because the jump itself makes its own swings larger.
+
+| daily swings | middle jump | middle match |
+|---|---|---|
+| before the rise | 3.4% | 3.2% |
+| during the rise | 4.8% | 3.1% |
+
+### Two kinds of heavy activity
+
+Heavy activity means 3 times the normal turnover, **or** 5 or more days locked at the upper limit. Main group, trapped, by turnover alone:
+
+|  | turnover 3x | 95% range | turnover below 3x | 95% range  | difference, points | 95% range   |
+|---|---|---|---|---|---|---|
+| train | 31 of 574: 5.4% | 3.6% to 7.9% | 69 of 1,126: 6.1% | 4.7% to 7.9% | -0.7 | -2.9 to +1.7 |
+| tune | 35 of 360: 9.7% | 4.9% to 18.8% | 94 of 641: 14.7% | 11.0% to 18.9% | -4.9 | -11.2 to +3.4 |
+| together | 66 of 934: 7.1% | 4.7% to 10.3% | 163 of 1,767: 9.2% | 6.8% to 11.8% | -2.2 | -5.0 to +0.9 |
+
+Verdict for the first column: **no clear difference**.
+
+Trapped, by locked days alone:
+
+|  | 5+ locked days | 95% range | fewer locked days | 95% range  | difference, points | 95% range   |
+|---|---|---|---|---|---|---|
+| train | 28 of 85: 32.9% | 24.6% to 42.1% | 72 of 1,615: 4.5% | 3.4% to 5.7% | +28.5 | +20.4 to +37.1 |
+| tune | 44 of 123: 35.8% | 28.6% to 44.6% | 85 of 878: 9.7% | 6.9% to 12.9% | +26.1 | +20.0 to +33.1 |
+| together | 72 of 208: 34.6% | 29.0% to 40.7% | 157 of 2,493: 6.3% | 4.7% to 8.1% | +28.3 | +23.1 to +34.1 |
+
+Verdict for the first column: **higher**.
+
+Crash, all jumps in the main rates, by turnover alone:
+
+|  | turnover 3x | 95% range | turnover below 3x | 95% range  | difference, points | 95% range   |
+|---|---|---|---|---|---|---|
+| train | 93 of 895: 10.4% | 6.7% to 15.3% | 161 of 1,488: 10.8% | 8.0% to 13.9% | -0.4 | -3.4 to +3.1 |
+| tune | 29 of 377: 7.7% | 5.0% to 12.6% | 57 of 684: 8.3% | 2.1% to 24.6% | -0.6 | -14.0 to +5.8 |
+| together | 122 of 1,272: 9.6% | 6.8% to 13.4% | 218 of 2,172: 10.0% | 6.6% to 14.9% | -0.4 | -4.6 to +3.1 |
+
+Verdict for the first column: **no clear difference**.
+
+Crash, by locked days alone:
+
+|  | 5+ locked days | 95% range | fewer locked days | 95% range  | difference, points | 95% range   |
+|---|---|---|---|---|---|---|
+| train | 35 of 172: 20.3% | 11.5% to 31.5% | 219 of 2,211: 9.9% | 7.2% to 13.0% | +10.4 | +2.7 to +19.7 |
+| tune | 19 of 148: 12.8% | 6.7% to 25.5% | 67 of 913: 7.3% | 2.4% to 18.7% | +5.5 | +1.8 to +10.0 |
+| together | 54 of 320: 16.9% | 11.1% to 25.4% | 286 of 3,124: 9.2% | 6.4% to 12.8% | +7.7 | +3.4 to +13.9 |
+
+Verdict for the first column: **higher**.
+
+### Trapped, but not below entry
+
+Of the 229 trapped main jumps, 105 were not below the entry price on the third blocked day. Counting only holders who were below it:
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| train | 1,637 | 52 | 3.2% | 2.2% to 4.5% | 0.9% | +2.3 | +1.4 to +3.5 |
+| tune | 956 | 57 | 6.0% | 4.5% to 8.2% | 1.0% | +4.9 | +3.7 to +6.6 |
+| **together** | 2,593 | 109 | 4.2% | 3.1% to 5.4% | 0.9% | +3.3 | +2.3 to +4.4 |
+
+The first locked day of these runs, by price limit: 10% limit: 7, 2% limit: 7, 5% limit: 215. A stock with a small limit is blocked sooner.
+
+### Only the first jump of each stock
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| train | 981 | 77 | 7.8% | 5.6% to 10.9% | 4.3% | +3.6 | +1.9 to +5.5 |
+| tune | 222 | 18 | too few to judge |  |  |  |  |
+| **together** | 1,203 | 95 | 7.9% | 5.8% to 10.8% | 4.5% | +3.4 | +1.8 to +5.1 |
+
+### A few quarters carry much of it
+
+The 5 strongest quarters (2015-Q4, 2017-Q4, 2015-Q3, 2018-Q1, 2016-Q1) give 42% of the difference. Without them:
+
+|  | jumps compared | bad | rate after jumps | 95% range | rate of matches | difference, points | 95% range  |
+|---|---|---|---|---|---|---|---|
+| without them | 2,862 | 217 | 7.6% | 5.3% to 11.5% | 3.9% | +3.7 | +2.8 to +4.7 |
+
+In tune, 43 of 86 crashes come from the 55 jumps of 2020-Q1.
+
+### How good are ranges from fewer quarters?
+
+How often the range holds the truth on made-up data. One year has 4 quarters, tune has 7, and the trapped main group has 28.
+
+| quarters | calm | waves inside quarters | waves that cross quarters and bring more jumps | no true difference, with waves |
+|---|---|---|---|---|
+| 4 | 78.9% | 77.6% | 72.9% | 79.4% |
+| 7 | 86.0% | 86.9% | 80.3% | 85.8% |
+| 28 | 93.7% | 92.0% | 88.4% | 91.6% |
