@@ -22,6 +22,7 @@ KINDS = ("crashed only", "trapped only", "crashed and trapped", "neither")
 INK, SOFT, GRID = "#191919", "#666666", "#e7e7e7"
 BLUE, ORANGE, RED, GREEN = "#257de0", "#f47230", "#dc3c3d", "#008a17"
 DPI = 110
+LOCK_SIZE, EVENT_SIZE, RING_SIZE = 30, 110, 190
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,9 @@ def draw_case(
                 marker=shape,
                 color=color,
                 label=label,
-                zorder=3,
+                s=LOCK_SIZE,
+                # On top of the marks below, which are open, so a locked day is never hidden.
+                zorder=6,
             )
     gap = item.exit
     # The decision and the sale are often one day apart, so the legend names them, not a text.
@@ -127,16 +130,24 @@ def draw_case(
                 [day - jump],
                 [price],
                 marker=shape,
-                s=50,
-                color="white",
+                s=EVENT_SIZE,
+                facecolor="none",
                 edgecolor=INK,
+                linewidth=1.4,
                 label=f"{name}, day {day - jump}",
                 zorder=5,
             )
     for name, day in (("entry", item.entry_day), ("crash", item.crash_day)):
         if day is not None:
             price = rows.filter(pl.col("day") == day)["price"][0]
-            axis.scatter([day - jump], [price], s=70, color=INK, edgecolor="white", zorder=4)
+            axis.scatter(
+                *([day - jump], [price]),
+                s=RING_SIZE,
+                facecolor="none",
+                edgecolor=INK,
+                linewidth=1.8,
+                zorder=4,
+            )
             axis.annotate(
                 *(name, (day - jump, price)),
                 xytext=(4, 12 if name == "entry" else -14),

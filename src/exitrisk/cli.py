@@ -48,5 +48,18 @@ def features(
     run_features(data_dir, raw_dir)
 
 
+@app.command(name="review-checks")
+def review_checks(
+    data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
+        "data/processed"
+    ),
+) -> None:
+    """Answer the questions of two outside reviews. They came after the results."""
+    # Loaded only here, for the same reason.
+    from exitrisk.reporting.review_checks import run_review_checks
+
+    run_review_checks(data_dir)
+
+
 if __name__ == "__main__":
     app()

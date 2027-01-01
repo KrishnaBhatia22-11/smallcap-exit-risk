@@ -196,6 +196,25 @@ added_later:
   strongest_quarters: 5
   fewer_quarters: [4, 7, 28]    # One year, tune, and the trapped main group.
 
+# Settings for Phase 5B, the answers to two outside reviews. They came after the results, so they can
+# never support a main claim. The reasons are in docs/plan_phase5b.md.
+review_checks:
+  narrow_limits: [0.02, 0.05]
+  plain_series: EQ
+  trade_to_trade: [BE, BZ]
+  stuck_lines: [0.10, 0.20]     # Asked for by the owner.
+  fairer_lines: [0.09, 0.18]    # Two days at 5% give -9.75%, two days at 10% give -19%.
+  score_lines: [2.0, 3.0]
+  covid: [2020-02-01, 2020-04-30]
+  guesses:
+    matches_at_five: [0.75, 0.95]
+    both_plain: [0.02, 0.05]
+    stuck_ten: [0.02, 0.05]
+    stuck_twenty: [0.005, 0.025]
+    score_two: [0.0, 0.06]
+    without_covid: [0.04, 0.065]
+    tune_crashes_left: [25, 50]
+
 # Settings for the features of Phase 5. These are not study definitions. They were written before any
 # feature was worked out on real data. The reasons are in docs/feature_plan_phase5.md.
 features:

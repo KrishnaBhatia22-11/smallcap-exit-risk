@@ -72,6 +72,40 @@ def interval_of_sums(
     return cut(results, how)
 
 
+def interval_two_ways(
+    rows: Iterable[tuple[str, str, Sequence[float]]], statistic: Statistic, how: Resampling
+) -> Interval | None:
+    """The range if whole quarters **and** whole stocks are drawn, each with replacement.
+
+    Each row is a quarter, a stock and the numbers to add up. It counts as often as its quarter was
+    drawn times as often as its stock was drawn. None with fewer than two of either.
+    """
+    cells: dict[str, dict[str, list[float]]] = defaultdict(dict)
+    stocks = set[str]()
+    for quarter, stock, numbers in rows:
+        stocks.add(stock)
+        held = cells[quarter].get(stock, [0.0] * len(numbers))
+        cells[quarter][stock] = [a + b for a, b in zip(held, numbers, strict=True)]
+    if len(cells) <= 1 or len(stocks) <= 1:
+        return None
+    first, second = sorted(cells), sorted(stocks)
+    source, results = random.Random(how.seed), list[float]()
+    for _ in range(how.draws):
+        quarters = source.choices(first, k=len(first))
+        times = Counter(source.choices(second, k=len(second)))
+        drawn = [
+            [times[stock] * number for number in numbers]
+            for quarter in quarters
+            for stock, numbers in cells[quarter].items()
+            if times[stock]
+        ]
+        if drawn:
+            result = statistic([sum(column) for column in zip(*drawn, strict=True)])
+            if result is not None:
+                results.append(result)
+    return cut(results, how)
+
+
 def weighted_median(rows: Iterable[tuple[float, float]]) -> float | None:
     """The middle value, where each value counts with its weight.
 

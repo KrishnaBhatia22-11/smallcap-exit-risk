@@ -119,6 +119,21 @@ def past_days_used(
     return wanted.select(PAIR).join(used, on=PAIR, how="left", maintain_order="left")["past_days"]
 
 
+def swings_before(
+    table: pl.DataFrame,
+    wanted: pl.DataFrame,
+    breaks: pl.DataFrame,
+    rules: Definitions,
+    settings: FeatureSettings,
+) -> pl.Series:
+    """The feature `swing_before` of any stocks and days, jumps or not, in the same order."""
+    days = wanted.select(PAIR)
+    found = _windows(_daily(table, breaks, rules), days.unique(), rules, settings).with_columns(
+        swing=pl.when(pl.col("moves_before") >= settings.swing_least_moves).then("swing_before")
+    )
+    return days.join(found, on=PAIR, how="left", maintain_order="left")["swing"]
+
+
 def _small_stocks(table: pl.DataFrame, wanted: pl.DataFrame) -> pl.DataFrame:
     """Number and middle normal turnover of the stocks behind the market return of each day."""
     return (

@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Iterable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated, Protocol
 
@@ -162,6 +162,21 @@ class AddedLaterSettings(BaseModel):
     fewer_quarters: list[int]
 
 
+class ReviewCheckSettings(BaseModel):
+    """Settings for the checks that two outside reviews asked for."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    narrow_limits: list[float]
+    plain_series: str
+    trade_to_trade: list[str]
+    stuck_lines: list[float]
+    fairer_lines: list[float]
+    score_lines: list[float]
+    covid: tuple[date, date]
+    guesses: dict[str, tuple[float, float]]
+
+
 class FeatureSettings(BaseModel):
     """Settings for the features of a jump. The reasons are in docs/feature_plan_phase5.md."""
 
@@ -204,6 +219,7 @@ class DataConfig(BaseModel):
     jumps: JumpCheckSettings
     outcomes: OutcomeCheckSettings
     added_later: AddedLaterSettings
+    review_checks: ReviewCheckSettings
     features: FeatureSettings
 
 

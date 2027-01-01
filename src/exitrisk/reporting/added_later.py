@@ -141,27 +141,42 @@ def below_entry(view: View, data: OpenData, rules: Definitions, few: int) -> dic
     }
 
 
-def locked_levels(view: View, data: OpenData, rules: Definitions) -> dict[str, int]:
-    """Main trapped jumps by the price limit of the first locked day in their run."""
-    levels = {
+def levels_of(data: OpenData) -> dict[tuple[str, int], float]:
+    """The price limit of every lower-locked day."""
+    return {
         (stock, day): level
         for stock, day, level in data.table.filter(pl.col("lower_locked"))
         .select("stock_id", "day", "limit_level")
         .iter_rows()
     }
+
+
+def first_locked_level(
+    stock: str,
+    item: JumpOutcome,
+    path: StockPath,
+    levels: dict[tuple[str, int], float],
+    rules: Definitions,
+) -> float | None:
+    """The limit of the first locked day in the first run that traps a holder, above 0."""
+    since = trap_days(path, item, rules)
+    if not since or item.window_end is None:
+        return None
+    first = since[0] - rules.outcome.trapped_run_days + 1
+    days = range(first, item.window_end + 1)
+    return abs(next(levels[stock, day] for day in days if (stock, day) in levels))
+
+
+def locked_levels(view: View, data: OpenData, rules: Definitions) -> dict[str, int]:
+    """Main trapped jumps by the price limit of the first locked day in their run."""
+    levels = levels_of(data)
     found = Counter[str]()
     for stock, item in zip(view.stocks, view.outcomes, strict=True):
         if not TRAPPED(item):
             continue
-        assert item.window_end is not None
-        since = trap_days(data.market.paths[stock], item, rules)[0]
-        first = since - rules.outcome.trapped_run_days + 1
-        level = next(
-            levels[stock, day]
-            for day in range(first, item.window_end + 1)
-            if (stock, day) in levels
-        )
-        found[f"{abs(level):.0%}"] += 1
+        level = first_locked_level(stock, item, data.market.paths[stock], levels, rules)
+        assert level is not None
+        found[f"{level:.0%}"] += 1
     return dict(sorted(found.items()))
 
 
