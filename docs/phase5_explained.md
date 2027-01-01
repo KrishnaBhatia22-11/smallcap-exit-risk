@@ -62,7 +62,8 @@ knew. Every stock has such a card, the ones that crashed and the ones that went 
 - **Nonsense.** We replace the days after it with wild, random prices. The card must not care
 - **Later split.** A company can split its shares years later, and then all its old adjusted prices change. We imitate that
 - **Raw files.** We cut the download itself and build everything again from it. This takes long, so we do it for 20 days
-- **Second program.** Another program, written from the plan, fills in every card again
+- **Second implementation.** Other code, written from the plan, fills in every card again. The same AI wrote both, so it is
+  not an independent check
 - **Alarm.** If one single fact could separate crashes too well, we would be suspicious. We also show the alarm a column
   that really knows the future, to see that it rings. It does
 

@@ -99,7 +99,7 @@ with the version before, which has the same jump. It ends on the jump day.
 
 | check | in simple words |
 |---|---|
-| Second method | A second program does the same job with other tools. If both agree, a simple coding slip is unlikely |
+| Second method | A second implementation does the same job with other tools. The same AI wrote both, so it is not an independent check. If both agree, a simple coding slip is unlikely |
 | Future test | We throw away every day after the jump day and calculate again. If an answer changes, we were cheating without knowing it |
 | Build twice | The same input must give the same files, byte for byte |
 | Hunt for false jumps | We look for jumps that may be data errors, and mark them. We remove none |

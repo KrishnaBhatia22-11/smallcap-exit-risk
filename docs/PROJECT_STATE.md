@@ -35,10 +35,11 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 1, define and test the rules | passed |
 | Phase 2, clean dataset 2012 to 2026 | passed. Prices compared by a script, see `reports/price_audit.md` |
 | Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
-| Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. The owner still looks at ten charts |
-| Phase 4, outcomes | **passed**, accepted by the owner and published. The owner still looks at some of the 20 charts |
-| Phase 5, features | **passed**, only local, not pushed |
-| Phase 6, simple rule | not started and **not approved** |
+| Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. An AI planning chat looked at all 10 charts. The owner has not filled in the check file |
+| Phase 4, outcomes | **passed**, accepted by the owner and published. An AI planning chat looked at all 20 charts. The owner has not filled in the check file |
+| Phase 5, features | **passed**, accepted by the owner and published |
+| Phase 5B, answers to two outside reviews | approved by the owner, being built |
+| Phase 6, simple rule | approved by the owner, being built |
 
 All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4 and 5 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
@@ -46,10 +47,13 @@ approval first.
 
 ## Exact next step
 
-1. The owner reads `reports/phase5_features.md` and `docs/phase5_explained.md`, and answers open decisions 49 to 51:
-   publish Phase 5, one more feature, and may Phase 6 start? No Phase 6 code before that.
-2. The owner looks at some of the 20 charts and fills in `reports/phase4_manual_check.csv`. The ten charts of Phase 3
-   are still open too, `reports/phase3_manual_check.csv`.
+1. Phase 5B, the answers to two outside reviews, and then Phase 6, the simple rule. Both are approved by the owner. They
+   are committed locally and not pushed.
+
+## Who looked at the charts
+
+An AI planning chat looked at all 10 charts of Phase 3 and all 20 charts of Phase 4 and found no wrong label. That is
+not a check by a person. The `my_` columns of both check files stay empty.
 
 ## Rules and their version
 
@@ -115,7 +119,7 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 
 - pattern: 7.1% of 2,701 main jumps. Heavy activity: no clear difference. Stops: 16, too few to judge
 - path: 3,497 found, 25 could not be bought, 16 had a corporate action, 12 a price break, 18 had no match
-- fake jumps -0.0 points. Second program: 20,651 windows, 0 differences. No version or sensitivity run changes the
+- fake jumps -0.0 points. Second implementation: 20,651 windows, 0 differences. No version or sensitivity run changes the
   direction
 - enough cases for a crash model. For a trapped model only just: exactly 100 in train, and 100 are needed
 - **never say** that jumps cause crashes, that trapped means a loss, or that we predict
@@ -126,7 +130,7 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 |---|---|
 | features | 20 for each of 3,497 jumps. 12 in the crash set, 5 in the trapped set |
 | leak checks | 0 changed values: cut, nonsense, later split, and the raw files cut on 20 days |
-| second program, and a reviewer's own code | 0 differences |
+| second implementation, and a reviewer's own code | 0 differences |
 | alarm, train only, line 0.75 | did not ring. Highest: `raw_price`, 0.66. **Not a ranking** |
 | missing | 28 jumps miss at least one feature |
 | near-copies | `days_since_high` and `fall_from_high`. No set holds both |
@@ -142,7 +146,7 @@ features almost give away the day.
 | train and tune jumps | 3,497 (2,414 and 1,083) from 1,241 stocks, in 107 months |
 | test jumps, sealed | 1,988. Only counts per year may be shown |
 | with rules `1.0.0`, and `1.1.0-rc1` | 5,025 jumps from 1,394 stocks, and 3,634 from 1,256 |
-| second program | 3,868 against 3,868 jumps with the dropped ones, 0 differences |
+| second implementation | 3,868 against 3,868 jumps with the dropped ones, 0 differences |
 | cut the data after 360 days | 0 answers changed |
 | main, cheap and early jumps, for trapped results | 2,751, 139 and 607 |
 | heavy activity at 3 times | 43.3% |

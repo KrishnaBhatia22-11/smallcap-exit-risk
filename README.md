@@ -1,5 +1,8 @@
 # Pump-and-Dump Risk Radar: A Machine Learning System for Estimating Crash and Exit Risk After Sharp Price Rises in Small Indian Stocks
 
+**This measures the risk for a buyer after a sharp price rise. It is not a scam detector, and it does not show that
+anybody manipulated a stock.**
+
 The repo keeps its short name, `smallcap-exit-risk`.
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
@@ -46,30 +49,51 @@ small. The full rule is in `docs/definitions.md`.
 busy rise that ends in a crash or in days on which holders could not sell. That is a description of
 prices. It never says that anybody manipulated a stock.
 
-## What is built and what is planned
+## Status
 
-`docs/problem_statement.md` describes the finished project. Today the groundwork, the list of jumps, the
-outcome study of 2012 to 2021 and the features of each jump exist.
-
-**Built**
+`docs/problem_statement.md` describes the finished project. This is what exists today.
 
 | part | state |
 |---|---|
-| Download at a fixed version, with checksums | built |
-| Clean dataset, 2012 to 2026 | built. It matches its source. A script also compared it with NSE's files and Yahoo Finance, see `reports/price_audit.md` |
-| Rules for jumps, price limits, crashes, trapped holders, the comparison group and the pump-and-dump-like pattern | written, tested and locked as version `1.1.0`. Since then they have been run on jumps of 2012 to 2021 only |
-| What happened after the jumps, 2012 to 2021 | calculated and checked with a second program. See `reports/phase4_outcomes.md` |
-| List of jumps, 2012 to 2021 | built and checked: 3,497 jumps from 1,241 stocks. See `reports/phase3_jumps.md` |
-| 20 facts about each jump that were known on its day | built and checked for leaks. Not yet tested as warning signs. See `reports/phase5_features.md` |
-| Test period, from 2022 | sealed. Only the number of jumps and stocks per year is known |
+| Download at a fixed version, with checksums | done |
+| Clean dataset, 2012 to 2026 | done. It matches its source. A script also compared it with NSE's files and Yahoo Finance, see `reports/price_audit.md` |
+| Rules for jumps, crashes, trapped holders and similar stocks | done, locked as version `1.1.0` |
+| List of jumps, 2012 to 2021 | done: 3,497 jumps from 1,241 stocks, see `reports/phase3_jumps.md` |
+| What happened after the jumps, 2012 to 2021 | done, see `reports/phase4_outcomes.md` |
+| 20 facts about each jump that were known on its day | done and checked for leaks, see `reports/phase5_features.md`. Not yet tested as warning signs |
+| A simple rule that a person can use | next |
+| Machine learning models that must beat the simple rule | planned |
+| Final test on 2022 and later | planned. These years are **sealed**: only the number of jumps and stocks per year is known |
+| Stocks named in SEBI orders, and a web application | planned |
 
-**Planned, not built**
+Phases 2 to 5 each have a **second implementation** that must give the same numbers. The same AI wrote both, so they can
+share a misunderstanding. It catches slips, and it is not an independent check.
 
-| part | state |
-|---|---|
-| Machine learning models, tested on later data against a simple rule | planned |
-| Check on stocks named in SEBI orders | planned |
-| Web application | planned |
+## How it works
+
+```mermaid
+flowchart LR
+    A[Public NSE data, 2012 to 2026] --> B[Clean dataset]
+    B --> C[Jumps and similar stocks]
+    C --> D[Outcomes: crash, trapped]
+    C --> E[20 facts known on the jump day]
+    D --> F[Simple rule, next]
+    E --> F
+    F --> G[Models, planned]
+    G --> H[Final test on 2022 and later, sealed]
+    H --> I[Web application, planned]
+```
+
+## How I used AI
+
+I worked with Claude as a planning partner and Claude Code to write most of the code. I chose the question, approved the
+rules before any outcome was seen, and decided what to publish. Every phase has tests, a second implementation and a
+written record of mistakes.
+
+Phases 0 and 1 are the exception for the second implementation: they have rules and tests, but no study results to work out twice. The
+mistakes are in `docs/run_log.md` and in the record of each phase, in `docs/phases/`.
+
+## How the rules changed
 
 **The rules were changed twice after a first count, and are now locked.** The first market line ran too low, so it
 found 5,025 jumps, and many of them had hardly beaten a typical small stock. The second version found 3,634, but 418

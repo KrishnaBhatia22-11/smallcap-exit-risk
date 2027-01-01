@@ -21,7 +21,7 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 2 | Clean data | done, with phase 2b that finished the rules |
 | V1 | 3 | Jumps | done. The rules are locked as version 1.1.0 |
 | V1 | 4 | Outcomes | done and published |
-| V1 | 5 | Features | done, not yet published |
+| V1 | 5 | Features | done and published |
 | V1 | 6 | Simple rule | planned, next, needs approval |
 | V1 | 7 | Models | planned |
 | V1 | 8 | Final test | planned |
@@ -94,7 +94,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 **Steps**
 
 1. Find the jumps and similar stocks that did not jump
-2. Find them again with a second program
+2. Find them again with a second implementation
 3. Cut off the future and see that nothing changes
 4. Seal the test period from 2022
 
@@ -113,7 +113,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 1. Run the locked outcome rules on train and tune only
 2. Compare with the similar stocks
 3. Show every result that rule 26 asks for, and leave out whole months to see how much the rates move
-4. Check the outcomes with a second program
+4. Check the outcomes with a second implementation
 
 - **Pass mark.** Both programs agree, every jump is counted in a rate or in a reason for leaving it out, and the
   test period is still sealed.

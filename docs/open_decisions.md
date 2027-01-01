@@ -494,12 +494,16 @@ and it must come **before** the first outcome is seen.
 
 ### 49. Publish Phase 5 on GitHub?
 
+**Answered 2027-01-01:** yes.
+
 - **Question.** The commits of Phase 5 are local. They show no new result about crashes, apart from the alarm table: how
   well each single feature separates crashes in train.
 - **Recommendation.** Yes, after reading the report. The alarm table already says that it is no ranking.
 - **Alternative.** Push together with Phase 6.
 
 ### 50. Add a feature for the size of the daily moves?
+
+**Answered 2027-01-01:** no. The features stay as they are.
 
 - **Question.** The two swings measure how uneven the daily moves are. A stock that rises 5% every day looks calm. A feature
   such as "average size of a daily move" would see it.
@@ -508,6 +512,8 @@ and it must come **before** the first outcome is seen.
 - **Alternative.** Add it now, before any model, as version 2 of the plan, with the reason written down.
 
 ### 51. May Phase 6, the simple rule, start?
+
+**Answered 2027-01-01:** yes, with a plan first.
 
 - **Question.** Phase 6 writes one or two rules that a person can use without a computer. Their numbers are chosen on
   train, and checked once on tune. A model must beat them later.

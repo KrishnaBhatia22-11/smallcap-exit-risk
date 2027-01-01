@@ -13,7 +13,7 @@ All tests use tiny made-up tables. They need no internet and no downloaded data.
 | `test_after_first_run.py` | the questions added after the first run |
 | `test_jump_command.py` | the whole `jumps` command and its report, with every warning sign |
 | `test_features.py` | every feature on tables worked out by hand, and the function for one new jump |
-| `test_feature_checks.py` | the guard, the labels, the leak checks, the second program and the alarm |
+| `test_feature_checks.py` | the guard, the labels, the leak checks, the second implementation and the alarm |
 | `test_feature_raw.py` | rebuilds everything from a cut download, and finds a planted look-ahead |
 | `test_feature_command.py` | the `features` command, its gate and its report |
 | `test_outcome_rules.py` | entry, crash, trapped, exit gap, exclusions, rates |
