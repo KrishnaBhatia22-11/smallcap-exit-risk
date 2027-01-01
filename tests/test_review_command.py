@@ -193,3 +193,17 @@ def test_nothing_after_2021_changes_a_check(
     for name in found:
         if name != "proof":
             assert found[name] == ran[1][name], name
+
+
+def test_what_the_new_measures_add(ran: tuple[int, dict[str, Any]]) -> None:
+    """Lost and trapped plus lost and not trapped is all. The same for the score and crashes."""
+    found = ran[1]
+    stuck = {(s["line"], s["until_sale"]): s["together"]["all_bad"] for s in found["stuck"]}
+    for line in found["stuck_apart"]:
+        both = line["jumps_trapped_too"] + line["only"]["together"]["all_bad"]
+        assert both == line["jumps"] == stuck[line["line"], False]
+        assert 0 <= line["matches_trapped_too"] <= line["matches"]
+    scores = {(s["line"], s["highest"]): s["together"]["all_bad"] for s in found["scores"]}
+    for line in found["scores_apart"]:
+        assert line["jumps_crashed_too"] + line["only"]["together"]["all_bad"] == line["jumps"]
+        assert line["jumps"] == scores[line["line"], False]

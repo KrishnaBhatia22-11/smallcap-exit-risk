@@ -34,14 +34,14 @@ Companies (on main board with market cap less than 500 crores) with effect from 
 
 ## GSM: Graded Surveillance Measure
 
-For stocks with a price that does not fit their finances.
+For stocks with a price that does not fit their finances (purpose as told in 34262, read).
 
 | from | what | source | how sure |
 |---|---|---|---|
 | 23 February 2017 | introduced with six stages. Stage I: trade-to-trade and a limit of 5% or lower. Later stages: a deposit of 100% to 200% for buyers, trading once a week, then once a month. It starts one week after the first list | [NSE/SURV/34262](https://archives.nseindia.com/content/circulars/SURV34262.pdf) | read. Date of the first list [X] |
 | 20 July and 17 August 2018 | changes | NSE/SURV/38389 and 38638, named in [NSE/SURV/64066](https://archives.nseindia.com/content/circulars/SURV64066.pdf) | dates read, content [X] |
-| 29 November 2019 | four stages instead of six | NSE/SURV/42790 | date read. "Six to four" is an excerpt from NSE's GSM questions page |
-| 17 November 2023 | change | NSE/SURV/59425 | date read, content [X] |
+| 29 November 2019 | four stages instead of six | NSE/SURV/42790, named in NSE/SURV/64066. No direct link opened | date read. "Six to four" is an excerpt from NSE's GSM questions page |
+| 17 November 2023 | change | NSE/SURV/59425, named in NSE/SURV/64066 | date read, content [X] |
 | 23 September 2024 | now also for state-owned companies, as for ASM and ESM | [NSE/SURV/64066](https://archives.nseindia.com/content/circulars/SURV64066.pdf) | read |
 
 Today: stage I is a 100% margin and a limit of 5% or lower; II adds trade-to-trade and a deposit; III trading once a week; IV no
@@ -49,17 +49,17 @@ price rise allowed ([NSE collection of April 2026](https://archives.nseindia.com
 
 ## ASM: Additional Surveillance Measure
 
-For stocks that moved a lot, or where a few clients do much of the trading.
+For stocks that moved a lot, or where a few clients do much of the trading (tests in 43281 and 45111, read).
 
 | from | what | source | how sure |
 |---|---|---|---|
 | 26 March 2018 | introduced | NSE/SURV/37253 and 37262, in [NSE's ASM questions page](https://nsearchives.nseindia.com/web/sites/default/files/inline-files/FAQs%20-%20Additional%20Surveillance%20Measure%20(ASM)_1.pdf) | excerpt |
-| 27 October 2018 | long-term and short-term form | [NSE/SURV/39265](https://archives.nseindia.com/content/circulars/SURV39265.pdf) | date read elsewhere. The document is a picture we could not read |
+| 27 October 2018 | change, content [X]. Probably the short-term form | [NSE/SURV/39265](https://archives.nseindia.com/content/circulars/SURV39265.pdf) | date read elsewhere. The document is a picture we could not read |
 | 20 January and 23 July 2020 | new entry tests, among them rises of more than 100% in 60 trading days | [43281](https://archives.nseindia.com/content/circulars/SURV43281.pdf) and [45111](https://archives.nseindia.com/content/circulars/SURV45111.pdf) | read |
-| 4 December 2020, 4 June 2021 | changes | 46557 and 48506 | dates read, content [X] |
+| 4 December 2020, 4 June 2021 | changes | 46557 and 48506, in the collection of April 2024. No direct link opened | dates read, content [X] |
 | 22 April 2022 | the long-term tests that were still in force in 2024 | 52090, in the collection of April 2024 | read, in the collection |
 | 28 April 2022 | the short-term form also covers stocks with derivatives | 52144, same collection | read, in the collection |
-| 9 August 2024 | the long-term form also covers stocks with derivatives | 63362, in the collection of April 2026 | read, in the collection |
+| 9 August 2024 | the long-term form also covers stocks with derivatives | 63362, in the collection of April 2026 | date of the decision read. First day [X] |
 
 Long-term stages: I a 100% margin; II the price limit goes one step down; III one more step down; IV trade-to-trade settlement and a
 5% limit. Short-term: a margin of 50%, then 100%, and no change of the limit (collection of April 2024, read).
@@ -67,7 +67,7 @@ Long-term stages: I a 100% margin; II the price limit goes one step down; III on
 ## ESM: Enhanced Surveillance Measure
 
 For small companies that moved a lot. It looks at the same kind of rise as we do: for example a close-to-close change of more
-than 50% in three months, together with a second test against other small companies.
+than 50% in three months, together with a second test against other small companies (56948, read).
 
 | from | what | source | how sure |
 |---|---|---|---|
@@ -78,15 +78,15 @@ than 50% in three months, together with a second test against other small compan
 | 4 October 2024 | now also the SME segment, which we do not study | 64400, same collection | date of the decision read. First day [X] |
 | 28 July 2025 | new entry tests. What happens in each stage stays the same | 69315, same collection | read, in the collection |
 
-A stock stays in ESM for at least 90 calendar days. That covers almost all of our window of 60 trading days.
+A stock stays in ESM for at least 90 calendar days (56948, read). That covers almost all of our window of 60 trading days.
 
 ## Which changes lie where
 
 | part of our data | changes |
 |---|---|
-| train, 2012 to 2019 | call auctions 2013, trade-to-trade circular 2016, GSM 2017, ASM 2018, GSM with four stages 2019 |
-| tune, 2020 and 2021 | new ASM tests in January, July and December 2020 and June 2021 |
-| **sealed, 2022 on** | **ASM 2022, ESM 2023 and 2024 and 2025, GSM 2023, state-owned companies 2024** |
+| train, 2012 to 2019 | limits for new listings 2012, call auctions 2013, trade-to-trade circular 2016, GSM 2017 with changes in 2018, ASM 2018, GSM with four stages 2019 |
+| tune, 2020 and 2021 | new ASM tests in January and July 2020. ASM changes in December 2020 and June 2021, content [X] |
+| **sealed, 2022 on** | **ASM 2022 and 2024, ESM 2023 and 2024 and 2025, GSM 2023, state-owned companies 2024** |
 
 ## What this could do to a rule or a model
 

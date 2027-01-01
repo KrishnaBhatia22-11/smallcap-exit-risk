@@ -36,6 +36,7 @@ from exitrisk.outcomes.build import (
     run_study,
 )
 from exitrisk.outcomes.jump import JumpOutcome
+from exitrisk.outcomes.path import StockPath
 from exitrisk.proofs.cases import pick_cases, write_cases
 from exitrisk.proofs.outcome_agreement import match_keys
 from exitrisk.proofs.second_outcomes import follow, read
@@ -102,6 +103,12 @@ def remains(new: dict[str, Any], old: dict[str, Any]) -> str:
     third = 1 / 3 - SMALLEST
     words = "most of it" if share >= 2 * third else "part of it" if share >= third else "little"
     return f"{words} remains ({share:.0%})"
+
+
+def stuck_loss(item: JumpOutcome, path: StockPath, *, until_sale: bool) -> float:
+    """The worst loss while stuck in the window of a holder, which starts after the entry day."""
+    assert item.entry_day is not None and item.window_end is not None
+    return worst_stuck_loss(path, item.entry_day + 1, item.window_end, until_sale=until_sale)
 
 
 class Checks:
@@ -183,11 +190,8 @@ class Checks:
         """Lost at least this share during one run of blocked days."""
 
         def value(side: str, place: int, item: JumpOutcome) -> One:
-            assert item.entry_day is not None and item.window_end is not None
             path = self.data.market.paths[self.stock(side, place)]
-            loss = worst_stuck_loss(
-                path, item.entry_day + 1, item.window_end, until_sale=until_sale
-            )
+            loss = stuck_loss(item, path, until_sale=until_sale)
             return float(loss <= -line + SMALLEST)
 
         return value
@@ -261,6 +265,40 @@ def level_counts(checks: Checks, series: str | None) -> list[dict[str, Any]]:
     return rows
 
 
+def without(value: Window, other: Value) -> Window:
+    """True if `value` holds and the old answer does not."""
+
+    def both(side: str, place: int, item: JumpOutcome) -> One:
+        own, old = value(side, place, item), other(item)
+        return own if own is None or old is None else float(own > 0 and not old)
+
+    return both
+
+
+def apart(checks: Checks, value: Window, outcome: Value, too: str) -> dict[str, Any]:
+    """How many cases of a new measure are also cases of the old one, and the rest alone."""
+    whole = checks.sides(value, outcome)
+    rest = checks.sides(without(value, outcome), outcome)
+
+    def count(values: Sequence[One]) -> int:
+        return int(sum(one or 0.0 for one in values))
+
+    jumps = count(whole.own)
+    # Each match once, and not once for every jump that it belongs to.
+    places = range(len(checks.study.matches.outcomes))
+    every = checks.study.matches.outcomes
+    used = [place for place in places if outcome(every[place]) is not None]
+    matches = [value("match", place, every[place]) for place in used]
+    alone = [without(value, outcome)("match", place, every[place]) for place in used]
+    return {
+        "jumps": jumps,
+        f"jumps_{too}": jumps - count(rest.own),
+        "matches": count(matches),
+        f"matches_{too}": count(matches) - count(alone),
+        "only": checks.judged(rest),
+    }
+
+
 def all_checks(checks: Checks) -> dict[str, Any]:
     """Every number of the report."""
     settings, view = checks.settings, checks.view
@@ -304,6 +342,14 @@ def all_checks(checks: Checks) -> dict[str, Any]:
         "scores": [
             {"line": line, "highest": highest, **table(checks.scored(line, highest), CRASH)}
             for highest in (False, True)
+            for line in settings.score_lines
+        ],
+        "stuck_apart": [
+            {"line": line, **apart(checks, checks.stuck(line, False), TRAPPED, "trapped_too")}
+            for line in (*settings.stuck_lines, *settings.fairer_lines)
+        ],
+        "scores_apart": [
+            {"line": line, **apart(checks, checks.scored(line, False), CRASH, "crashed_too")}
             for line in settings.score_lines
         ],
         "no_swing": missing,
@@ -392,6 +438,32 @@ def compare_again(checks: Checks, folder: Path, found: dict[str, Any]) -> dict[s
     for line in found["scores"]:
         name, edge = "highest_score" if line["highest"] else "score", line["line"]
         pairs.append((line, rate(crash_value, lambda k, n=name, e=edge: scored(k, n, e))))  # type: ignore[misc]
+    for line in found["stuck_apart"]:
+        pairs.append(
+            (
+                line["only"],
+                rate(
+                    main_value,
+                    lambda k, e=line["line"]: (  # type: ignore[misc]
+                        answers[k]["stuck"] <= -e + SMALLEST and not known[k]["trapped"]
+                    ),
+                ),
+            )
+        )
+    for line in found["scores_apart"]:
+        pairs.append(
+            (
+                line["only"],
+                rate(
+                    crash_value,
+                    lambda k, e=line["line"]: (  # type: ignore[misc]
+                        None
+                        if (score := scored(k, "score", e)) is None
+                        else float(score > 0 and not known[k]["crashed"])
+                    ),
+                ),
+            )
+        )
     jumps_out = {key for key in keys if key in answers and answers[key]["covid"]}
     for name, inside, bad in (
         ("crash", crash_value, "crashed"),
@@ -475,6 +547,13 @@ def periods(found: dict[str, Any]) -> str:
     )
 
 
+def narrow_share(f: dict[str, Any]) -> float:
+    """Trapped jumps that were first locked at 2% or 5%."""
+    row = f["levels"][0]
+    known = sum(row[name] for name in ("2%", "5%", "10%", "20%"))
+    return float((row["2%"] + row["5%"]) / known) if known else 0.0
+
+
 def old_and_new(f: dict[str, Any], few: int) -> str:
     """The table for a hurried reader: the old result next to each new one."""
     crash, trapped = f["main"]["crash"]["together"], f["main"]["trapped"]["together"]
@@ -502,7 +581,7 @@ def old_and_new(f: dict[str, Any], few: int) -> str:
                     f"lost {line:.0%} or more while stuck",
                     trapped,
                     stuck[line, False],
-                    f"another measure: {stuck[line, False]['verdict']}",
+                    f"{remains(stuck[line, False]['together'], trapped)}, *",
                 )
                 for line in (0.10, 0.20)
             ),
@@ -604,7 +683,8 @@ def build_report(f: dict[str, Any], config: DataConfig) -> str:
         "## 1. Old result next to new",
         old_and_new(f, few),
         '"Another measure" means that the two numbers count different things, so one cannot be '
-        "divided by the other.",
+        "divided by the other. The same is true for the two lines with a *. There the plan had "
+        "promised this number, so it stands here, but it compares two different things.",
         "## 2. Gate",
         f"Gate: **{'PASSED' if passed else 'NOT PASSED'}**. It is about correctness, not about "
         "which answer came out.",
@@ -615,6 +695,11 @@ def build_report(f: dict[str, Any], config: DataConfig) -> str:
         rows_table(f["levels"]),
         "Trapped only at a narrow limit (2% or 5%) and only at a wide one (10% or 20%):",
         line_table([("narrow", f["narrow"]["together"]), ("wide", f["wide"]["together"])], few),
+        f"**{narrow_share(f):.0%} of the trapped jumps were first locked at a limit of 2% or "
+        "5%.** So "
+        "this result is about narrow limits. We cannot tell whether these stocks fall more, or "
+        "only "
+        "have narrower limits, because the true limits are not in our data.",
         "### Jump and match both in series EQ",
         line_table(
             [
@@ -646,7 +731,28 @@ def build_report(f: dict[str, Any], config: DataConfig) -> str:
         )
         + ". The lines 9% and 18% are there because two days at a 5% limit give -9.75% and two at "
         "10% give -19%.",
-        "## 4. B. A fair crash measure for wild stocks",
+        "**How much of this is new?** *These tables were added after a reviewer asked.* At a "
+        "limit of 5% "
+        "a loss of 10% needs three locked days, and that is how trapped is defined:",
+        rows_table(
+            [
+                {
+                    "lost while stuck": f"{s['line']:.0%} or more",
+                    "jumps": s["jumps"],
+                    "of these also trapped": s["jumps_trapped_too"],
+                    "matches": s["matches"],
+                    "of these also trapped ": s["matches_trapped_too"],
+                    "difference without the trapped ones, points": points(
+                        s["only"]["together"]["difference"]
+                    ),
+                    "95% range": span(s["only"]["together"]["difference_range"], signed=True),
+                }
+                for s in f["stuck_apart"]
+            ]
+        ),
+        "So the lines of 10% and 20% are **no independent support** for the trapped result: they "
+        "count almost the same cases.",
+        "## 4. B. A fall that is large for this stock",
         "The largest fall, divided by what is usual for the stock in that many days. Usual means "
         'its swings *before* the rise. "On any day" takes the largest score of all days and not '
         "the one on the day of the lowest close.",
@@ -666,6 +772,24 @@ def build_report(f: dict[str, Any], config: DataConfig) -> str:
         )
         + f". Left out without a known swing: {f['no_swing']['jumps']:,} jumps and "
         f"{f['no_swing']['matches']:,} matches.",
+        "**A large fall for the stock is not always a crash.** *Added after a reviewer asked.*",
+        rows_table(
+            [
+                {
+                    "score": f"{s['line']:g} or more",
+                    "jumps": s["jumps"],
+                    "of these fell by 40%": s["jumps_crashed_too"],
+                    "difference without these crashes, points": points(
+                        s["only"]["together"]["difference"]
+                    ),
+                    "95% range": span(s["only"]["together"]["difference_range"], signed=True),
+                }
+                for s in f["scores_apart"]
+            ]
+        ),
+        "So the extra crashes are not only the wildness that these stocks had *before* the "
+        "rise. It "
+        "does not say why they fall.",
         "## 5. C. Ranges that draw quarters and stocks",
         rows_table(
             [
@@ -678,6 +802,8 @@ def build_report(f: dict[str, Any], config: DataConfig) -> str:
                 for name, old in (("crash", crash), ("trapped", trapped))
             ]
         ),
+        "Such ranges are known to be a little too wide rather than too narrow. The same stock as a "
+        "match of many jumps is still not covered.",
         "## 6. D. Without Covid windows",
         f"{covid['left_out']:,} jumps of the main rates have a window that touches February to "
         "April 2020.",

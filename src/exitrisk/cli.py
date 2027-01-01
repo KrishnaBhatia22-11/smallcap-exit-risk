@@ -70,6 +70,9 @@ def rule(
         list[str] | None,
         typer.Option(help="Score one new jump, for example --fact raw_price=12.5. Repeat it."),
     ] = None,
+    open_tune: Annotated[
+        bool, typer.Option("--open-tune", help="The one look at tune. Only after the freeze.")
+    ] = False,
 ) -> None:
     """Judge the simple rules of Phase 6, or score one new jump with the frozen rule."""
     # Loaded only here, for the same reason.
@@ -78,7 +81,7 @@ def rule(
     if fact:
         print_score(fact)
     else:
-        run_rule(data_dir)
+        run_rule(data_dir, open_tune)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 """The `rule` command: learn, compare and freeze a simple rule, and look at tune once.
 
-The first run uses train only and writes the frozen rule. Once that file is in Git, the next run may
-open tune. The plan is in docs/rule_plan_phase6.md.
+A normal run uses train only and writes the frozen rule. Tune is opened only with `--open-tune`, and
+only if the frozen rule is in Git and tagged. Later runs show the numbers of that one look. The plan
+is in docs/rule_plan_phase6.md.
 """
 
 import json
@@ -13,7 +14,7 @@ from typing import Any
 import polars as pl
 import typer
 
-from exitrisk.checks.provenance import committed_version, first_run
+from exitrisk.checks.provenance import committed_version, first_run, git
 from exitrisk.config import load_definitions
 from exitrisk.ingest.download import DataConfig, RuleSettings, load_data_config
 from exitrisk.jumps.build import test_start
@@ -34,18 +35,20 @@ from exitrisk.reporting.rule_study import (
     VERSION,
     Compare,
     Setup,
+    begin_look,
     check_frozen,
     compare_ranges,
     compare_train,
     compare_tune,
+    end_look,
     frozen_commit,
     frozen_text,
     group_lines,
     in_words,
     load_jumps,
-    look_once,
     make_setup,
     read_facts,
+    same_alone,
     score_one,
     study_train,
     study_tune,
@@ -94,12 +97,21 @@ def gate_lines(f: dict[str, Any], settings: RuleSettings) -> list[tuple[bool, st
             "the ranges of the second implementation, with other draws, differ by at most "
             f"{max(gap or 0.0 for gap in gaps) * 100:.1f} points",
         ),
-        (proof["twice_same"], "working everything out twice gives the same numbers"),
-        (proof["counts_same"], "the jumps and endings are those of Phases 4 and 5"),
+        (proof["twice_same"], "every score, cut point and choice comes out the same twice"),
         (
-            proof["last_date"] < proof["sealed_from"],
-            f"the last jump is from {proof['last_date']}, and the calendar ends before "
-            f"{proof['sealed_from']}, where the sealed part starts",
+            proof["alone_same"],
+            "each opened jump, scored alone from its facts, gets the same group as in the list",
+        ),
+        (
+            proof["counts_same"],
+            "the files of features and labels are those checked in Phase 5, with the jumps and "
+            "endings of Phase 4",
+        ),
+        (proof["rules_same"], "the locked rules equal the tag `definitions-v1.1.0`"),
+        (
+            max(proof["last_jump"], proof["calendar_end"]) < proof["sealed_from"],
+            f"the last jump that was opened is from {proof['last_jump']}. The calendar ends on "
+            f"{proof['calendar_end']}, and the sealed part starts on {proof['sealed_from']}",
         ),
     ]
     if f["tune"] is not None:
@@ -187,7 +199,7 @@ def train_part(f: dict[str, Any], settings: RuleSettings) -> list[str]:
     )
     without = [
         {
-            "without": line["year"],
+            "without": str(line["year"]),
             **{name: pct(line["scores"][name]) for name in CANDIDATES},
             "chosen": line["chosen"],
         }
@@ -209,9 +221,11 @@ def train_part(f: dict[str, Any], settings: RuleSettings) -> list[str]:
     return [
         "## 3. The candidates on train",
         "Learned on all earlier years, tested on the next one, 2015 to 2019. Luck finds 20%.",
+        FLATTERING,
         score_table(train["candidates"], chosen),
         f"Chosen: **{RULE_NAMES[chosen]}**, the simplest one within "
-        f"{settings.within * 100:.0f} points of the best. {works}.",
+        f"{settings.within * 100:.0f} points of the best. {works}, **but on years whose link "
+        "between facts and crashes we had seen**.",
         "### Groups of risk, on the test years",
         group_table([(RULE_NAMES[chosen], best)]),
         "### Year by year",
@@ -232,11 +246,28 @@ def tune_part(f: dict[str, Any], settings: RuleSettings) -> list[str]:
     chosen, look = f["train"]["chosen"], f["proof"]["look"]
     rows = [(label, tune[key]["candidates"][chosen]) for key, label in TUNE_LABELS.items()]
     words = "It held up" if tune["held_up"] else "It did not hold up"
+    luck = f["proof"]["shuffles"][chosen]
+    above = all(
+        (ends := tune[key]["candidates"][chosen]["range"]) is not None
+        and ends[0] > settings.top_share
+        for key in TUNE_LABELS
+    )
+    clear = (
+        "The whole range lies above 20%, with and without Covid windows."
+        if above
+        else "**The range reaches down to 20% or below, so tune alone does not show that the "
+        "rule is better than luck.**"
+    )
+    after = (
+        "Nothing was changed afterwards."
+        if look["same_numbers"]
+        else "**Today's run gave other numbers. These are the ones of the one look.**"
+    )
     few = f" There are fewer than {settings.few} crashes, too few to judge." if tune["few"] else ""
     return [
         title,
         f"Opened on {look['looked_utc']} with commit `{look['commit'][:7]}`, after {VERSION} was "
-        "committed. Nothing was changed afterwards. Tune has 7 quarters, so the ranges are rough. "
+        f"committed and tagged. {after} Tune has 7 quarters, so the ranges are rough. "
         "The rules that were not chosen are here for information only.",
         *(
             part
@@ -247,9 +278,21 @@ def tune_part(f: dict[str, Any], settings: RuleSettings) -> list[str]:
         group_table(rows),
         f"**{words}**: the plan asks for a main score above 20% and a higher crash rate in the "
         f"high group than in the low one, with and without Covid windows.{few}",
+        f"**These words are easy to earn.** On the years 2015 to 2019, {luck['held_up']:,} of "
+        f"{luck['tries']:,} shuffles of the endings would have held up too, by pure luck. So "
+        "look at "
+        f"the range. {clear}",
     ]
 
 
+FLATTERING = (
+    "**These scores are flattering.** The facts were chosen after we had seen how price, rise and "
+    "swings go with crashes in these same years. Tune is not new either. Only the years from "
+    "2022 on "
+    "are a real test. The ranges draw whole quarters only and keep the learned rule as it is, "
+    "so they "
+    "are a little too narrow."
+)
 TUNE_LABELS = {"all": "All of tune", "without_covid": "Without Covid windows"}
 
 
@@ -276,7 +319,12 @@ def trapped_part(f: dict[str, Any]) -> list[str]:
     )
     return [
         "## 5. The rough card for being trapped",
-        "**Warning: it rests on about 100 trapped cases in train.**",
+        "**Warning: it rests on few cases:** "
+        f"{f['train']['trapped_learned_from'][1]} trapped among "
+        f"{f['train']['trapped_learned_from'][0]:,} "
+        "learning jumps, and for the first test year only "
+        f"{f['train']['trapped_first_year'][1]} among "
+        f"{f['train']['trapped_first_year'][0]}.",
         rule_text(from_dict(f["train"]["learned_trapped"])),
         table,
         group_table(rows),
@@ -295,10 +343,14 @@ def proof_part(f: dict[str, Any], settings: RuleSettings) -> list[str]:
                     "rule": RULE_NAMES[name],
                     "average": pct(line["average"]),
                     "shuffles as good as the real endings": f"{line['as_good']} of {line['tries']}",
+                    'shuffles that would have "held up"': f"{line['held_up']} of {line['tries']}",
                 }
                 for name, line in proof["shuffles"].items()
             ]
         ),
+        "An average above 20% is no error: a shuffle inside a quarter keeps the differences "
+        "between "
+        "quarters, and a rule can pick these up.",
         "### The ranges again, with other draws",
         rows_table(
             [
@@ -394,8 +446,15 @@ def print_score(words: Sequence[str]) -> None:
         typer.echo(line)
 
 
-def run_rule(data_dir: Path) -> None:
-    """Judge on train, freeze the rule, and open tune only if the frozen rule is in Git."""
+def rules_unchanged(version: str) -> bool:
+    """The rule numbers equal those of the locked tag."""
+    return not git(
+        "diff", "--name-only", f"definitions-v{version}", "--", "config/definitions.yaml"
+    )
+
+
+def run_rule(data_dir: Path, open_tune: bool = False) -> None:
+    """Judge on train and freeze the rule. Open tune only if asked, or if it was opened before."""
     commit, plan = committed_version(), plan_commit(PLAN)
     config, rules = load_data_config(CONFIG_PATH), load_definitions()
     first = first_run(FIRST_RUN, commit, rules.version)
@@ -410,19 +469,21 @@ def run_rule(data_dir: Path) -> None:
     look = tune = frozen = None
     check = Compare()
     compare_train(crash, trapped, train, setup, check)
-    if FROZEN.exists():
+    if not FROZEN.exists():
+        FROZEN.write_text(text, encoding="utf-8", newline="\n")
+        typer.echo(f"wrote {FROZEN.as_posix()}. Commit and tag it. Then --open-tune may open tune")
+    check_frozen(FROZEN, text)
+    if open_tune or LOOK.exists():
         frozen = frozen_commit(FROZEN)
-        check_frozen(FROZEN, text)
+        record = begin_look(LOOK, commit, frozen)
         data["tune"] = _open(folder, "tune", setup)
         ours = (data["tune"]["crash"], data["tune"]["trapped"])
         tune = study_tune(*ours, train, FROZEN, setup)
-        look = look_once(LOOK, tune, commit, frozen)
         again = study_tune(*ours, train, FROZEN, setup)
         twice = twice and json.dumps(again) == json.dumps(tune)
         compare_tune(data, tune, setup, check)
-    else:
-        FROZEN.write_text(text, encoding="utf-8", newline="\n")
-        typer.echo(f"wrote {FROZEN.as_posix()}. Commit it, and run again to open tune once")
+        look = end_look(LOOK, record, tune)
+        tune = look.pop("numbers")
     typer.echo(f"second implementation: {len(check.wrong)} differences in {check.compared:,}")
     walk, share = setup.walk(), settings.top_share
     shuffles = {
@@ -450,7 +511,14 @@ def run_rule(data_dir: Path) -> None:
             "shuffles": shuffles,
             "counts_same": counts_fit(data, OUTCOMES),
             "files": checksums(folder),
-            "last_date": str(max(last, max(setup.dates.values()))),
+            "rules_same": rules_unchanged(rules.version),
+            "alone_same": all(
+                same_alone(jumps, outcome, FROZEN)
+                for parts in data.values()
+                for outcome, jumps in parts.items()
+            ),
+            "last_jump": str(last),
+            "calendar_end": str(max(setup.dates.values())),
             "sealed_from": str(test_start(rules)),
         },
     }

@@ -16,6 +16,7 @@ from exitrisk.features.catalog import KEYS, NAMES
 from exitrisk.ingest.download import CONFIG_PATH, load_data_config
 from exitrisk.models.inputs import FEATURE_FILE, LABEL_FILE, write_checksums
 from exitrisk.models.rule import NEEDS, Jump
+from exitrisk.models.walk_forward import held_up
 from exitrisk.reporting import rule as command
 from exitrisk.reporting import rule_study
 from exitrisk.reporting.features import COPY
@@ -78,14 +79,16 @@ def write_data(folder: Path, seed: int = 1, other_tune: bool = False) -> None:
     (folder / "phase4_results.json").write_text(json.dumps({"model": counts}), encoding="utf-8")
 
 
-def run(folder: Path, frozen: dict[str, str] | None = None) -> tuple[int, str]:
-    """Run the command in this folder."""
+def run(folder: Path, frozen: dict[str, str] | None = None, look: bool = True) -> tuple[int, str]:
+    """Run the command in this folder. With `frozen` the saved rule counts as being in Git."""
     patch = pytest.MonkeyPatch()
     patch.setattr(command, "committed_version", lambda: "c" * 40)
     plan = {"commit": "d" * 40, "committed": "2020-01-01T00:00:00+05:30"}
     patch.setattr(command, "plan_commit", lambda _: plan)
     if frozen is not None:
-        patch.setattr(command, "frozen_commit", lambda _: frozen)
+        patch.setattr(command, "frozen_commit", lambda *_: frozen)
+        patch.setattr(rule_study, "git", lambda *_: "")
+    patch.setattr(command, "rules_unchanged", lambda _: True)
     settings = load_data_config(CONFIG_PATH)
     small = settings.outcomes.model_copy(update={"resamples": 200})
     quick = settings.rule.model_copy(
@@ -96,11 +99,26 @@ def run(folder: Path, frozen: dict[str, str] | None = None) -> tuple[int, str]:
     patch.setattr(command, "load_data_config", lambda _: changed)
     for name in ("FROZEN", "REPORT", "NUMBERS", "FIRST_RUN", "LOOK", "OUTCOMES"):
         patch.setattr(command, name, folder / getattr(command, name).name)
-    done = CliRunner().invoke(app, ["rule", "--data-dir", str(folder / "data")])
+    words = ["rule", "--data-dir", str(folder / "data")]
+    done = CliRunner().invoke(app, [*words, *(["--open-tune"] if look and frozen else [])])
     patch.undo()
     if done.exception is not None and not isinstance(done.exception, SystemExit):
         raise done.exception
     return done.exit_code, done.output
+
+
+def run_open(folder: Path) -> None:
+    """Ask for the look without pretending anything about Git."""
+    patch = pytest.MonkeyPatch()
+    patch.setattr(command, "committed_version", lambda: "c" * 40)
+    plan = {"commit": "d" * 40, "committed": "2020-01-01T00:00:00+05:30"}
+    patch.setattr(command, "plan_commit", lambda _: plan)
+    for name in ("FROZEN", "REPORT", "NUMBERS", "FIRST_RUN", "LOOK", "OUTCOMES"):
+        patch.setattr(command, name, folder / getattr(command, name).name)
+    try:
+        command.run_rule(folder / "data", open_tune=True)
+    finally:
+        patch.undo()
 
 
 def saved(folder: Path) -> dict[str, Any]:
@@ -115,6 +133,9 @@ def stages(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     write_data(folder)
     first = run(folder)
     before = saved(folder)
+    again = run(folder, FROZEN_COMMIT, look=False)
+    assert again[0] == 0
+    assert saved(folder)["tune"] is None
     report = (folder / "phase6_rule.md").read_text(encoding="utf-8")
     looked = (folder / "phase6_tune_look.json").exists()
     second = run(folder, FROZEN_COMMIT)
@@ -130,7 +151,7 @@ def test_the_first_run_never_opens_tune(stages: dict[str, Any]) -> None:
     assert stages["before"]["proof"]["look"] is None
     assert not stages["looked"]
     assert "Tune was not opened yet" in stages["report"]
-    assert "Commit it" in stages["first"][1]
+    assert "Commit and tag it" in stages["first"][1]
 
 
 def test_the_second_run_opens_it_and_passes(stages: dict[str, Any]) -> None:
@@ -161,7 +182,10 @@ def test_every_gate_line_can_fail(stages: dict[str, Any]) -> None:
         {"second_ranges": [{"name": "R1", "ours": None, "again": [0, 1], "gap": None}]},
         {"twice_same": False},
         {"counts_same": False},
-        {"last_date": "2022-01-01"},
+        {"last_jump": "2022-01-01"},
+        {"calendar_end": "2022-01-01"},
+        {"rules_same": False},
+        {"alone_same": False},
         {"look": {**look, "frozen": late}, "frozen": late},
         {"frozen": {**look["frozen"], "commit": "f" * 40}},
         {"look": {**look, "same_numbers": False}},
@@ -201,11 +225,24 @@ def test_a_frozen_rule_outside_git_stops_before_tune(
 ) -> None:
     write_data(tmp_path)
     run(tmp_path)
-    for answers in (["?? rule_v1.json"], ["", ""]):
-        said = iter(answers)
-        monkeypatch.setattr(rule_study, "git", lambda *_, said=said: next(said))
-        with pytest.raises(rule_study.FrozenRuleError):
-            run(tmp_path)
+    text = (tmp_path / "rule_v1.json").read_text(encoding="utf-8").strip()
+    good = {"status": "", "log": "a" * 40 + " 2020-01-02T00:00:00+05:30", "tag": "rule-v1"}
+    good["show"] = text
+
+    def say(answers: dict[str, str]) -> Any:  # noqa: ANN401
+        return lambda *words: answers[words[0]]
+
+    monkeypatch.setattr(rule_study, "git", say(good))
+    assert rule_study.frozen_commit(tmp_path / "rule_v1.json")["commit"] == "a" * 40
+    for part, answer, words in (
+        ("status", "?? rule_v1.json", "not committed"),
+        ("log", "", "not in Git"),
+        ("tag", "", "tag"),
+        ("show", "{}", "tag"),
+    ):
+        monkeypatch.setattr(rule_study, "git", say({**good, part: answer}))
+        with pytest.raises(rule_study.FrozenRuleError, match=words):
+            run_open(tmp_path)
     assert not (tmp_path / "phase6_tune_look.json").exists()
 
 
@@ -221,6 +258,62 @@ def test_other_tune_numbers_after_the_look_fail(stages: dict[str, Any], tmp_path
     assert saved(tmp_path)["train"] == stages["after"]["train"]
     look = json.loads((tmp_path / "phase6_tune_look.json").read_text(encoding="utf-8"))
     assert look["numbers"] == stages["after"]["tune"]
+    # The report goes on showing the numbers of the one look.
+    assert saved(tmp_path)["tune"] == stages["after"]["tune"]
+    text = (tmp_path / "phase6_rule.md").read_text(encoding="utf-8")
+    assert "Nothing was changed afterwards" not in text
+    assert "other numbers" in text
+
+
+def test_the_look_is_written_down_before_tune_is_loaded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_data(tmp_path)
+    run(tmp_path)
+    load = rule_study.load_jumps
+
+    def fail(folder: Path, outcome: str, period: str, setup: rule_study.Setup) -> list[Jump]:
+        if period == "tune":
+            raise OSError("the power went out")
+        return load(folder, outcome, period, setup)
+
+    monkeypatch.setattr(command, "load_jumps", fail)
+    with pytest.raises(OSError, match="power"):
+        run(tmp_path, FROZEN_COMMIT)
+    look = json.loads((tmp_path / "phase6_tune_look.json").read_text(encoding="utf-8"))
+    assert look["numbers"] is None
+    monkeypatch.undo()
+    assert run(tmp_path, FROZEN_COMMIT)[0] == 0
+    after = json.loads((tmp_path / "phase6_tune_look.json").read_text(encoding="utf-8"))
+    assert after["looked_utc"] == look["looked_utc"]
+    assert after["numbers"] is not None
+
+
+def test_a_deleted_record_of_the_look_is_noticed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rule_study, "git", lambda *_: "abc1234")
+    with pytest.raises(rule_study.FrozenRuleError, match="missing"):
+        rule_study.begin_look(tmp_path / "phase6_tune_look.json", "c" * 40, FROZEN_COMMIT)
+
+
+def test_a_jump_whose_day_does_not_fit_the_calendar_is_refused(tmp_path: Path) -> None:
+    write_data(tmp_path)
+    path = tmp_path / "data" / COPY / "calendar.parquet"
+    calendar = pl.read_parquet(path)
+    calendar.with_columns(day=pl.col("day") + 1).write_parquet(path)
+    with pytest.raises(ValueError, match="calendar"):
+        run(tmp_path)
+
+
+def test_other_counts_than_in_phase_4_fail_the_gate(tmp_path: Path) -> None:
+    write_data(tmp_path)
+    path = tmp_path / "phase4_results.json"
+    counts = json.loads(path.read_text(encoding="utf-8"))
+    counts["model"]["trapped"]["train_bad"] += 1
+    path.write_text(json.dumps(counts), encoding="utf-8")
+    assert run(tmp_path)[0] == 1
+    assert saved(tmp_path)["proof"]["counts_same"] is False
 
 
 def test_covid_uses_the_longest_possible_window() -> None:
@@ -248,7 +341,7 @@ def test_covid_uses_the_longest_possible_window() -> None:
 )
 def test_when_a_rule_held_up(main: float, low: float | None, high: float, held: bool) -> None:
     line = {"main": main, "groups": {"low": {"rate": low}, "high": {"rate": high}}}
-    assert rule_study.held_up(line, 0.2) is held
+    assert held_up(line, 0.2) is held
 
 
 def test_one_new_jump_gets_the_same_answer_as_in_the_list(stages: dict[str, Any]) -> None:
@@ -274,5 +367,22 @@ def test_the_command_scores_one_jump_and_refuses_unknown_facts(
     assert done.exit_code == 0, done.output
     assert "crash:" in done.output
     assert "trapped:" in done.output
-    for bad in ("future_crashed=1", "raw_price", "raw_price=abc"):
-        assert CliRunner().invoke(app, ["rule", "--fact", bad]).exit_code != 0
+    assert "less traded" in done.output
+    assert "rose by 50% or more" in done.output
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ["future_crashed=1"], ["raw_price"], ["raw_price=abc"], ["raw_price=nan"],
+        ["raw_price=inf"], ["raw_price=0"], ["raw_price=-5"], ["turnover_vs_market=-3"],
+        ["turnover_multiple=-1"], ["swing_before=-0.1"], ["upper_locked_days=-1"],
+        ["upper_locked_days=1.5"], ["upper_locked_days=31"], ["own_return=0.4"],
+        ["raw_price=5", "raw_price=50"],
+    ],
+)  # fmt: skip
+def test_facts_that_cannot_be_true_are_refused(bad: list[str]) -> None:
+    words = [part for fact in bad for part in ("--fact", fact)]
+    done = CliRunner().invoke(app, ["rule", *words])
+    assert isinstance(done.exception, SystemExit)
+    assert done.exit_code == 2

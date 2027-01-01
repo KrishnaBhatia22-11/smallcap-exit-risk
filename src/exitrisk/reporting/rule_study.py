@@ -5,6 +5,7 @@ which asks for one open period through the guarded door.
 """
 
 import json
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -38,6 +39,7 @@ from exitrisk.models.rule import (
 from exitrisk.models.walk_forward import (
     Scored,
     Walk,
+    held_up,
     ranges,
     score_all,
     summary,
@@ -50,6 +52,8 @@ VERSION = "rule-v1"
 TRAPPED_CARD = "trapped"
 ANSWERS = {"crash": "future_crashed", "trapped": "future_trapped"}
 SMALLEST = 1e-9
+# What is possible for a jump. Everything else is 0 or more.
+POSSIBLE = {"own_return": (0.5, math.inf), "upper_locked_days": (0.0, 30.0)}
 WORDS = {
     "raw_price": ("The price of one share is under Rs {cut:g}", "Rs {cut:g} or more"),
     "swing_before": ("", "Its usual daily swing before the rise was {cut:.1%} or more"),
@@ -142,6 +146,12 @@ def study_train(crash: list[Jump], trapped: list[Jump], setup: Setup) -> dict[st
         "trapped": card_found[TRAPPED_CARD],
         "learned": {name: learn(name, crash, setup.numbers).as_dict() for name in CANDIDATES},
         "learned_trapped": learn(TRAPPED_CARD, trapped, setup.numbers).as_dict(),
+        "trapped_learned_from": _size(trapped),
+        "trapped_first_year": _size(
+            learning_jumps(
+                trapped, min(walk.first_days), min(walk.first_days.values()), setup.numbers
+            )
+        ),
         "by_year_cuts": {
             str(year): _cuts_of_year(crash, chosen, year, first, setup)
             for year, first in walk.first_days.items()
@@ -151,6 +161,10 @@ def study_train(crash: list[Jump], trapped: list[Jump], setup: Setup) -> dict[st
             for year in range(min(j.date.year for j in crash), max(j.date.year for j in crash) + 1)
         ],
     }
+
+
+def _size(jumps: Sequence[Jump]) -> list[int]:
+    return [len(jumps), sum(jump.bad for jump in jumps)]
 
 
 def _cuts_of_year(
@@ -197,12 +211,17 @@ def frozen_text(train: dict[str, Any], rules_version: str) -> str:
 
 
 def frozen_commit(path: Path) -> dict[str, str]:
-    """Commit and time at which the frozen rule was last changed in Git."""
-    if git("status", "--porcelain", "--", path.as_posix()):
-        raise FrozenRuleError(f"{path.as_posix()} has changes that are not committed")
-    found = git("log", "-1", "--format=%H %cI", "--", path.as_posix())
+    """Commit and time of the frozen rule. The tag must hold exactly the same file."""
+    name = path.as_posix()
+    if git("status", "--porcelain", "--", name):
+        raise FrozenRuleError(f"{name} has changes that are not committed")
+    found = git("log", "-1", "--format=%H %cI", "--", name)
     if not found:
-        raise FrozenRuleError(f"{path.as_posix()} is not in Git")
+        raise FrozenRuleError(f"{name} is not in Git")
+    if not git("tag", "--list", VERSION):
+        raise FrozenRuleError(f"the tag {VERSION} is missing")
+    if json.loads(git("show", f"{VERSION}:{name}")) != json.loads(path.read_text("utf-8")):
+        raise FrozenRuleError(f"{name} is not the file of the tag {VERSION}")
     commit, when = found.split()
     return {"commit": commit, "committed": when}
 
@@ -253,24 +272,31 @@ def _covid(jump: Jump, setup: Setup) -> bool:
     return may_touch(jump, setup.dates, setup.numbers.window_days, setup.settings.covid)
 
 
-def held_up(line: dict[str, Any], luck: float) -> bool:
-    """Better than luck, and the high group ended badly more often than the low one."""
-    low, high = (line["groups"].get(name, {}).get("rate") for name in ("low", "high"))
-    better = line["main"] is not None and line["main"] > luck + SMALLEST
-    return better and low is not None and high is not None and high > low
+def begin_look(path: Path, commit: str, frozen: dict[str, str]) -> dict[str, Any]:
+    """Write down that tune is opened, before it is. An older record is never replaced."""
+    if path.exists():
+        record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return record
+    if git("log", "-1", "--format=%h", "--", path.as_posix()):
+        raise FrozenRuleError(f"{path.as_posix()} is missing, but Git knows it. Tune was opened")
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    record = {"commit": commit, "looked_utc": now, "frozen": frozen, "numbers": None}
+    _write_look(path, record)
+    return record
 
 
-def look_once(path: Path, tune: dict[str, Any], commit: str, frozen: dict[str, str]) -> Any:  # noqa: ANN401
-    """Write down the first look. A later run keeps it and only compares."""
+def end_look(path: Path, record: dict[str, Any], tune: dict[str, Any]) -> dict[str, Any]:
+    """Keep the numbers of the first look. A later run only says whether it got the same."""
     plain = json.loads(json.dumps(tune))
-    if not path.exists():
-        now = datetime.now(UTC).isoformat(timespec="seconds")
-        record = {"commit": commit, "looked_utc": now, "frozen": frozen, "numbers": plain}
-        text = json.dumps(record, indent=1, sort_keys=True) + "\n"
-        path.write_text(text, encoding="utf-8", newline="\n")
-    record = json.loads(path.read_text(encoding="utf-8"))
-    same = record["numbers"] == plain
-    return {**{k: v for k, v in record.items() if k != "numbers"}, "same_numbers": same}
+    if record["numbers"] is None:
+        record = {**record, "numbers": plain}
+        _write_look(path, record)
+    return {**record, "same_numbers": record["numbers"] == plain}
+
+
+def _write_look(path: Path, record: dict[str, Any]) -> None:
+    text = json.dumps(record, indent=1, sort_keys=True) + "\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
 
 
 # --- The second implementation ---
@@ -434,6 +460,17 @@ def group_lines(rule: Learned) -> list[str]:
     return found
 
 
+def same_alone(jumps: Sequence[Jump], outcome: str, path: Path) -> bool:
+    """Each jump, scored alone from its facts as text, gets the group that it has in the list."""
+    rule = load_frozen(path)[outcome]
+    for one in score_all(rule, jumps):
+        words = [f"{name}={one.jump.facts[name]!r}" for name in NEEDS[rule.name]]
+        line = next(x for x in score_one(read_facts(words), path) if x.startswith(outcome))
+        if not line.startswith(f"{outcome}: {one.group} risk"):
+            return False
+    return True
+
+
 def score_one(facts: Mapping[str, float], path: Path) -> list[str]:
     """Score one new jump from its facts, with the frozen rule. No data is opened."""
     rules = load_frozen(path)
@@ -449,6 +486,11 @@ def score_one(facts: Mapping[str, float], path: Path) -> list[str]:
             needed = ", ".join(NEEDS[rule.name])
             lines.append(f"{name}: not scored. It needs {needed}")
     lines.append(
+        "Only for a less traded Indian stock that rose by 50% or more in 30 trading days, and 50 "
+        "points more than the market, with the facts of the evening of that day. own_return=0.6 "
+        "means +60%."
+    )
+    lines.append(
         "This is a risk for a buyer, seen in old data. It is not a forecast, not advice, and it "
         "does not show that anybody manipulated a stock."
     )
@@ -456,12 +498,23 @@ def score_one(facts: Mapping[str, float], path: Path) -> list[str]:
 
 
 def read_facts(words: Sequence[str]) -> dict[str, float]:
-    """Read facts such as raw_price=12.5."""
+    """Read facts such as raw_price=12.5, and refuse what cannot be true."""
     known = {*CRASH_FACTS, *NEEDS[TRAPPED_CARD]}
     facts: dict[str, float] = {}
     for word in words:
-        name, sign, value = word.partition("=")
+        name, sign, text = word.partition("=")
         if name not in known or not sign:
             raise typer.BadParameter(f"{word}: write one of {', '.join(sorted(known))} as name=5")
-        facts[name] = float(value)
+        if name in facts:
+            raise typer.BadParameter(f"{name} is given twice")
+        try:
+            value = float(text)
+        except ValueError as error:
+            raise typer.BadParameter(f"{word}: {text} is not a number") from error
+        low, high = POSSIBLE.get(name, (0.0, math.inf))
+        whole = name != "upper_locked_days" or value.is_integer()
+        fits = math.isfinite(value) and low <= value <= high and whole
+        if not fits or (name == PRICE and value == 0):
+            raise typer.BadParameter(f"{word}: {name} cannot have this value for a jump")
+        facts[name] = value
     return facts

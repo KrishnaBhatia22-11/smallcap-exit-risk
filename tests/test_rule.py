@@ -337,6 +337,8 @@ def test_a_real_pattern_is_found_and_a_shuffle_removes_it() -> None:
         assert line["tries"] == 60
         assert 0.17 < line["average"] < 0.23
     assert found["R1"]["as_good"] <= 2
+    # With shuffled endings the words "it held up" come out far too often to prove anything.
+    assert 10 < found["R1"]["held_up"] <= 60
 
 
 def test_shuffling_stays_inside_the_quarter() -> None:

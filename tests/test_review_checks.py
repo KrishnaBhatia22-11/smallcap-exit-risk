@@ -13,14 +13,19 @@ import polars as pl
 import pytest
 from matplotlib.colors import to_rgba
 
+from exitrisk.config import DEFINITIONS_PATH
 from exitrisk.evaluate.fall_score import fall_score, highest_score
 from exitrisk.evaluate.resample import Resampling, interval_of_sums, interval_two_ways
 from exitrisk.evaluate.stuck import blocked_spans, worst_stuck_loss
 from exitrisk.features.build import swings_before
 from exitrisk.ingest.download import CONFIG_PATH, load_data_config
 from exitrisk.proofs import cases
-from exitrisk.reporting.review_checks import remains, touches
+from exitrisk.proofs.second_outcomes import follow, read
+from exitrisk.proofs.second_review import review_window
+from exitrisk.reporting.added_later import first_locked_level
+from exitrisk.reporting.review_checks import remains, stuck_loss, touches
 from tests.helpers import RULES, outcome, path, weekdays
+from tests.stress_market import write_stress
 
 FEATURES = load_data_config(CONFIG_PATH).features
 FLAT = [100.0] * 80
@@ -264,3 +269,83 @@ def test_the_second_implementation_imports_no_project_code_but_the_other_second_
         "exitrisk.proofs.second_outcomes"
     }
     assert "polars" not in names
+
+
+def test_a_stock_drawn_twice_counts_twice() -> None:
+    """With three stocks the weights matter. Each row is copied as often as it was drawn."""
+    how = Resampling(300, 0.025, 4)
+    values = {"a": 1.0, "b": 0.0, "c": 0.0}
+    rows = [(q, s, (value, 1.0)) for q in ("q1", "q2") for s, value in values.items()]
+    source, results = random.Random(4), []
+    for _ in range(300):
+        source.choices(["q1", "q2"], k=2)
+        results.append(mean(values[s] for s in source.choices(["a", "b", "c"], k=3)))
+    results.sort()
+    found = interval_two_ways(rows, lambda s: s[0] / s[1], how)
+    assert found is not None
+    assert found.high == pytest.approx(results[round(0.975 * 299)])
+    assert found.high > 0.5
+
+
+def test_too_few_moves_give_no_swing() -> None:
+    closes = [100.0 + day % 7 for day in range(140)]
+    table = pl.DataFrame(
+        {
+            "stock_id": ["A"] * 140,
+            "day": range(140),
+            "date": weekdays(140),
+            "adj_close": closes,
+            "traded": [True] * 140,
+            "lower_locked": [False] * 140,
+            "locked_low_confidence": [False] * 140,
+        }
+    )
+    wanted = pl.DataFrame({"stock_id": ["A"], "day": [130]})
+    for broken, known in ((30, True), (31, False)):  # 60 moves, and at least 30 must be left.
+        breaks = pl.DataFrame({"stock_id": ["A"] * broken, "day": range(41, 41 + broken)})
+        found = swings_before(table, wanted, breaks, RULES, FEATURES)[0]
+        assert (found is not None) is known
+
+
+def test_the_limit_is_that_of_the_first_locked_day_of_the_run_itself() -> None:
+    """A single locked day just before the run has another limit, and does not count."""
+    lower = (7, 9, 10, 11)
+    closes = [100.0] * 80
+    levels = {("A", 7): -0.10, ("A", 9): -0.05, ("A", 10): -0.02, ("A", 11): -0.02}
+    item = outcome(closes, lower=lower)
+    found = first_locked_level("A", item, path(closes, lower=lower), levels, RULES)
+    assert found == 0.05
+
+
+def test_the_second_implementation_agrees_in_a_market_full_of_locks(tmp_path: Path) -> None:
+    """Random windows of the market with locks, silence and stops. Both ways of every answer."""
+    data = write_stress(tmp_path, 3)
+    source = read(tmp_path, DEFINITIONS_PATH)
+    covid = (date(2014, 5, 1), date(2014, 6, 30))
+    compared = stuck = 0
+    for stock, place in sorted(data.market.paths.items()):
+        for day in range(95, 250, 12):
+            if not place.first_day <= day < place.first_day + len(place.traded):
+                continue
+            if not place.did_trade(day):
+                continue
+            known = follow(source, stock, day)
+            if known["status"] != "complete":
+                continue
+            other = review_window(source, (stock, day), known, set(), covid)
+            first, end = known["entry_day"], known["entry_day"] + 60
+            losses = [worst_stuck_loss(place, first + 1, end, until_sale=u) for u in (False, True)]
+            assert losses == pytest.approx([other["stuck"], other["stuck_until_sale"]])
+            assert touches(data.market.dates, first, end, covid) == other["covid"]
+            compared += 1
+            stuck += losses[0] < 0
+    assert compared > 200
+    assert stuck > 50
+
+
+def test_a_lock_on_the_entry_day_is_not_part_of_the_window(tmp_path: Path) -> None:
+    """A buyer on a locked-down day pays that price. Only later days can hold him."""
+    closes = closes_with({1: 90.0, 2: 81.0, 3: 81.0})
+    item, stock = outcome(closes, lower=(1, 2)), path(closes, lower=(1, 2))
+    assert item.entry_day == 1
+    assert stuck_loss(item, stock, until_sale=False) == pytest.approx(-0.10)

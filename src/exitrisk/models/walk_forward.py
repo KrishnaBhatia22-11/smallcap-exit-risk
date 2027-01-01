@@ -25,6 +25,8 @@ from exitrisk.models.rule import (
     learning_jumps,
 )
 
+SMALLEST = 1e-9
+
 
 @dataclass(frozen=True)
 class Scored:
@@ -99,6 +101,13 @@ def summary(scored: Sequence[Scored], share: float) -> dict[str, Any]:
     }
 
 
+def held_up(line: Mapping[str, Any], luck: float) -> bool:
+    """Better than luck, and the high group ended badly more often than the low one."""
+    low, high = (line["groups"].get(name, {}).get("rate") for name in ("low", "high"))
+    better = line["main"] is not None and line["main"] > luck + SMALLEST
+    return better and low is not None and high is not None and high > low
+
+
 def _quarters(scored: Sequence[Scored]) -> dict[str, Years]:
     groups: dict[str, list[Scored]] = defaultdict(list)
     for one in scored:
@@ -161,22 +170,28 @@ def shuffled(jumps: Sequence[Jump], source: random.Random) -> list[Jump]:
 def shuffle_test(
     names: Sequence[str], jumps: Sequence[Jump], walk: Walk, share: float, tries: int, seed: int
 ) -> dict[str, dict[str, Any]]:
-    """Learn and score everything again on shuffled endings. Luck should give `share`."""
+    """Learn and score everything again on shuffled endings. Luck should give `share`.
+
+    `held_up` counts the shuffles that would pass the words of the plan for tune.
+    """
     source = random.Random(seed)
     real = {name: main_score(count_years(walk_forward(name, jumps, walk)), share) for name in names}
     scores: dict[str, list[float]] = {name: [] for name in names}
+    passed = dict.fromkeys(names, 0)
     for _ in range(tries):
         mixed = shuffled(jumps, source)
         for name in names:
-            value = main_score(count_years(walk_forward(name, mixed, walk)), share)
-            if value is not None:
-                scores[name].append(value)
+            line = summary(walk_forward(name, mixed, walk), share)
+            if line["main"] is not None:
+                scores[name].append(line["main"])
+                passed[name] += held_up(line, share)
     found = {}
     for name in names:
         values, own = scores[name], real[name]
         found[name] = {
             "tries": len(values),
             "average": sum(values) / len(values) if values else None,
-            "as_good": None if own is None else sum(value >= own - 1e-9 for value in values),
+            "as_good": None if own is None else sum(value >= own - SMALLEST for value in values),
+            "held_up": passed[name],
         }
     return found
