@@ -14,7 +14,8 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 |---|---|
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
-| Phase 4 | pushed on 2027-01-01, commit `21207d9`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53117514814) |
+| Phases 4 and 5 | pushed on 2027-01-01, last commit `1619666`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53147727520) |
+| Phases 5B and 6, and the tag `rule-v1` | **local only.** Not pushed, see open decision 52 |
 | tags on GitHub | `definitions-v1` on commit `3ce8d1c`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
 
@@ -38,17 +39,19 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. An AI planning chat looked at all 10 charts. The owner has not filled in the check file |
 | Phase 4, outcomes | **passed**, accepted by the owner and published. An AI planning chat looked at all 20 charts. The owner has not filled in the check file |
 | Phase 5, features | **passed**, accepted by the owner and published |
-| Phase 5B, answers to two outside reviews | approved by the owner, being built |
-| Phase 6, simple rule | approved by the owner, being built |
+| Phase 5B, answers to two outside reviews | **passed**, local only, waits for the owner |
+| Phase 6, simple rule | **passed**, frozen as `rule-v1`, local only, waits for the owner |
+| Phase 7, models | not started, not approved |
 
-All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4 and 5 were built while the owner was away, with approval given
+All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4, 5, 5B and 6 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
 approval first.
 
 ## Exact next step
 
-1. Phase 5B, the answers to two outside reviews, and then Phase 6, the simple rule. Both are approved by the owner. They
-   are committed locally and not pushed.
+1. The owner reads `reports/phase5b_checks.md`, `reports/phase6_rule.md` and `docs/phase6_explained.md`, and answers open
+   decisions 52 to 55: publish, what a model must beat, the final test in two parts, and the start of Phase 7.
+2. Nothing else may start before that.
 
 ## Who looked at the charts
 
@@ -76,6 +79,9 @@ every number is in `config/definitions.yaml`.
 **The first outcome was seen on 2027-01-01,** with version `1.1.0`. From now on a rule can only change as a new version,
 with the old results kept next to the new ones.
 
+**The one look at tune for the simple rule is used.** `reports/phase6_tune_look.json` holds it. `config/rule_v1.json` and
+the tag `rule-v1` never change. Phase 7 may use tune once more, to compare its chosen model with the rule.
+
 **Still forbidden:** anything about test jumps apart from jumps and stocks per year, and any price after 2021-12-31 in
 an outcome, a feature, a check or a review. Columns that start with `future_` may never become features.
 
@@ -101,7 +107,7 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | `src/exitrisk/proofs/` | tries to prove the outcomes wrong, and the two feature checks that may see outcomes or raw files |
 | `src/exitrisk/reporting/` | the reports, charts and Word files |
 | `src/exitrisk/features` | 20 facts known on the jump day, for the whole list or one new jump |
-| `src/exitrisk/models` | the guarded door to features and labels. No model yet |
+| `src/exitrisk/models` | the guarded door to features and labels, and the simple rule. No machine learning yet |
 | `tests/` | tests on tiny made-up tables, no internet |
 | `api`, `web`, `agent`, `mcp_server` | a one-line README each |
 
@@ -123,6 +129,31 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
   direction
 - enough cases for a crash model. For a trapped model only just: exactly 100 in train, and 100 are needed
 - **never say** that jumps cause crashes, that trapped means a loss, or that we predict
+
+**Answers to two outside reviews. Added later.** Source: `reports/phase5b_checks.md`.
+
+| question | answer |
+|---|---|
+| is trapped only the 5% limit? | 222 of 229 were first locked at 2% or 5%. With jump and match in EQ: +4.5 (+3.4 to +5.9). **We cannot separate more falling from narrower limits** |
+| loss while stuck, 10% and 20% | +6.0 and +2.5, but nearly the same cases as trapped. No new support |
+| a fall large for the stock, 2 and 3 times | +13.6 and +4.5. Most of such falls are no crashes |
+| range with quarters and stocks | crash +3.4 to +7.6, trapped +3.6 to +8.0 |
+| without Covid windows | crash +5.3, trapped +5.4. **Only 42 of 85 tune crashes remain** |
+| market rules | ESM began 5 June 2023, in the sealed years. See `docs/market_rule_changes.md` |
+
+**The simple rule, `rule-v1`:** price of one share on the jump day. Under Rs 20 high, Rs 20 to 80 medium, Rs 80 or more low.
+Source: `reports/phase6_rule.md`.
+
+| result | train, 2015 to 2019 | tune, one look |
+|---|---|---|
+| crashes among the riskiest 20%. Luck gives 20% | 36.4% (30.1% to 41.9%) | 36.2% (25.9% to 53.6%) |
+| without Covid windows | | 43.4% (30.1% to 58.8%), 42 crashes |
+| crash rate low, medium, high | 8.0%, 13.9%, 26.5% | 4.3%, 8.2%, 15.5% |
+| points card R3, not chosen | 37.5% | 27.0% |
+| trapped card, rough | 49.8% | 42.5% |
+
+- second implementation: 15,276 answers, 0 differences. 1,000 shuffles: 20.0% to 22.1%
+- **never say** that the rule is proven. We had seen crash rates by price before, and luck "holds up" in 669 of 1,000 shuffles
 
 **What was known on the jump day,** rules `1.1.0`. Source: `reports/phase5_features.md`.
 
@@ -211,6 +242,9 @@ features almost give away the day.
 | 2027-01-01 | Claude's first Phase 5 report would have said "No leak found" whatever the checks gave, and did not name that its leak tests start from the finished dataset | The sentence depends on the result, and a fourth test starts from the raw files. A reviewer spotted this |
 | 2027-01-01 | The feature plan calls the two swings "the usual size of a daily move" | They measure how uneven the moves are. Formula unchanged |
 
+| 2027-01-01 | Claude's first 5B report said that most of the trapped result remains in series EQ, and not that 97% of the cases are at narrow limits | Said in bold now. A reviewer spotted this |
+| 2027-01-01 | The first `rule` command would have opened tune in any run after the freeze | It needs a flag and the tag. Found by a reviewer before the look |
+
 ## How we work
 
 - Plan and review in Claude chat, build in Claude Code. One prompt at a time.
@@ -228,6 +262,9 @@ uv run exitrisk panel
 uv run exitrisk jumps
 uv run exitrisk outcomes
 uv run exitrisk features
+uv run exitrisk review-checks
+uv run exitrisk rule
+uv run exitrisk rule --fact raw_price=33.55
 uv run ruff check
 uv run ruff format --check
 uv run mypy

@@ -153,7 +153,7 @@ uv run mypy
 Success: no issues found in 142 source files
 
 uv run pytest
-1005 passed in 245.08s (0:04:05)
+1008 passed in 265.93s (0:04:25)
 ```
 
 Deliberate mistakes in a copy of the code, for Phases 5B and 6 together:

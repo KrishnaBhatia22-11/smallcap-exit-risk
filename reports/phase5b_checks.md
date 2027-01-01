@@ -1,6 +1,6 @@
 # Phase 5B: answers to two outside reviews
 
-**Added later.** These questions came after the results of Phase 4. They never replace the main result, and no rule changed. Made by `uv run exitrisk review-checks` with rules version 1.1.0, code commit `caaddc3d7bf2d019953cdfd702839b1d9fe19fcd`. The first real run used commit `d69ea6dab70fea23f180073806a4d02e2b73051d`. The plan is `docs/plan_phase5b.md`. Train and tune only.
+**Added later.** These questions came after the results of Phase 4. They never replace the main result, and no rule changed. Made by `uv run exitrisk review-checks` with rules version 1.1.0, code commit `c0b4befbd664a969c7c1088d9d5197b90deca67d`. The first real run used commit `d69ea6dab70fea23f180073806a4d02e2b73051d`. The plan is `docs/plan_phase5b.md`. Train and tune only.
 
 ## 1. Old result next to new
 
@@ -166,3 +166,4 @@ Verdict: crash **higher after jumps**, trapped **higher after jumps**. Of 85 cra
 | difference at a score of 2 | 0.0% to 6.0% | 13.6% | wrong |
 | crash difference without Covid windows | 4.0% to 6.5% | 5.3% | right |
 | crashes left in tune | 25 to 50 | 42 | right |
+| crash range, drawing quarters and stocks | +3.5 to +7.5 | +3.4 to +7.6 | no line was set for right or wrong |
