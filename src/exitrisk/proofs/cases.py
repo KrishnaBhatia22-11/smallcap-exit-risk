@@ -118,16 +118,28 @@ def draw_case(
                 zorder=3,
             )
     gap = item.exit
-    points = [("entry", item.entry_day), ("crash", item.crash_day)]
-    if gap is not None:
-        points += [("decides to sell", gap.decision_day), ("can sell", gap.exit_day)]
-    for name, day in points:
+    # The decision and the sale are often one day apart, so the legend names them, not a text.
+    decided, sold = (gap.decision_day, gap.exit_day) if gap is not None else (None, None)
+    for name, shape, day in (("decides to sell", "s", decided), ("can sell", "D", sold)):
+        if day is not None:
+            price = rows.filter(pl.col("day") == day)["price"][0]
+            axis.scatter(
+                [day - jump],
+                [price],
+                marker=shape,
+                s=50,
+                color="white",
+                edgecolor=INK,
+                label=f"{name}, day {day - jump}",
+                zorder=5,
+            )
+    for name, day in (("entry", item.entry_day), ("crash", item.crash_day)):
         if day is not None:
             price = rows.filter(pl.col("day") == day)["price"][0]
             axis.scatter([day - jump], [price], s=70, color=INK, edgecolor="white", zorder=4)
             axis.annotate(
                 *(name, (day - jump, price)),
-                xytext=(4, {"entry": 12, "crash": -14, "can sell": 10}.get(name, -26)),
+                xytext=(4, 12 if name == "entry" else -14),
                 textcoords="offset points",
                 fontsize=8,
                 color=INK,

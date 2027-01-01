@@ -23,12 +23,16 @@ from exitrisk.jumps.detect import jumps_in
 from exitrisk.outcomes import build
 from exitrisk.outcomes.windows import FUTURE
 from exitrisk.proofs.fake_jumps import ordinary_stocks
+from exitrisk.reporting import added_later
+from exitrisk.reporting import outcome_results as made
 from exitrisk.reporting import outcomes as command
+from exitrisk.reporting.outcome_charts import share
 from tests.helpers import RULES
 from tests.study_files import made_up_panel, write_dataset
 
 CUT = date(2021, 12, 31)
 SEEN: dict[str, Any] = {}
+LATER = load_data_config(command.CONFIG_PATH).added_later
 
 
 def open_years(panel: pl.DataFrame, comes_back: bool) -> pl.DataFrame:
@@ -76,10 +80,15 @@ def run(folder: Path, panel: pl.DataFrame, jumps_from: Path | None = None) -> Pa
     small = settings.outcomes.model_copy(
         update={"resamples": 200, "fake_sets": 2, "range_check": quick, "second_range_gap": 1.0}
     )
+    later = settings.added_later.model_copy(update={"fewer_quarters": [4]})
     patch.setattr(
-        command, "load_data_config", lambda _: settings.model_copy(update={"outcomes": small})
+        command,
+        "load_data_config",
+        lambda _: settings.model_copy(update={"outcomes": small, "added_later": later}),
     )
-    for name in ("REPORT", "NUMBERS", "CHARTS", "CASES", "MANUAL", "FIRST_RUN"):
+    patch.setattr(command, "FIRST_NUMBERS", folder / "no_first_run.json")
+    names = ("REPORT", "NUMBERS", "ADDED_NUMBERS", "CHARTS", "CASES", "MANUAL", "FIRST_RUN")
+    for name in names:
         patch.setattr(command, name, folder / getattr(command, name).name)
     gate = command.gate_lines
 
@@ -303,7 +312,13 @@ def test_the_command_stops_if_the_saved_list_is_not_today_s(ran: Path, tmp_path:
     pl.read_parquet(file)[1:].write_parquet(file, metadata=metadata)
     with pytest.raises(build.OtherRulesError, match="not what the rules give"):
         command.build_once(
-            tmp_path / "data", tmp_path / "copy", tmp_path / "out", RULES, SEEN["settings"], {}
+            tmp_path / "data",
+            tmp_path / "copy",
+            tmp_path / "out",
+            RULES,
+            SEEN["settings"],
+            {},
+            LATER,
         )
 
 
@@ -399,7 +414,106 @@ def test_the_command_line_does_not_load_outcome_code_by_itself() -> None:
     assert done.stdout.strip() == "[]"
 
 
-def test_the_words_for_signs_and_guesses(numbers: dict[str, Any]) -> None:
+@pytest.fixture(scope="module")
+def added(ran: Path) -> dict[str, Any]:
+    found: dict[str, Any] = json.loads(
+        (ran / "phase4_added_later.json").read_text(encoding="utf-8")
+    )
+    return found
+
+
+def line_of(**changed: object) -> dict[str, Any]:
+    """A comparison with 100 jumps, 40 bad ones and a clear difference."""
+    return {
+        **{"jumps": 100, "bad": 40, "rate": 0.4, "match_rate": 0.1, "difference": 0.3},
+        **{"all_jumps": 110, "all_bad": 42, "all_rate": 0.38},
+        **{"rate_range": [0.3, 0.5], "difference_range": [0.2, 0.4]},
+        **changed,
+    }
+
+
+def test_a_line_shows_the_rate_of_the_compared_jumps_and_follows_the_plan() -> None:
+    line = command.compare_line("x", line_of(), 30)
+    assert (line["jumps compared"], line["bad"]) == (100, 40)
+    assert (line["rate after jumps"], line["rate of matches"]) == ("40.0%", "10.0%")
+    assert (line["95% range"], line["95% range "]) == ("30.0% to 50.0%", "+20.0 to +40.0")
+    for few in ({"bad": 29}, {"jumps": 29}):
+        line = command.compare_line("x", line_of(**few), 30)
+        assert line["rate after jumps"] == made.FEW
+        assert not any(line[name] for name in ("95% range", "rate of matches", "95% range "))
+    line = command.compare_line("x", line_of(), 30, ranges=False)
+    assert (line["rate after jumps"], line["95% range"], line["95% range "]) == ("40.0%", "", "")
+
+
+def test_every_sign_looks_at_the_right_number(numbers: dict[str, Any]) -> None:
+    def signs(**changed: object) -> dict[str, str]:
+        rows = command.wrong_signs({**numbers, **changed}, SEEN["settings"])
+        return {str(row["claim"]): str(row["sign went off"]) for row in rows}
+
+    def split(difference: float, verdict: str) -> dict[str, Any]:
+        whole = {"difference": difference, "difference_range": [-0.1, 0.2]}
+        return {"together": whole, "verdict": verdict}
+
+    for low, off in ((0.001, False), (0.0, True), (-0.01, True)):
+        crash = {"together": line_of(difference_range=[low, 0.3]), "verdict": ""}
+        found = signs(swings={**numbers["swings"], "crash": crash})
+        assert ("YES" in found["it is not only because jumpy stocks move more"]) is off
+        year = [line_of(name="without 2015", difference_range=[low, 0.3]), line_of(name="other")]
+        found = signs(leave_out={**numbers["leave_out"], "years": year})
+        assert ("YES" in found["it is not one lucky year"]) is off
+    heavy = "heavy activity goes with bad endings"
+    for own, caught in ((0.1, -0.1), (-0.1, 0.1), (0.0, 0.1)):
+        found = signs(heavy_crash=split(own, "higher"), heavy_trapped=split(caught, "higher"))
+        assert "YES" in found[heavy]
+    clear, unclear = split(0.1, "higher"), split(0.1, "no clear difference")
+    assert signs(heavy_crash=clear, heavy_trapped=clear)[heavy] == "no"
+    for one, two in ((clear, unclear), (unclear, clear)):
+        assert "not supported" in signs(heavy_crash=one, heavy_trapped=two)[heavy]
+
+
+def test_a_model_needs_exactly_the_number_of_the_plan() -> None:
+    settings = SEEN["settings"]
+    line = {"train_bad": 100, "train_jumps": 900, "tune_bad": 31, "tune_jumps": 90, "enough": True}
+    text = command.model_section({"model": {"trapped": line}}, settings)
+    assert "**Only just enough:** trapped in train" in text
+    more = {**line, "train_bad": 101}
+    assert "Only just" not in command.model_section({"model": {"trapped": more}}, settings)
+
+
+def test_the_report_says_if_a_planned_number_changed(tmp_path: Path) -> None:
+    file = tmp_path / "first.json"
+    assert "no earlier run" in command.compared_with_first({"a": 1}, file)
+    file.write_text('{"a": 1, "b": [1.5], "code_commit": "x"}', encoding="utf-8")
+    same = command.compared_with_first({"a": 1, "b": (1.5,), "code_commit": "y"}, file)
+    assert same.startswith("Every planned number is the same")
+    assert "since the first run:** b, c." in command.compared_with_first(
+        {"a": 1, "b": [1.6], "c": 1}, file
+    )
+
+
+def test_axis_marks_are_not_rounded_to_a_wrong_number() -> None:
+    assert [share(v) for v in (0.0, 0.025, 0.05, 0.1, -0.2)] == ["0%", "2.5%", "5%", "10%", "-20%"]
+
+
+def test_added_results_are_apart_and_marked(
+    ran: Path, numbers: dict[str, Any], added: dict[str, Any]
+) -> None:
+    text = (ran / "phase4_outcomes.md").read_text(encoding="utf-8")
+    before, after = text.split("## 14. Added later")
+    assert "thought of after the first run" in after
+    assert "It cannot support a main claim" in after
+    assert "### Two kinds of heavy activity" in after
+    assert "### Two kinds of heavy activity" not in before
+    assert not set(added) & (set(numbers) - {"code_commit", "rules_version"})
+    below = added["below_entry"]
+    assert below["trapped"] == numbers["trapped"]["together"]["all_bad"]
+    assert below["not_below_entry"] + below["compared"]["together"]["all_bad"] == below["trapped"]
+    assert sum(added["locked_levels"].values()) == below["trapped"]
+    first = added["first_jump"]["together"]
+    assert first["all_jumps"] <= numbers["main"]["together"]["all_jumps"]
+
+
+def test_the_words_for_signs_and_guesses(numbers: dict[str, Any], added: dict[str, Any]) -> None:
     settings = SEEN["settings"]
     rows = command.guess_rows(numbers, settings)
     assert len(rows) == len(settings.old_guesses) + len(settings.new_guesses)
@@ -408,8 +522,48 @@ def test_the_words_for_signs_and_guesses(numbers: dict[str, Any]) -> None:
     assert len(signs) == 10
     fakes = {**numbers["fakes"], "biased": True}
     again = command.wrong_signs({**numbers, "fakes": fakes}, settings)
-    assert {row["claim"]: row["sign went off"] for row in again}["the comparison is fair"] == (
-        "**YES**"
-    )
-    warned = command.summary({**numbers, "fakes": fakes})
+    assert {row["claim"]: row["sign went off"] for row in again}[
+        "the calculation adds no difference of its own"
+    ] == ("**YES**")
+    warned = command.summary({**numbers, "fakes": fakes}, added)
     assert warned.startswith("**WARNING")
+
+
+def test_new_matches_swing_alike_during_the_rise(ran: Path) -> None:
+    data = build.load_open(ran / "data" / "open_until_2021", RULES)
+    base = build.jump_list(data, RULES, RULES.jump.excess_threshold)
+    swings = {
+        (stock, day): value
+        for stock, day, value in added_later.rise_swings(data.table, RULES, 30).iter_rows()
+    }
+    # A match may be any stock that the locked rule allows, not only one of the nearest five.
+    found = added_later.matches_that_swing_alike(data, base, RULES, 1.25, 30)
+    for stock, day, match in found.select("stock_id", "day", "match_id").iter_rows():
+        own, other = swings[stock, day], swings[match, day]
+        assert 1 / 1.25 - 1e-9 <= own / other <= 1.25 + 1e-9
+    assert found["rank"].max() <= RULES.comparison.max_matches  # type: ignore[operator]
+    wide = added_later.matches_that_swing_alike(data, base, RULES, 1e9, 30)
+    keys = ["stock_id", "day", "match_id"]
+    known = base.matches.filter(pl.struct("match_id", "day").is_not_null()).select(keys)
+    assert wide.select(keys).equals(known)
+    nearest = known.join(found.select(keys), on=keys, how="anti").height
+    assert found.join(known, on=keys, how="anti").height > 0 < nearest
+
+
+def test_both_kinds_of_activity_use_their_own_column(ran: Path, added: dict[str, Any]) -> None:
+    jumps = pl.read_parquet(ran / "data" / "outcomes" / "jump_outcomes.parquet")
+    bad = pl.any_horizontal(FUTURE + name for name in ("other_action", "demerger", "price_break"))
+    kept = jumps.filter((pl.col(FUTURE + "status") == "complete") & ~bad)
+    main = kept.filter((pl.col("result_group") == "main") & ~pl.col(FUTURE + "weekly"))
+    turnover = pl.col("turnover_multiple") >= RULES.activity.turnover_multiple - 1e-9
+    locked = pl.col("upper_locked_days") >= RULES.activity.upper_locked_days
+    for name, rows, mark, outcome in (
+        ("turnover_crash", kept, turnover, "crashed"),
+        ("turnover_trapped", main, turnover, "trapped"),
+        ("locked_crash", kept, locked, "crashed"),
+        ("locked_trapped", main, locked, "trapped"),
+    ):
+        some = rows.filter(mark)
+        line = added["activity"][name]["together"]
+        assert line["with_jumps"] == some.height
+        assert line["with_bad"] == some[FUTURE + outcome].sum()

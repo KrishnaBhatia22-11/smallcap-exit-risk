@@ -189,3 +189,9 @@ outcomes:
     trapped_train: [60, 250]
     crashed_train: [150, 400]
     open_stops: [0, 10]
+
+# Thought of after the first results of Phase 4 were seen. They can never support a main claim.
+added_later:
+  rise_swing_factor: 1.25       # Swings during the rise within this many times of the jump stock's.
+  strongest_quarters: 5
+  fewer_quarters: [4, 7, 28]    # One year, tune, and the trapped main group.

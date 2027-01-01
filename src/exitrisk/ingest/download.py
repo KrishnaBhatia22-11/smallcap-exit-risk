@@ -152,6 +152,16 @@ class OutcomeCheckSettings(BaseModel):
     new_guesses: dict[str, tuple[float, float]]
 
 
+class AddedLaterSettings(BaseModel):
+    """Settings for questions that came up after the first results of Phase 4."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    rise_swing_factor: float = Field(gt=1)
+    strongest_quarters: int = Field(gt=0)
+    fewer_quarters: list[int]
+
+
 class DataConfig(BaseModel):
     """Contents of config/data.yaml."""
 
@@ -167,6 +177,7 @@ class DataConfig(BaseModel):
     panel: PanelSettings
     jumps: JumpCheckSettings
     outcomes: OutcomeCheckSettings
+    added_later: AddedLaterSettings
 
 
 class RemoteFile(BaseModel):

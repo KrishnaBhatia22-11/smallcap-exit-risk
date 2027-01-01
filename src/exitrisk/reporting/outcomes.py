@@ -17,8 +17,13 @@ import typer
 
 from exitrisk.checks.provenance import committed_version, first_run, git
 from exitrisk.config import DEFINITIONS_PATH, Definitions, load_definitions
+from exitrisk.evaluate.resample import Resampling
 from exitrisk.evaluate.runs import sensitivity_runs
-from exitrisk.ingest.download import OutcomeCheckSettings, load_data_config
+from exitrisk.ingest.download import (
+    AddedLaterSettings,
+    OutcomeCheckSettings,
+    load_data_config,
+)
 from exitrisk.ingest.markdown import to_markdown
 from exitrisk.jumps.build import SEALED, test_start
 from exitrisk.outcomes.build import (
@@ -36,19 +41,22 @@ from exitrisk.proofs.cases import pick_cases, write_cases
 from exitrisk.proofs.outcome_agreement import Agreement, compare_windows, match_keys
 from exitrisk.proofs.range_check import RangeResult, check_ranges
 from exitrisk.proofs.second_outcomes import Key, read, second_result
+from exitrisk.reporting.added_later import added_results
 from exitrisk.reporting.jumps import hashes
 from exitrisk.reporting.outcome_charts import write_charts
-from exitrisk.reporting.outcome_results import FEW, PERIODS, all_results
+from exitrisk.reporting.outcome_results import FEW, PERIODS, View, all_results
 
 CONFIG_PATH = Path("config/data.yaml")
 PLAN = Path("docs/analysis_plan_phase4.md")
 REPORT = Path("reports/phase4_outcomes.md")
 NUMBERS = Path("reports/phase4_results.json")
+ADDED_NUMBERS = Path("reports/phase4_added_later.json")
 CHARTS = Path("reports/phase4_charts")
 CASES = Path("reports/phase4_cases")
 MANUAL = Path("reports/phase4_manual_check.csv")
 FIRST_RUN = Path("reports/phase4_first_run.json")
-RESULTS = "results.json"
+FIRST_NUMBERS = Path("reports/phase4_first_run/phase4_results.json")
+RESULTS, ADDED = "results.json", "added_later.json"
 CRASH_WORDS = {
     "higher after jumps": "**Crashes were more common after jumps** than in similar stocks",
     "lower after jumps": "**Crashes were less common after jumps** than in similar stocks",
@@ -56,6 +64,13 @@ CRASH_WORDS = {
     "stocks",
     FEW: "**There are too few cases to judge** crashes after jumps",
 }
+
+
+TUNE_NOTE = (
+    "**Tune has only 7 quarters, so its ranges are too narrow.** On made-up data such a range "
+    "holds "
+    "the truth clearly less often than 95%. We use tune for the direction only, as the plan says."
+)
 
 
 class PlanError(RuntimeError):
@@ -77,6 +92,7 @@ class Checks:
     last_date: date
     sealed_from: date
     sealed_copied: bool
+    fewer_quarters: dict[int, list[RangeResult]]
 
 
 def plan_commit() -> dict[str, str]:
@@ -118,18 +134,22 @@ def rows_table(rows: Sequence[Mapping[str, object]]) -> str:
     return to_markdown(pl.DataFrame(rows, infer_schema_length=None, strict=False))
 
 
-def compare_line(name: str, c: dict[str, Any], few: int) -> dict[str, object]:
-    """One line of a table of jumps against matches."""
-    judge = c["jumps"] >= few
+def compare_line(name: str, c: dict[str, Any], few: int, ranges: bool = True) -> dict[str, object]:
+    """One line of a table of jumps against matches.
+
+    As in the plan, fewer than `few` jumps or `few` bad endings give counts only.
+    """
+    judge = c["jumps"] >= few and c["bad"] >= few
+    shown = judge and ranges
     return {
         "": name,
         "jumps compared": c["jumps"],
         "bad": round(c["bad"]),
         "rate after jumps": pct(c["rate"]) if judge else FEW,
-        "95% range": span(c["rate_range"]) if judge else "",
+        "95% range": span(c["rate_range"]) if shown else "",
         "rate of matches": pct(c["match_rate"]) if judge else "",
         "difference, points": points(c["difference"]) if judge else "",
-        "95% range ": span(c["difference_range"], signed=True) if judge else "",
+        "95% range ": span(c["difference_range"], signed=True) if shown else "",
     }
 
 
@@ -151,11 +171,13 @@ def main_sentence(r: dict[str, Any]) -> str:
     )
 
 
-def summary(r: dict[str, Any]) -> str:
+def summary(r: dict[str, Any], a: dict[str, Any]) -> str:
     """One page in simple words."""
     main, train, tune = (r["main"][name] for name in ("together", "train", "tune"))
     trapped, swings, fakes = r["trapped"], r["swings"]["crash"], r["fakes"]
     end, rise = r["winners"]["return_at_end"], r["winners"]["highest_rise"]
+    alike, below = a["rise_swings"]["crash"], a["below_entry"]
+    own_word = "" if fakes["biased"] else "So the calculation adds no difference of its own. "
     warning = (
         "**WARNING: ordinary stocks that were treated as jumps also show a difference. Our "
         "comparison is biased, and the main result cannot be trusted as it stands.**\n\n"
@@ -166,19 +188,31 @@ def summary(r: dict[str, Any]) -> str:
         [
             main_sentence(r),
             "- **What was compared:** "
-            f"{main['jumps']:,} jumps, and {main['matches']:,} similar stocks that did not jump on "
-            "the same day. Each window starts when somebody could really buy, and lasts 60 trading "
+            f"{main['jumps']:,} jumps, and {main['matches']:,} times a similar stock that did "
+            "not jump "
+            f"on the same day. They come from {a['matched_stocks']:,} different stocks. Each "
+            "window starts when somebody could really buy, and lasts 60 trading "
             "days. A crash is a close 40% or more below the entry price\n"
             f"- **Both periods:** train {points(train['difference'])} points, tune "
             f"{points(tune['difference'])} points\n"
-            "- **Is it only because jumpy stocks move more?** With matches whose daily swings were "
-            f"alike, the difference is {points(swings['together']['difference'])} points, range "
+            "- **Is it only because jumpy stocks move more?** With matches whose "
+            "daily swings *before the rise* were alike, the difference is "
+            f"{points(swings['together']['difference'])} points, range "
             f"{span(swings['together']['difference_range'], signed=True)}: "
-            f"{swings['verdict']}\n"
+            f"{swings['verdict']}. With matches that also swung as much *during* the rise it is "
+            f"{points(alike['together']['difference'])} points, range "
+            f"{span(alike['together']['difference_range'], signed=True)}. That second check was "
+            "added after the results were seen. See part 14\n"
             f"- **Ordinary stocks treated as jumps** show {points(fakes['average_crash'])} "
-            f"points on average over {len(fakes['sets'])} tries. It should be near zero\n"
+            f"points on average over {len(fakes['sets'])} tries. {own_word}This cannot show that "
+            "the two kinds of stocks are alike\n"
             f"- **Trapped for 3 days or more,** main group: {pct(trapped['together']['rate'])} "
-            f"after jumps against {pct(trapped['together']['match_rate'])}: {trapped['verdict']}\n"
+            f"after jumps against {pct(trapped['together']['match_rate'])}: {trapped['verdict']}. "
+            f"Trapped does not always mean a loss: in {below['not_below_entry']:,} of "
+            f"{below['trapped']:,} cases the price was not below entry at that moment\n"
+            "- **Heavy activity** on the way up: "
+            f"{r['heavy_crash']['verdict']} in crashes, and "
+            f"{r['heavy_trapped']['verdict']} in trapped cases\n"
             f"- **The other side:** {pct(r['winners']['higher']['together']['rate'])} of the jumps "
             "stood more than 5% above entry after 60 days. The middle jump stood at "
             f"{pct(end['median'])}, and its highest close on the way was {pct(rise['median'])} "
@@ -273,6 +307,7 @@ def second_results(r: dict[str, Any], few: int) -> str:
             "could sell": e["sold"],
             "on the next day": e["sold_next_day"],
             "no exit in the window": e["no_exit"],
+            "of these decided on its last day": e["no_exit_on_last_day"],
             "middle gap": pct(e["median_gap"]),
             "95% range": span(e["median_range"]),
             "worst gap": pct(e["worst_gap"]),
@@ -314,6 +349,8 @@ def second_results(r: dict[str, Any], few: int) -> str:
         )
     ]
     early_exit = r["exit_earlier_counts"]
+    whole = r["trapped"]["together"]
+    unmatched, unmatched_bad = whole["all_jumps"] - whole["jumps"], whole["all_bad"] - whole["bad"]
     return "\n\n".join(
         [
             "### Trapped, main group",
@@ -321,7 +358,15 @@ def second_results(r: dict[str, Any], few: int) -> str:
             "more days in a row locked at the lower limit or without a trade, at least one of them "
             "locked.",
             judged_table(r["trapped"], few),
-            f"Verdict: **{r['trapped']['verdict']}**. Of the {main['trapped']:,} trapped jumps, "
+            f"Verdict: **{r['trapped']['verdict']}**. {TUNE_NOTE}",
+            f"**Two counts.** {r['trapped']['together']['all_bad']:,.0f} of all "
+            f"{r['trapped']['together']['all_jumps']:,} main jumps were trapped: "
+            f"{pct(r['trapped']['together']['all_rate'])}. The table leaves out the "
+            f"{unmatched:,} jumps without a usable match. {unmatched_bad:,.0f} of those were "
+            "trapped.",
+            "**Trapped is a word for blocked days, not for a loss.** A stock can double after "
+            "entry and then be locked for 3 days. See part 14.",
+            f"Of the {main['trapped']:,} trapped jumps, "
             f"{main['only_through_silent_tail']:,} depend on silence after the last trade, and "
             f"{main['only_through_cheap_locked_days']:,} on locked days under Rs 10. "
             f"{main['only_no_trade_runs']:,} more jumps had 3 or more days without a trade but no "
@@ -358,7 +403,9 @@ def second_results(r: dict[str, Any], few: int) -> str:
             "### With and without heavy activity",
             "Crash, all jumps in the main rates:",
             two_rates_rows(r["heavy_crash"], "heavy activity", "no heavy activity", few),
-            "Crash, main group only:",
+            "Crash, main group only. The plan does not name this table. It was written before "
+            "the first "
+            "run:",
             two_rates_rows(r["heavy_main_crash"], "heavy activity", "no heavy activity", few),
             "Trapped, main group:",
             two_rates_rows(r["heavy_trapped"], "heavy activity", "no heavy activity", few),
@@ -400,13 +447,19 @@ def breakdown_section(r: dict[str, Any], few: int) -> str:
     }
     parts = [
         "**These are descriptions, not proof.** With so many lines, some look special by luck. "
-        f"Lines with fewer than {few} jumps are {FEW}."
+        f"Lines with fewer than {few} jumps or {few} bad endings are {FEW}, as the plan says. The "
+        "tables by year show no ranges: a year has 4 quarters, and ranges from so few do not hold "
+        "what they promise. The group `earlier` has only 9 quarters, so its range is rough."
     ]
     for outcome, word in (("crash", "Crash"), ("trapped", "Trapped, main group,")):
         for name, title in titles.items():
             rows = r["breakdowns"].get(f"{outcome}_by_{name}")
             if rows:
-                lines = [compare_line(row["name"], row, few) for row in rows if row["all_jumps"]]
+                lines = [
+                    compare_line(row["name"], row, few, ranges=name != "year")
+                    for row in rows
+                    if row["all_jumps"]
+                ]
                 parts += [f"### {word} by {title}", rows_table(lines)]
     return "\n\n".join(parts)
 
@@ -492,10 +545,13 @@ def robust_section(r: dict[str, Any], few: int) -> str:
     years = [
         *(compare_line(row["name"], row, few) for row in out["years"]),
     ]
-    word = "**biased**" if f["biased"] else "not biased by our own test"
+    word = "**biased**" if f["biased"] else "not biased by the line in the plan"
     return "\n\n".join(
         [
             "### Fake jumps",
+            "**What this can and cannot show.** It shows if our calculation makes up a difference. "
+            "It cannot show if jump stocks differ from their matches in some other way, because "
+            "fakes and matches come from the same pool.",
             f"For each used jump, one ordinary stock of the same day is treated as a jump. Done "
             f"{len(f['sets'])} times. The difference should be near zero. Our comparison is "
             f"{word}.",
@@ -512,7 +568,9 @@ def robust_section(r: dict[str, Any], few: int) -> str:
             f"- middle 60-day return in the first set: "
             f"{pct(first['winners']['return_at_end']['median'])} for the fake jumps and "
             f"{pct(first['winners']['return_at_end']['match_median'])} for their matches",
-            "### Similar swings",
+            "### Similar swings before the rise",
+            "**This planned check looks only at days before the rise.** Swings during the rise are "
+            "another matter. See part 14.",
             "Only matches whose daily price swings before the rise were within 1.5 times of the "
             f"jump stock's. {s['similar']:,} of {s['matches']:,} matches pass.",
             "Crash:",
@@ -675,12 +733,15 @@ def wrong_signs(r: dict[str, Any], settings: OutcomeCheckSettings) -> list[dict[
     heavy_trapped = r["heavy_trapped"]["together"]["difference"]
     swing = r["swings"]["crash"]["together"]["difference_range"]
 
-    def sign(text: str, rule: str, off: bool, value: str) -> dict[str, object]:
+    heavy_off = (heavy or 0) <= 0 or (heavy_trapped or 0) <= 0
+    supported = all(r[name]["verdict"] == "higher" for name in ("heavy_crash", "heavy_trapped"))
+
+    def sign(text: str, rule: str, off: bool, value: str, more: str = "") -> dict[str, object]:
         return {
             "claim": text,
             "it is wrong if": rule,
             "we found": value,
-            "sign went off": "**YES**" if off else "no",
+            "sign went off": "**YES**" if off else f"no{more}",
         }
 
     return [
@@ -727,7 +788,7 @@ def wrong_signs(r: dict[str, Any], settings: OutcomeCheckSettings) -> list[dict[
             ", ".join(years) or "no year does",
         ),
         sign(
-            "the comparison is fair",
+            "the calculation adds no difference of its own",
             "fake jumps show a difference",
             r["fakes"]["biased"],
             f"{points(r['fakes']['average_crash'])} points on average",
@@ -741,8 +802,12 @@ def wrong_signs(r: dict[str, Any], settings: OutcomeCheckSettings) -> list[dict[
         sign(
             "heavy activity goes with bad endings",
             "the rate is the same or lower after heavy activity",
-            (heavy or 0) <= 0 or (heavy_trapped or 0) <= 0,
-            f"crash {points(heavy)}, trapped {points(heavy_trapped)} points",
+            heavy_off,
+            f"crash {points(heavy)} "
+            f"({span(r['heavy_crash']['together']['difference_range'], True)}), "
+            f"trapped {points(heavy_trapped)} "
+            f"({span(r['heavy_trapped']['together']['difference_range'], True)}) points",
+            "" if supported else ". **But the claim is not supported:** the ranges hold zero",
         ),
     ]
 
@@ -761,7 +826,20 @@ def model_section(r: dict[str, Any], settings: OutcomeCheckSettings) -> str:
         }
         for name, line in r["model"].items()
     ]
-    return rows_table(rows)
+    tight = [
+        f"{name} in {period}"
+        for name, line in r["model"].items()
+        for period in PERIODS
+        if line["enough"] and line[f"{period}_bad"] == need[period]
+    ]
+    warning = (
+        f"\n\n**Only just enough:** {' and '.join(tight)} has exactly the number that the plan "
+        "asks "
+        "for. One case fewer, and the answer would be no."
+        if tight
+        else ""
+    )
+    return rows_table(rows) + warning
 
 
 def gate_lines(
@@ -873,32 +951,47 @@ def range_section(c: Checks, settings: OutcomeCheckSettings) -> str:
     )
 
 
-def limits_section(r: dict[str, Any]) -> str:
+def limits_section(r: dict[str, Any], a: dict[str, Any]) -> str:
     """What weakens the result, worst first."""
     main = r["main"]["together"]
     return "\n".join(
         [
             "1. **Jumps and matches are not alike.** They match on turnover and price only. A "
-            "difference is not proof that the jump caused it.",
+            "difference is not proof that the jump caused it. Jump stocks also swing more during "
+            "the rise. See part 14.",
             f"2. **The evidence is thinner than {main['jumps']:,} jumps.** It comes from "
-            f"{r['quarters']} quarters, and tune from {r['quarters_by_period']['tune']}.",
-            "3. **The rules were changed twice after jumps had been counted,** though before any "
+            f"{r['quarters']} quarters, and tune from {r['quarters_by_period']['tune']}. "
+            f"{a['concentration']['tune_worst_bad']:,} of the "
+            f"{a['concentration']['tune_bad']:,} crashes in tune come from one quarter, "
+            f"{a['concentration']['tune_worst_quarter']}.",
+            "3. **The 95% ranges are somewhat too narrow,** most of all those of tune.",
+            "4. **The rules were changed twice after jumps had been counted,** though before any "
             "outcome was known.",
-            "4. **Price limits are worked out, not given.** Trapped results depend on them, most "
+            "5. **Price limits are worked out, not given.** Trapped results depend on them, most "
             "of all under Rs 10.",
-            "5. **Nobody knows why a stock stopped.** Silence can be a failure, a merger or a "
+            "6. **Nobody knows why a stock stopped.** Silence can be a failure, a merger or a "
             "pause. Two suppliers could not be compared for most stopped companies.",
-            "6. **Entry and exit are on paper.** They use closing prices, any amount and no costs.",
-            "7. **Left-out jumps may differ from the others.** The versions above show them put "
+            "7. **Entry and exit are on paper.** They use closing prices, any amount and no costs.",
+            "8. **Left-out jumps may differ from the others.** The versions above show them put "
             "back.",
-            "8. **Labels end with 2021.** A stop that is open here may have been a pause.",
-            "9. **Many lines, much luck.** The breakdowns are descriptions.",
+            "9. **Labels end with 2021.** A stop that is open here may have been a pause.",
+            "10. **The clean data was built with all years.** A price factor or an added row "
+            "without "
+            "a trade can hint at later years. Factors cancel out in a return, and such rows are "
+            "cut "
+            "off before anything is worked out.",
+            "11. **Many lines, much luck.** The breakdowns are descriptions.",
         ]
     )
 
 
 def build_report(
-    r: dict[str, Any], c: Checks, settings: OutcomeCheckSettings, charts: list[str], cases: int
+    r: dict[str, Any],
+    a: dict[str, Any],
+    c: Checks,
+    settings: OutcomeCheckSettings,
+    charts: list[str],
+    cases: int,
 ) -> str:
     """Put the report together."""
     few = settings.few
@@ -915,7 +1008,7 @@ def build_report(
         f"{c.first['started_utc']}. The plan is `docs/analysis_plan_phase4.md`. **Train and tune "
         "only. The years from 2022 on are sealed.**",
         "## 1. The result on one page",
-        summary(r),
+        summary(r, a),
         "## 2. From the list to the jumps that count",
         path_section(r),
         "## 3. Main result: crashes",
@@ -927,6 +1020,7 @@ def build_report(
         f"{r['main']['together']['all_jumps']:,} crashed: "
         f"{pct(r['main']['together']['all_rate'])}, range "
         f"{span(r['main']['together']['all_range'])}.",
+        TUNE_NOTE,
         "## 4. Second results",
         second_results(r, few),
         "## 5. Breakdowns",
@@ -948,12 +1042,14 @@ def build_report(
         robust_section(r, few),
         "## 9. Our guesses against the results",
         rows_table(guess_rows(r, settings)),
+        "We do not take credit for this. Most of the ranges were wide, and many were written when "
+        "jump counts were known.",
         "**What would have shown us wrong,** written before the results:",
         rows_table(wrong_signs(r, settings)),
         "## 10. Is there enough for a model?",
         model_section(r, settings),
         "## 11. Limits, worst first",
-        limits_section(r),
+        limits_section(r, a),
         "## 12. Checks",
         f"Gate: **{'PASSED' if passed else 'NOT PASSED'}**. It is about correctness, not about a "
         "nice result.",
@@ -967,9 +1063,84 @@ def build_report(
         f"{cases} cases for the eye are in [phase4_cases](phase4_cases) and "
         "`phase4_manual_check.csv`. **The owner has not checked them yet.**",
         "## 14. Added later",
-        "Nothing in this report was thought of after the results were seen.",
+        added_section(a, c, settings, compared_with_first(r, FIRST_NUMBERS)),
     ]
     return "\n\n".join(parts) + "\n"
+
+
+def added_section(a: dict[str, Any], c: Checks, settings: OutcomeCheckSettings, same: str) -> str:
+    """Everything that was thought of after the first results."""
+    few, alike, active = settings.few, a["rise_swings"], a["activity"]
+    below, first, top = a["below_entry"], a["first_jump"], a["concentration"]
+    levels = ", ".join(f"{level} limit: {count:,}" for level, count in a["locked_levels"].items())
+    held = [
+        {
+            "quarters": quarters,
+            **{line.name: pct(line.held) for line in lines},
+        }
+        for quarters, lines in c.fewer_quarters.items()
+    ]
+    return "\n\n".join(
+        [
+            "**Everything here was thought of after the first run,** mostly by the reviewer. It "
+            "cannot support a main claim. The first report is kept in `phase4_first_run/`. " + same,
+            "### Matches that swung as much during the rise",
+            "New matches were drawn by the locked rule, but only among stocks whose daily swings "
+            "over the same 30 days were within 1.25 times of the jump stock's. "
+            f"{alike['matches']:,} matches. Crash:",
+            judged_table(alike["crash"], few),
+            "Trapped, main group:",
+            judged_table(alike["trapped"], few),
+            f"Verdict for crashes: **{alike['crash']['verdict']}**, for trapped: "
+            f"**{alike['trapped']['verdict']}**. This check may take away too much, because the "
+            "jump itself makes its own swings larger.",
+            rows_table(a["swing_medians"]),
+            "### Two kinds of heavy activity",
+            "Heavy activity means 3 times the normal turnover, **or** 5 or more days locked at the "
+            "upper limit. Main group, trapped, by turnover alone:",
+            two_rates_rows(active["turnover_trapped"], "turnover 3x", "turnover below 3x", few),
+            "Trapped, by locked days alone:",
+            two_rates_rows(active["locked_trapped"], "5+ locked days", "fewer locked days", few),
+            "Crash, all jumps in the main rates, by turnover alone:",
+            two_rates_rows(active["turnover_crash"], "turnover 3x", "turnover below 3x", few),
+            "Crash, by locked days alone:",
+            two_rates_rows(active["locked_crash"], "5+ locked days", "fewer locked days", few),
+            "### Trapped, but not below entry",
+            f"Of the {below['trapped']:,} trapped main jumps, {below['not_below_entry']:,} were "
+            "not "
+            "below the entry price on the third blocked day. Counting only holders who were below "
+            "it:",
+            judged_table(below["compared"], few),
+            f"The first locked day of these runs, by price limit: {levels}. A stock with a small "
+            "limit is blocked sooner.",
+            "### Only the first jump of each stock",
+            judged_table(first, few),
+            "### A few quarters carry much of it",
+            f"The {len(top['quarters'])} strongest quarters ({', '.join(top['quarters'])}) give "
+            f"{pct(top['share'], 0)} of the difference. Without them:",
+            rows_table([compare_line("without them", top["without"], few)]),
+            f"In tune, {top['tune_worst_bad']:,} of {top['tune_bad']:,} crashes come from the "
+            f"{top['tune_worst_jumps']:,} jumps of {top['tune_worst_quarter']}.",
+            "### How good are ranges from fewer quarters?",
+            "How often the range holds the truth on made-up data. One year has 4 quarters, tune "
+            "has "
+            "7, and the trapped main group has 28.",
+            rows_table(held),
+        ]
+    )
+
+
+def compared_with_first(results: dict[str, Any], path: Path) -> str:
+    """Say if any planned number differs from the first run, which is kept unchanged."""
+    if not path.exists():
+        return "There is no earlier run to compare with."
+    first = json.loads(path.read_text(encoding="utf-8"))
+    now = json.loads(json.dumps(results))
+    names = sorted({*first, *now} - {"code_commit"})
+    changed = [name for name in names if first.get(name) != now.get(name)]
+    if changed:
+        return f"**Planned numbers that changed since the first run:** {', '.join(changed)}."
+    return "Every planned number is the same as in the first run. Code compared them."
 
 
 def write_manual(lines: list[dict[str, object]], path: Path) -> str:
@@ -992,7 +1163,8 @@ def build_once(
     rules: Definitions,
     settings: OutcomeCheckSettings,
     metadata: dict[str, str],
-) -> tuple[OpenData, Study, dict[str, Any]]:
+    later: AddedLaterSettings,
+) -> tuple[OpenData, Study, dict[str, Any], dict[str, Any]]:
     """Copy the open data, follow every window, work out every result and save it."""
     copy_open_part(data_dir, copy, rules)
     data = load_open(copy, rules)
@@ -1002,22 +1174,28 @@ def build_once(
     save_windows(study, data, folder, metadata)
     dropped = base.every_jump.height - base.jumps.height
     results = {**metadata, **all_results(data, base, study, dropped, rules, settings)}
-    text = json.dumps(results, indent=1, sort_keys=True) + "\n"
-    (folder / RESULTS).write_text(text, encoding="utf-8", newline="\n")
-    return data, study, results
+    how = Resampling(settings.resamples, settings.tail, settings.seed)
+    added = {**metadata, **added_results(data, base, View(study, how), rules, settings, later)}
+    for name, numbers in ((RESULTS, results), (ADDED, added)):
+        text = json.dumps(numbers, indent=1, sort_keys=True) + "\n"
+        (folder / name).write_text(text, encoding="utf-8", newline="\n")
+    return data, study, results, added
 
 
 def run_outcomes(data_dir: Path) -> None:
     """Run everything, write the report, and fail if the gate is not passed."""
     commit, plan = committed_version(), plan_commit()
-    settings, rules = load_data_config(CONFIG_PATH).outcomes, load_definitions()
+    config, rules = load_data_config(CONFIG_PATH), load_definitions()
+    settings, later = config.outcomes, config.added_later
     first = first_run(FIRST_RUN, commit, rules.version)
     metadata = {"code_commit": commit, "rules_version": rules.version}
     folder, copy = data_dir / "outcomes", data_dir / "open_until_2021"
     again = data_dir / "outcomes_again"
-    build_once(data_dir, copy, again, rules, settings, metadata)
+    build_once(data_dir, copy, again, rules, settings, metadata, later)
     typer.echo("first build done")
-    data, study, results = build_once(data_dir, copy, folder, rules, settings, metadata)
+    data, study, results, added = build_once(
+        data_dir, copy, folder, rules, settings, metadata, later
+    )
     builds = same_files(hashes(again), hashes(folder))
     shutil.rmtree(again)
     typer.echo(f"built twice, identical: {all(builds.values())}")
@@ -1043,16 +1221,24 @@ def run_outcomes(data_dir: Path) -> None:
         last_date=last_date_used(copy),
         sealed_from=test_start(rules),
         sealed_copied=(copy / "jumps" / SEALED).exists(),
+        fewer_quarters={
+            count: check_ranges(
+                settings.range_check.model_copy(update={"quarters": count}),
+                settings.tail,
+                settings.seed,
+            )
+            for count in later.fewer_quarters
+        },
     )
-    charts = write_charts(study, results, CHARTS, commit)
+    charts = write_charts(study, results, CHARTS, commit, settings.few)
     cases = write_cases(
         study, data, pick_cases(study, settings.cases_per_kind, settings.seed), CASES, rules, commit
     )
     typer.echo(write_manual(cases, MANUAL))
-    NUMBERS.write_text(
-        (folder / RESULTS).read_text(encoding="utf-8"), encoding="utf-8", newline="\n"
-    )
-    report = build_report(results, checks, settings, charts, len(cases))
+    for name, target in ((RESULTS, NUMBERS), (ADDED, ADDED_NUMBERS)):
+        text = (folder / name).read_text(encoding="utf-8")
+        target.write_text(text, encoding="utf-8", newline="\n")
+    report = build_report(results, added, checks, settings, charts, len(cases))
     REPORT.write_text(report, encoding="utf-8", newline="\n")
     typer.echo(f"wrote {REPORT.as_posix()}")
     if not all(ok for _, ok in gate_lines(results, checks, settings)):

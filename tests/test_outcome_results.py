@@ -1,6 +1,7 @@
 """Count every table of the report again, with plain loops over the saved rows."""
 
 import random
+import re
 from collections import Counter
 from dataclasses import replace
 from pathlib import Path
@@ -21,9 +22,10 @@ from exitrisk.proofs.cases import KINDS, kind_of, pick_cases
 from exitrisk.proofs.fake_jumps import draw_fakes
 from exitrisk.proofs.outcome_agreement import compare_windows
 from exitrisk.proofs.second_outcomes import read
+from exitrisk.reporting import added_later
 from exitrisk.reporting import outcome_results as made
 from exitrisk.reporting.outcomes import CONFIG_PATH
-from tests.helpers import RULES
+from tests.helpers import RULES, outcome, path
 from tests.stress_market import write_stress
 
 SETTINGS = load_data_config(CONFIG_PATH).outcomes
@@ -458,6 +460,12 @@ def test_overlaps_matches_that_jump_and_model_counts(
             assert counts[name][f"{period}_jumps"] == len(part)
             assert counts[name][f"{period}_bad"] == sum(map(bad, part))
         line = counts[name]
+        have = {period: line[f"{period}_bad"] for period in ("train", "tune")}
+        for more, enough in ((0, True), (1, False)):
+            for period in have:
+                limits = {**have, period: have[period] + more}
+                tight = SETTINGS.model_copy(update={"model_cases": limits})
+                assert made.model_counts(view, tight)[name]["enough"] is enough
         assert line["enough"] == (line["train_bad"] >= 100 and line["tune_bad"] >= 30)
 
 
@@ -587,3 +595,85 @@ def test_the_comparison_of_both_methods_sees_every_difference(
         assert found.differences[name] == 1, name
         assert found.total == 1, name
         assert len(found.examples) == 1
+
+
+def test_swings_during_the_rise_use_days_t29_to_t() -> None:
+    closes = [100.0] * 50 + [110.0] * 60
+    days = pl.DataFrame({"stock_id": ["A"] * 110, "day": range(110), "adj_close": closes})
+    found = added_later.rise_swings(days, RULES, 30)["rise_swing"].to_list()
+    assert found[29] is None
+    assert found[49] == 0
+    assert found[50] > 0
+    assert found[79] > 0
+    assert found[80] == pytest.approx(0, abs=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("closes", "lower", "since"),
+    [
+        ([100.0] * 80, (5, 6, 7), 7),
+        ([100.0] * 80, (5, 6, 9, 10, 11, 12), 11),
+        ([100.0] * 5 + [None] * 2 + [100.0] * 73, (7,), 7),
+        # The first run has no locked day, so nobody counts as trapped by it.
+        ([100.0] * 5 + [None] * 3 + [100.0] * 72, (20, 21, 22), 22),
+        ([100.0] * 80, (), None),
+        ([100.0] * 80, (59, 60, 61), 61),
+    ],
+)
+def test_the_day_on_which_a_holder_is_trapped(
+    closes: list[float | None], lower: tuple[int, ...], since: int | None
+) -> None:
+    item = outcome(closes, lower=lower)
+    assert item.entry_day == 1
+    assert bool(item.trapped) is (since is not None)
+    assert added_later.trapped_since(path(closes, lower=lower), item, RULES) == since
+
+
+def test_trapped_below_entry(view: made.View, data: OpenData, table: list[Row]) -> None:
+    found = added_later.below_entry(view, data, RULES, 30)
+    prices = {
+        (stock, day): price
+        for stock, day, price in data.table.select("stock_id", "day", "adj_close").iter_rows()
+    }
+
+    def below(row: Row) -> bool:
+        """Look for the first run again, from the daily rows."""
+        if not trapped(row):
+            return False
+        days = range(row["entry_day"] + 1, row["window_end"] + 1)
+        place = data.market.paths[row["stock_id"]]
+        states = "".join(
+            "L" if place.is_lower_locked(d) else "-" if place.did_trade(d) else "n" for d in days
+        )
+        run = next(m for m in re.finditer("[Ln]{3,}", states) if "L" in m.group())
+        day = days[run.start() + 2]
+        last = max(d for s, d in prices if s == row["stock_id"] and d <= day)
+        return bool(prices[row["stock_id"], last] < row["entry_price"])
+
+    check(found["compared"]["together"], rate(table, in_main, below))
+    assert found["not_below_entry"] == sum(
+        in_main(row) and trapped(row) and not below(row) for row in table
+    )
+    levels = added_later.locked_levels(view, data, RULES)
+    assert sum(levels.values()) == found["trapped"] > 0
+
+
+def test_only_the_first_jump_of_a_stock() -> None:
+    assert added_later.first_jumps(["A", "B", "A", "C", "B"]) == [True, True, False, True, False]
+
+
+def test_the_strongest_quarters(view: made.View, table: list[Row]) -> None:
+    found = added_later.concentration(view, 2)
+    names = {id(row): quarter for row, quarter in zip(table, view.quarters, strict=True)}
+    gaps = Counter[str]()
+    for row in table:
+        line = rate([row], used, crashed)
+        if line["jumps"]:
+            gaps[names[id(row)]] += line["difference"]
+    top = [name for name, _ in gaps.most_common(2)]
+    assert found["quarters"] == top
+    assert found["share"] == pytest.approx(sum(gaps[n] for n in top) / sum(gaps.values()))
+    check(found["without"], rate([r for r in table if names[id(r)] not in top], used, crashed))
+    tune = Counter(names[id(r)] for r in table if used(r) and crashed(r) and r["period"] == "tune")
+    assert found["tune_bad"] == tune.total()
+    assert found["tune_worst_bad"] == max(tune.values())
