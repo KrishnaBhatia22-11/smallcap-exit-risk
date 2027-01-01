@@ -1,12 +1,12 @@
 # Phase 7: does machine learning beat the share price?
 
-It is about the risk for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk model` with rules version 1.1.0, code commit `ede5e5b096e2b4f22ea978a631a67970c67e0ce3`. The first real run used commit `a11758f6ae259fd9fb94435268ed5e54614e64a8`. The plan is `docs/model_plan_phase7.md`. **Tune was not opened yet.**
+It is about the risk for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk model` with rules version 1.1.0, code commit `d87c67c4ab7d574806296c5d9ad6ef60d6cd69d3`. The first real run used commit `a11758f6ae259fd9fb94435268ed5e54614e64a8`. The plan is `docs/model_plan_phase7.md`.
 
 ## 1. The answer
 
 1. **Not shown to be better than the share price.** That is the verdict for the chosen model, M1 logistic regression, in the words fixed before the first run
 2. 2015 to 2019: the riskiest 20% by the model held 42.9% of the crashes, by the share price 36.4%. Luck gives 20%. Difference +6.5 points, range -2.4 to +11.1 from whole quarters, -5.6 to +16.2 from quarters and stocks. We had seen these years before, so they flatter
-3. 2020 and 2021: [X], not opened yet
+3. 2020 and 2021, one look: 23.7% against 36.2%. Without Covid windows 42.9% against 43.4%
 4. Its percentages were not right in later years, so it may only say low, medium or high
 5. Only the sealed years from 2022 on are a real test. Nothing here is a cause or a forecast
 
@@ -19,14 +19,16 @@ Gate: **PASSED**. It is about correctness, not about a good score.
 - yes: M2 LightGBM: shuffled endings give 22.6% on average inside quarters and 19.9% inside years. Luck is 20%
 - yes: rough logistic regression: shuffled endings give 19.9% on average inside quarters and 19.7% inside years. Luck is 20%
 - yes: a planted future column was refused: added to the file, asked for by name, hidden in an honest column
-- yes: the second implementation agrees: 32,157 answers, 0 differences. It covers M1 and the rough model from the facts on, all scores and ranges, and questions A, B, C and D for M1. For M2 it adds up the finished trees by hand, but it does not train them
+- yes: the second implementation agrees: 42,656 answers, 0 differences. It covers M1 and the rough model from the facts on, all scores and ranges, and questions A, B, C and D for M1. For M2 it adds up the finished trees by hand, but it does not train them
 - yes: everything on train comes out the same twice, LightGBM bit by bit
-- yes: each opened jump, scored alone from the frozen file, gets the same group as in the list. Only the 23 jumps with a missing fact are refused
+- yes: each opened jump, scored alone from the frozen file, gets the same group as in the list. Only the 24 jumps with a missing fact are refused
 - yes: R0, R1 and R3 get the scores and ranges of Phase 6
 - yes: the files of features and labels are those checked in Phase 5, with the jumps and endings of Phase 4
 - yes: the locked rules equal the tag `definitions-v1.1.0`
 - yes: rule-v1 equals its tag
-- yes: the last jump that was opened is from 2019-08-07. The calendar ends on 2021-12-31, and the sealed part starts on 2022-01-01
+- yes: the last jump that was opened is from 2021-08-13. The calendar ends on 2021-12-31, and the sealed part starts on 2022-01-01
+- yes: model-v1 was in Git (commit `d87c67c`) before tune was opened, and it was not changed since
+- yes: tune gives the same numbers as in the one look
 
 ## 3. Train: 2015 to 2019, walking forward
 
@@ -92,7 +94,58 @@ Chosen again for every test year, only from jumps whose window had closed before
 
 ## 4. The one look at tune
 
-[X] Tune was not opened. The frozen model must be in Git first.
+Opened on 2027-01-01T18:36:08+00:00 with commit `d87c67c`, after model-v1 was committed and tagged. Nothing was changed afterwards. Tune has 7 quarters, so the ranges are rough. It is not new: we had seen R1 and R3 on it. Only the chosen model counts, the other is shown for information.
+
+### All of tune
+
+|  | jumps | bad endings | found in the riskiest 20% | 95% range | AUC | average precision | Brier score |
+|---|---|---|---|---|---|---|---|
+| R0 everybody the same | 1,061 | 86 | 20.0% | 20.0% to 20.0% | 0.500 | 0.093 | 0.0751 |
+| R1 share price | 1,061 | 86 | 36.2% | 25.9% to 53.6% | 0.640 | 0.137 | 0.0734 |
+| R3 points card | 1,061 | 86 | 27.0% | 16.8% to 51.0% | 0.587 | 0.112 | 0.0760 |
+| M1 logistic regression **(chosen)** | 1,061 | 86 | 23.7% | 7.5% to 65.0% | 0.542 | 0.111 | 0.0857 |
+| M2 LightGBM | 1,061 | 86 | 27.2% | 5.7% to 50.0% | 0.531 | 0.098 | 0.0860 |
+
+| minus R1 share price | difference, points | 95% range, quarters | 95% range, quarters and stocks | both above zero |
+|---|---|---|---|---|
+| R3 points card | -9.3 | -16.3 to +5.4 | -22.6 to +13.5 | no |
+| M1 logistic regression | -12.5 | -25.4 to +20.5 | -30.4 to +26.7 | no |
+| M2 LightGBM | -9.0 | -27.3 to +7.8 | -32.7 to +15.1 | no |
+
+### Without Covid windows
+
+|  | jumps | bad endings | found in the riskiest 20% | 95% range | AUC | average precision | Brier score |
+|---|---|---|---|---|---|---|---|
+| R0 everybody the same | 976 | 42 | 20.0% | 20.0% to 20.0% | 0.500 | 0.044 | 0.0452 |
+| R1 share price | 976 | 42 | 43.4% | 30.1% to 58.8% | 0.734 | 0.084 | 0.0443 |
+| R3 points card | 976 | 42 | 41.0% | 24.0% to 56.5% | 0.702 | 0.078 | 0.0465 |
+| M1 logistic regression **(chosen)** | 976 | 42 | 42.9% | 17.4% to 69.2% | 0.736 | 0.106 | 0.0562 |
+| M2 LightGBM | 976 | 42 | 35.7% | 9.7% to 55.0% | 0.694 | 0.077 | 0.0570 |
+
+| minus R1 share price | difference, points | 95% range, quarters | 95% range, quarters and stocks | both above zero |
+|---|---|---|---|---|
+| R3 points card | -2.4 | -12.7 to +11.4 | -24.8 to +19.9 | no |
+| M1 logistic regression | -0.5 | -25.3 to +24.3 | -36.2 to +38.5 | no |
+| M2 LightGBM | -7.7 | -33.7 to +12.1 | -41.7 to +24.3 | no |
+
+### Groups of risk on tune
+
+|  | group | jumps | bad endings | rate |
+|---|---|---|---|---|
+| R1 share price: All of tune | low | 465 | 20 | 4.3% |
+| R1 share price: All of tune | medium | 364 | 30 | 8.2% |
+| R1 share price: All of tune | high | 232 | 36 | 15.5% |
+| M1 logistic regression: All of tune | low | 266 | 18 | 6.8% |
+| M1 logistic regression: All of tune | medium | 464 | 24 | 5.2% |
+| M1 logistic regression: All of tune | high | 331 | 44 | 13.3% |
+| R1 share price: Without Covid windows | low | 435 | 4 | 0.9% |
+| R1 share price: Without Covid windows | medium | 339 | 19 | 5.6% |
+| R1 share price: Without Covid windows | high | 202 | 19 | 9.4% |
+| M1 logistic regression: Without Covid windows | low | 235 | 1 | 0.4% |
+| M1 logistic regression: Without Covid windows | medium | 443 | 13 | 2.9% |
+| M1 logistic regression: Without Covid windows | high | 298 | 28 | 9.4% |
+
+**The verdict in the end: not shown to be better than the share price.**
 
 ## 5. Questions
 
@@ -230,7 +283,9 @@ All four must hold: found divided by expected 0.8 to 1.25, in each year 0.67 to 
 |  | found / expected | single years | slope | largest gap of 5 groups, points |
 |---|---|---|---|---|
 | M1 logistic regression, train | 1.97, **fails** | 1.15 to 3.50, **fails** | 1.02 | 12.5, **fails** |
+| M1 logistic regression, tune | 0.59, **fails** | 0.45 to 0.68, **fails** | 0.17, **fails** | 19.8, **fails** |
 | M2 LightGBM, train | 1.94, **fails** | 1.04 to 3.23, **fails** | 1.22 | 16.0, **fails** |
+| M2 LightGBM, tune | 0.58, **fails** | 0.41 to 0.69, **fails** | 0.10, **fails** | 18.4, **fails** |
 
 **It may only say low, medium or high.** At least one condition of the plan fails.
 
@@ -243,6 +298,8 @@ M1 logistic regression, year by year:
 | 2017 | 1.15 |
 | 2018 | 3.50 |
 | 2019 | 2.68 |
+| 2020 | 0.68 |
+| 2021 | 0.45 |
 
 ![Are the percentages right?](phase7_charts/3_percentages.png)
 
@@ -259,11 +316,35 @@ M1 logistic regression, year by year:
 
 Difference to the card: +5.1 points, quarters -4.0 to +13.7, quarters and stocks -8.4 to +17.8: **not shown to be better than the rough card**.
 
+### tune: All of tune
+
+|  | jumps | bad endings | found in the riskiest 20% | 95% range | AUC | average precision | Brier score |
+|---|---|---|---|---|---|---|---|
+| rough card of Phase 6 | 1,001 | 129 | 42.5% | 36.2% to 49.7% | 0.738 | 0.246 | 0.1076 |
+| rough logistic regression | 1,001 | 129 | 43.4% | 36.4% to 53.7% | 0.770 | 0.353 | 0.1028 |
+
+Difference to the card: +0.9 points, quarters -5.7 to +6.4, quarters and stocks -10.3 to +13.2: **not shown to be better than the rough card**.
+
+### tune: Without Covid windows
+
+|  | jumps | bad endings | found in the riskiest 20% | 95% range | AUC | average precision | Brier score |
+|---|---|---|---|---|---|---|---|
+| rough card of Phase 6 | 924 | 108 | 42.1% | 35.0% to 49.7% | 0.738 | 0.220 | 0.0990 |
+| rough logistic regression | 924 | 108 | 45.2% | 36.0% to 56.8% | 0.765 | 0.341 | 0.0936 |
+
+Difference to the card: +3.1 points, quarters -0.5 to +8.6, quarters and stocks -7.5 to +15.9: **not shown to be better than the rough card**.
+
 |  | group | jumps | bad endings | rate |
 |---|---|---|---|---|
 | rough model, train, 2015 to 2019 | low | 583 | 16 | 2.7% |
 | rough model, train, 2015 to 2019 | medium | 623 | 28 | 4.5% |
 | rough model, train, 2015 to 2019 | high | 239 | 49 | 20.5% |
+| rough model, tune: All of tune | low | 351 | 10 | 2.8% |
+| rough model, tune: All of tune | medium | 318 | 30 | 9.4% |
+| rough model, tune: All of tune | high | 332 | 89 | 26.8% |
+| rough model, tune: Without Covid windows | low | 325 | 8 | 2.5% |
+| rough model, tune: Without Covid windows | medium | 299 | 29 | 9.7% |
+| rough model, tune: Without Covid windows | high | 300 | 71 | 23.7% |
 
 ## 8. Shuffled endings
 
@@ -283,7 +364,7 @@ Difference to the card: +5.1 points, quarters -4.0 to +13.7, quarters and stocks
 | main score of M1 on train | 33.0% to 44.0% | 42.9% | right |
 | main score of M2 on train | 30.0% to 43.0% | 41.0% | right |
 | chosen model minus R1 on train, points | -3.0 to +7.0 | +6.5 | right |
-| main score of the chosen model on tune | 25.0% to 45.0% | [X] | [X] |
+| main score of the chosen model on tune | 25.0% to 45.0% | 23.7% | wrong |
 | AUC inside the price groups | 0.520 to 0.620 | 0.652 | wrong |
 | main score of the rough trapped model | 42.0% to 56.0% | 54.8% | right |
 | the chosen model | M1 | M1 | right |
