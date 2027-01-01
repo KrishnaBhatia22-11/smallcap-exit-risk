@@ -1,6 +1,6 @@
 # Phase 6: a simple rule
 
-It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `2240212cab2d912b779b5609f670386c94421920`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`.
+It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `63087b536d592d636da055067556237953fdf86e`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`.
 
 ## 1. The rule (rule-v1)
 
@@ -110,12 +110,12 @@ Opened on 2027-01-01T14:58:33+00:00 with commit `2240212`, after rule-v1 was com
 
 |  | group | jumps | bad endings | rate |
 |---|---|---|---|---|
+| All of tune | high | 232 | 36 | 15.5% |
 | All of tune | low | 465 | 20 | 4.3% |
 | All of tune | medium | 364 | 30 | 8.2% |
-| All of tune | high | 232 | 36 | 15.5% |
+| Without Covid windows | high | 202 | 19 | 9.4% |
 | Without Covid windows | low | 435 | 4 | 0.9% |
 | Without Covid windows | medium | 339 | 19 | 5.6% |
-| Without Covid windows | high | 202 | 19 | 9.4% |
 
 **It held up**: the plan asks for a main score above 20% and a higher crash rate in the high group than in the low one, with and without Covid windows.
 
@@ -142,12 +142,12 @@ Opened on 2027-01-01T14:58:33+00:00 with commit `2240212`, after rule-v1 was com
 | train, 2015 to 2019 | low | 851 | 22 | 2.6% |
 | train, 2015 to 2019 | medium | 483 | 37 | 7.7% |
 | train, 2015 to 2019 | high | 111 | 34 | 30.6% |
+| tune: All of tune | high | 139 | 43 | 30.9% |
 | tune: All of tune | low | 516 | 18 | 3.5% |
 | tune: All of tune | medium | 346 | 68 | 19.7% |
-| tune: All of tune | high | 139 | 43 | 30.9% |
+| tune: Without Covid windows | high | 123 | 34 | 27.6% |
 | tune: Without Covid windows | low | 484 | 15 | 3.1% |
 | tune: Without Covid windows | medium | 317 | 59 | 18.6% |
-| tune: Without Covid windows | high | 123 | 34 | 27.6% |
 
 ## 6. Proofs
 

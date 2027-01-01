@@ -19,7 +19,7 @@ from exitrisk.config import load_definitions
 from exitrisk.ingest.download import DataConfig, RuleSettings, load_data_config
 from exitrisk.jumps.build import test_start
 from exitrisk.models.inputs import checksums
-from exitrisk.models.rule import CANDIDATES, Jump, Learned, from_dict
+from exitrisk.models.rule import CANDIDATES, EVERYBODY, GROUPS, Jump, Learned, from_dict
 from exitrisk.models.walk_forward import shuffle_test
 from exitrisk.reporting.features import COPY, FOLDER
 from exitrisk.reporting.outcomes import (
@@ -158,7 +158,8 @@ def group_table(rows: Sequence[tuple[str, dict[str, Any]]]) -> str:
     """Rates of the low, medium and high group."""
     found = []
     for name, line in rows:
-        for group, numbers in line["groups"].items():
+        for group in [name for name in (EVERYBODY, *GROUPS) if name in line["groups"]]:
+            numbers = line["groups"][group]
             found.append(
                 {
                     "": name,

@@ -386,3 +386,15 @@ def test_facts_that_cannot_be_true_are_refused(bad: list[str]) -> None:
     done = CliRunner().invoke(app, ["rule", *words])
     assert isinstance(done.exception, SystemExit)
     assert done.exit_code == 2
+
+
+def test_a_third_run_gives_the_same_files(stages: dict[str, Any], tmp_path: Path) -> None:
+    """Without the flag, the numbers come from the record of the look, and nothing may change."""
+    write_data(tmp_path)
+    for name in ("rule_v1.json", "phase6_tune_look.json", "phase6_first_run.json"):
+        text = (stages["folder"] / name).read_text(encoding="utf-8")
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    assert run(tmp_path, FROZEN_COMMIT, look=False)[0] == 0
+    for name in ("phase6_rule.md", "phase6_rule.json", "phase6_tune_look.json"):
+        again = (tmp_path / name).read_text(encoding="utf-8")
+        assert again == (stages["folder"] / name).read_text(encoding="utf-8"), name
