@@ -238,6 +238,8 @@ uses it 30 days earlier. The blind spot is real all the same. Our test for it us
 
 **Slips, logged openly**
 
+- While refreshing `Project Files`, I overwrote an old `README.md` there. It was an old copy of `reports/README.md`, and it is
+  restored from Git.
 - One early count of the reviewer used the label column `future_in_main_rates` for tune as well as train. Only combined
   counts were seen, no rate. It was done again on train only.
 - To test the guard, the reviewer loaded the tune training data once and printed the number of rows, 1,061.
