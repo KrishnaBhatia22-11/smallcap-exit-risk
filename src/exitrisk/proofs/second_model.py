@@ -141,6 +141,17 @@ class Logistic:
             found += self.applied(year, alpha, [r for r, yes in zip(self.rows, inside) if yes])  # noqa: B905
         return found
 
+    def latest(self, year: int, years: int | None, alpha: float) -> list[Row]:
+        """Score one year with what the latest years before it teach."""
+        who = self.teachers(year) & (self.year >= (0 if years is None else year - years))
+        weights = newton(prepared(self.raw[who], self.raw[who], self.names), self.bad[who], alpha)
+        rows = [row for row in self.rows if row["date"].year == year]
+        table = prepared(self.raw[who], columns(rows, self.names), self.names)
+        return [
+            {**row, "level": p, "taught": int(who.sum())}
+            for row, p in zip(rows, estimate(weights, table).tolist(), strict=True)
+        ]
+
     def applied(self, year: int | None, alpha: float, rows: list[Row]) -> list[Row]:
         """Score any rows with what was learned before a year, or on everything."""
         who, weights = self.teachers(year), self.trained(year, alpha)

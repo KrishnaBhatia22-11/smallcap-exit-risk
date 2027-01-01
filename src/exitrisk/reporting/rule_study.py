@@ -275,9 +275,17 @@ def _covid(jump: Jump, setup: Setup) -> bool:
 
 
 def begin_look(path: Path, commit: str, frozen: dict[str, str]) -> dict[str, Any]:
-    """Write down that tune is opened, before it is. An older record is never replaced."""
+    """Write down that tune is opened, before it is. An older record is never replaced.
+
+    A look that broke off can only be finished by the same code.
+    """
     if path.exists():
         record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        if record["numbers"] is None and record["commit"] != commit:
+            raise FrozenRuleError(
+                f"{path.as_posix()}: the look broke off with commit {record['commit'][:7]}. Other "
+                "code may not finish it. The owner must decide"
+            )
         return record
     if git("log", "-1", "--format=%h", "--", path.as_posix()):
         raise FrozenRuleError(f"{path.as_posix()} is missing, but Git knows it. Tune was opened")

@@ -18,6 +18,7 @@ from exitrisk.reporting.rule_study import load_frozen
 MOST_REASONS = 3
 SMALL_SHARE = 0.01  # On the scale of ln(p / (1 - p)). Less than this is no reason.
 LEAST_RISE = 0.5  # Rule 7 and 8: 50% itself, and 50 points more than the market.
+NEEDS_ALL = "the model needs every fact. Missing:"
 WHOLE = ("upper_locked_days", "lower_locked_days", "trade_to_trade")
 NEARLY = 1e-9  # A rise of exactly 50% can be stored as 0.4999999999999998.
 
@@ -51,17 +52,24 @@ def in_words(name: str, value: float) -> str:
 
 
 def reasons(model: Model, facts: Facts) -> dict[str, list[str]]:
-    """The facts that move the estimate most, up and down, next to the middle learning jump."""
-    shares = np.asarray(model.fitted.shares(model.preparation.table([facts])))[0]
+    """The facts that move the estimate most, up and down, against the middle learning jump.
+
+    A fact counts by how much the estimate would change if it had its middle value.
+    """
     lines = model.preparation.lines
+    middle: Facts = {line.name: None for line in lines}  # A missing fact gets the middle value.
+    own, usual = np.asarray(model.fitted.shares(model.preparation.table([facts, middle])))
+    shares = own - usual
     order = sorted(range(len(lines)), key=lambda place: -abs(shares[place]))
     found: dict[str, list[str]] = {"higher": [], "lower": []}
     for place in order:
         line, share, value = lines[place], float(shares[place]), facts[lines[place].name]
         side = found["higher" if share > 0 else "lower"]
-        if abs(share) >= SMALL_SHARE and value is not None and len(side) < MOST_REASONS:
-            middle = in_words(line.name, back(line.name, line.fill))
-            side.append(f"{in_words(line.name, value)} (middle jump: {middle})")
+        if abs(share) < SMALL_SHARE or value is None or len(side) >= MOST_REASONS:
+            continue
+        said, other = (in_words(line.name, one) for one in (value, back(line.name, line.fill)))
+        if said != other:
+            side.append(f"{said} (middle jump: {other})")
     return found
 
 
@@ -79,13 +87,17 @@ def read_model_facts(words: Sequence[str], config: DataConfig) -> dict[str, floa
             value = float(text)
         except ValueError as error:
             raise typer.BadParameter(f"{word}: {text} is not a number") from error
-        low, high = possible[name]
+        low, high = config.model.sensible.get(name, possible[name])
         fits = math.isfinite(value) and (low is None or value >= low - NEARLY)
         fits = fits and (high is None or value <= high + NEARLY)
         if not fits or (name in WHOLE and not value.is_integer()):
             raise typer.BadParameter(f"{word}: {name} cannot have this value for a jump")
         facts[name] = value
     check_jump(facts)
+    most = possible["upper_locked_days"][1]
+    locked = facts.get("upper_locked_days", 0) + facts.get("lower_locked_days", 0)
+    if most is not None and locked > most:
+        raise typer.BadParameter(f"more than {most:.0f} locked days do not fit into the rise")
     return facts
 
 
@@ -104,6 +116,15 @@ def needed(model: Model, facts: Mapping[str, float]) -> list[str]:
     return [name for name in model.preparation.names if name not in facts]
 
 
+def strange(model: Model, facts: Mapping[str, float]) -> list[str]:
+    """Facts unlike nearly everything that the model learned from."""
+    return [
+        f"  careful: {line.name} lies outside nearly all jumps it learned from"
+        for line in model.preparation.lines
+        if line.outside(facts[line.name])
+    ]
+
+
 def may_show_percentages(content: Mapping[str, object], look: Path) -> bool:
     """Only if train **and** the one look at tune allowed it."""
     if content["percentages_on_train"] is not True or not look.exists():
@@ -118,7 +139,7 @@ def score_lines(facts: Mapping[str, float], frozen: Path, rule_file: Path, look:
     crash, trapped = (read_model(content[name]) for name in ("crash", "trapped"))
     missing = needed(crash, facts)
     if missing:
-        raise typer.BadParameter(f"the model needs every fact. Missing: {', '.join(missing)}")
+        raise typer.BadParameter(f"{NEEDS_ALL} {', '.join(missing)}")
     estimate = float(crash.estimates([facts])[0])
     lines = [f"crash: {crash.group(estimate)} risk ({content['version']}, {crash.kind})"]
     if may_show_percentages(content, look):
@@ -127,9 +148,7 @@ def score_lines(facts: Mapping[str, float], frozen: Path, rule_file: Path, look:
         lines.append("  no percentage: its percentages are not shown to be right in later years")
     for side, sentences in reasons(crash, facts).items():
         lines += [f"  goes with a {side} estimate: {sentence}" for sentence in sentences]
-    for line in crash.preparation.lines:
-        if line.outside(facts[line.name]):
-            lines.append(f"  careful: {line.name} lies outside nearly all jumps it learned from")
+    lines += strange(crash, facts)
     rule = load_frozen(rule_file)["crash"]
     if all(name in facts for name in NEEDS[rule.name]):
         lines.append(f"the share price alone (rule-v1) says: {rule.group(rule.level(facts))} risk")
@@ -140,6 +159,7 @@ def score_lines(facts: Mapping[str, float], frozen: Path, rule_file: Path, look:
         group = trapped.group(float(trapped.estimates([facts])[0]))
         lines.append(f"trapped, rough model: {group} risk. It rests on few cases, nearly all at "
                      "narrow price limits")  # fmt: skip
+        lines += strange(trapped, facts)
     return [*lines, ONLY, NOT_A_FORECAST]
 
 

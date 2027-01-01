@@ -11,8 +11,16 @@ import polars as pl
 from exitrisk.evaluate.drawn import found_at_the_top, pairs_in_order
 from exitrisk.evaluate.ranking import by_level, main_score
 from exitrisk.features.catalog import CRASH_SET
-from exitrisk.models.learners import LOGISTIC, Endings, fit
-from exitrisk.models.model import Spec, endings_of, lay_ground, learn_model, quick_scores
+from exitrisk.models.learners import LOGISTIC, Endings, Setting, fit
+from exitrisk.models.model import (
+    Fold,
+    Spec,
+    endings_of,
+    lay_ground,
+    learn_model,
+    quick_scores,
+)
+from exitrisk.models.prepare import Numbers
 from exitrisk.models.rule import GROUPS, PRICE, Jump, learn, learning_jumps
 from exitrisk.models.walk_forward import Scored, score_all, summary
 from exitrisk.reporting.model_study import (
@@ -106,7 +114,7 @@ def question_a(judged: Mapping[str, Judged], work: Work) -> dict[str, Any]:
         found[name] = {
             "inside": inside,
             "follows_price": by_year(line, price),
-            "knows_more": all(
+            "beats_luck": all(
                 ends is not None and ends[0] > 1 / 2
                 for ends in (inside["all"]["range"], inside["all"]["range_both"])
             ),
@@ -114,6 +122,18 @@ def question_a(judged: Mapping[str, Judged], work: Work) -> dict[str, Any]:
     top = found_at_the_top(work.share)
     main, one, two = arena.score(rule, top)
     value, price_one, price_two = arena.score(price, top)
+    for name in MODELS:
+        ours, left, right = arena.score(judged[name], top)
+        inner, by_quarter, both = arena.score(judged[name], pairs_in_order, price_strata(rule))
+        base, base_one, base_two = arena.score(price, pairs_in_order, price_strata(rule))
+        found[name]["against_plain_price"] = {
+            "main": None if ours is None or value is None else ours - value,
+            "main_range": arena.ends(minus(left, price_one)),
+            "main_both": arena.ends(minus(right, price_two)),
+            "inside": None if inner is None or base is None else inner - base,
+            "inside_range": arena.ends(minus(by_quarter, base_one)),
+            "inside_both": arena.ends(minus(both, base_two)),
+        }
     found[PLAIN_PRICE] |= {
         "main": value,
         "range": arena.ends(price_one),
@@ -185,23 +205,24 @@ def with_seed(task: Seeded) -> float | None:
     return score
 
 
-def order_changes(jumps: Sequence[Jump], work: Work) -> float:
-    """The largest change of an estimate of M1 if the rows come in another order."""
-    spec = work.spec(LOGISTIC, CRASH_SET)
+def order_changes(jumps: Sequence[Jump], settings: Mapping[int, Setting], work: Work) -> float:
+    """The largest change of an estimate of M1, in any test year, if its rows are mixed."""
+    spec, largest = work.spec(LOGISTIC, CRASH_SET), 0.0
     ground = lay_ground(jumps, work.first_days(), spec)
-    fold = ground.folds[max(ground.folds)]
-    known = [ground.jumps[place] for place in fold.known]
-    largest, first = 0.0, None
-    setting = {"alpha": work.settings.alphas[work.settings.fallback]}
-    bad = endings_of(known)
-    for number in range(work.settings.seeds):
-        places = list(range(len(known)))
-        random.Random(number).shuffle(places)
-        fitted = fit(spec.kind, setting, fold.known_table[places], bad[places], work.settings)
-        estimates = fitted.estimate(fold.test_table)
-        if first is None:
-            first = estimates
-        largest = max(largest, float(np.abs(estimates - first).max()))
+    for year, setting in settings.items():
+        fold = ground.folds[year]
+        bad = endings_of([ground.jumps[place] for place in fold.known])
+
+        def estimates(places: list[int], fold: Fold = fold, bad: Endings = bad,
+                      setting: Setting = setting) -> Numbers:  # fmt: skip
+            fitted = fit(spec.kind, setting, fold.known_table[places], bad[places], work.settings)
+            return fitted.estimate(fold.test_table)
+
+        usual = estimates(list(range(len(bad))))
+        for number in range(work.settings.seeds):
+            places = list(range(len(bad)))
+            random.Random(number).shuffle(places)
+            largest = max(largest, float(np.abs(estimates(places) - usual).max()))
     return largest
 
 
@@ -221,13 +242,14 @@ def without_year(task: Seeded) -> dict[str, Any]:
     }
 
 
-def question_c(jumps: list[Jump], work: Work) -> dict[str, Any]:
+def question_c(jumps: list[Jump], trained: Trained, work: Work) -> dict[str, Any]:
     """Is the result the same with other seeds and without each year?"""
     seeds = [Seeded(number, jumps, work) for number in range(work.settings.seeds)]
     years = sorted({jump.date.year for jump in jumps})
+    settings = {year: model.setting for year, model in trained.walked["M1"].models.items()}
     return {
         "seeds": run_all(with_seed, seeds, work.settings.workers),
-        "order_changes": order_changes(jumps, work),
+        "order_changes": order_changes(jumps, settings, work),
         "without_year": run_all(
             without_year, [Seeded(year, jumps, work) for year in years], work.settings.workers
         ),

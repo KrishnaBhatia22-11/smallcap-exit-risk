@@ -6,7 +6,7 @@ points where extremes are cut off, the average and the spread. No ending is ever
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from statistics import fmean
 from typing import Any
 
@@ -65,7 +65,10 @@ def back(name: str, value: float) -> float:
 
 @dataclass(frozen=True)
 class Line:
-    """What was learned about one fact. `low` and `high` are empty if it is not cut off."""
+    """What was learned about one fact. `low` and `high` are empty if it is not cut off.
+
+    `lowest` and `highest` are the ends of what was seen. They only serve to warn.
+    """
 
     name: str
     fill: float
@@ -73,6 +76,8 @@ class Line:
     high: float | None
     average: float
     spread: float
+    lowest: float
+    highest: float
 
     def cut(self, value: float) -> float:
         """Bring a value back to the two points."""
@@ -86,9 +91,9 @@ class Line:
         return (self.cut(known) - self.average) / self.spread if self.spread else 0.0
 
     def outside(self, value: float) -> bool:
-        """True if the value was cut off."""
+        """True if the value was cut off, or if no learning jump had one so low or high."""
         known = rescale(self.name, value)
-        return self.cut(known) != known
+        return self.cut(known) != known or not self.lowest <= known <= self.highest
 
 
 @dataclass(frozen=True)
@@ -125,11 +130,11 @@ def learn_line(name: str, rows: Sequence[Facts], tail: float) -> Line:
     low = high = None
     if SCALES[name].cut:
         low, high = point(every, tail), point(every, 1 - tail)
-    unscaled = Line(name, fill, low, high, 0.0, 1.0)
+    unscaled = Line(name, fill, low, high, 0.0, 1.0, every[0], every[-1])
     values = [unscaled.cut(value) for value in every]
     average = fmean(values)
     spread = math.sqrt(fmean((value - average) ** 2 for value in values))
-    return Line(name, fill, low, high, average, spread if spread > NO_SPREAD else 0.0)
+    return replace(unscaled, average=average, spread=spread if spread > NO_SPREAD else 0.0)
 
 
 def learn_preparation(names: Sequence[str], rows: Sequence[Facts], tail: float) -> Preparation:

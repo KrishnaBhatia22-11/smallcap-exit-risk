@@ -228,6 +228,7 @@ class ModelSettings(BaseModel):
     shuffles: dict[str, int]
     shuffle_range: tuple[float, float]
     workers: int = Field(gt=0)
+    sensible: dict[str, tuple[float, float]]
     guesses: dict[str, tuple[float, float]]
 
 

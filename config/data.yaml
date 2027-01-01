@@ -272,6 +272,16 @@ model:
   shuffles: {M1: 1000, M2: 200, trapped: 1000}
   shuffle_range: [0.17, 0.23]
   workers: 8
+  # Added after the review: one typed jump outside these is refused. Far outside all that was seen.
+  sensible:
+    own_return: [0.5, 100]
+    largest_day_share: [0.0333, 3]      # The best of 30 days holds at least 1/30 of the rise.
+    swing_before: [0, 1]
+    swing_during: [0, 1]
+    turnover_multiple: [0, 1000000]
+    turnover_vs_market: [0, 1000000]
+    raw_price: [0.01, 1000000]
+    price_vs_past_high: [-1, 1000]
   guesses:
     m1_train: [0.33, 0.44]
     m2_train: [0.30, 0.43]

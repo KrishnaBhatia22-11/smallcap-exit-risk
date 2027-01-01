@@ -5,7 +5,7 @@ import json
 import math
 import random
 from dataclasses import replace
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -45,9 +45,11 @@ from exitrisk.models.model import (
     walk_model,
 )
 from exitrisk.models.prepare import SCALES, back, learn_line, learn_preparation, rescale
-from exitrisk.models.rule import Jump, learning_jumps
-from exitrisk.models.walk_forward import Scored, count_years, ranges
+from exitrisk.models.rule import Jump, learn, learning_jumps
+from exitrisk.models.walk_forward import Scored, count_years, ranges, walk_forward
 from exitrisk.proofs import second_model as second
+from exitrisk.reporting import model as report
+from exitrisk.reporting import model_questions as questions
 from exitrisk.reporting import model_study as study
 from exitrisk.reporting.model_questions import (
     latest,
@@ -58,7 +60,16 @@ from exitrisk.reporting.model_questions import (
     rank_correlation,
 )
 from exitrisk.reporting.model_second import plain
-from exitrisk.reporting.model_study import Judged, adds_value, choose_model, of_model, verdict
+from exitrisk.reporting.model_study import (
+    Judged,
+    Trained,
+    adds_value,
+    choose_model,
+    of_model,
+    verdict,
+)
+from exitrisk.reporting.model_words import in_words, reasons
+from exitrisk.reporting.rule_study import Setup
 from tests.test_rule import NUMBERS, first_days, made_up_jumps
 
 FULL = load_data_config(CONFIG_PATH).model
@@ -95,6 +106,47 @@ JUMPS = full_jumps(1)
 def spec(kind: str = LOGISTIC, names: tuple[str, ...] = CRASH_SET,
          settings: ModelSettings = SMALL) -> Spec:  # fmt: skip
     return Spec(kind, names, settings, NUMBERS.window_days)
+
+
+def made_up_work(draws: int = 60) -> study.Work:
+    """Everything a question needs, with a calendar of plain days."""
+    dates = {n: date(2012, 1, 1) + timedelta(days=n) for n in range(3653)}
+    full = load_data_config(CONFIG_PATH)
+    setup = Setup(full.rule, NUMBERS, Resampling(draws, 0.025, 7), dates)
+    few = SMALL.model_copy(update={"trees": [5, 8], "seeds": 3, "worst": 4})
+    return study.Work(setup, few)
+
+
+@pytest.fixture(scope="module")
+def trained() -> Trained:
+    return study.study_train(JUMPS, full_jumps(2), made_up_work())
+
+
+# --- The plan ---
+
+
+def test_every_number_of_the_plan() -> None:
+    """The plan was fixed before the first run. Changing a setting must fail here."""
+    found = FULL.model_dump(exclude={"sensible", "workers"})
+    assert found == {
+        "first_inner_year": 2013, "least_bad": 10, "fallback": 3, "cut_tail": 0.01,
+        "alphas": [3000, 1000, 300, 100, 30, 10, 3, 1],
+        "leaves": [2, 4, 8], "trees": [60, 150], "least_in_leaf": [50, 20],
+        "tree_params": {
+            "learning_rate": 0.05, "feature_fraction": 0.5, "bagging_fraction": 0.8,
+            "bagging_freq": 1, "lambda_l2": 1.0,
+        },
+        "seed": 20270101, "high_from": 0.8, "low_under": 0.4,
+        "ratio_all": (0.8, 1.25), "ratio_year": (0.67, 1.5), "slope": (0.8, 1.25),
+        "calibration_groups": 5, "largest_gap": 0.05,
+        "seeds": 20, "more_years": [1, 2, 3, 4, 5], "more_years_test": [2017, 2018, 2019],
+        "improving": 0.02, "worst": 10,
+        "shuffles": {"M1": 1000, "M2": 200, "trapped": 1000}, "shuffle_range": (0.17, 0.23),
+        "guesses": {
+            "m1_train": (0.33, 0.44), "m2_train": (0.30, 0.43), "gain_train": (-0.03, 0.07),
+            "tune": (0.25, 0.45), "inside_price": (0.52, 0.62), "trapped": (0.42, 0.56),
+        },
+    }  # fmt: skip
 
 
 # --- Preparation ---
@@ -485,6 +537,171 @@ def test_the_second_program_imports_nothing_from_the_project_or_the_model_packag
     names = [a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names]
     names += [n.module or "." for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)]
     assert not [n for n in names if n.startswith((".", "exitrisk", "sklearn", "lightgbm"))]
+
+
+def test_the_walk_of_a_rule_is_that_of_phase_6() -> None:
+    work = made_up_work()
+    for name in study.RULES:
+        ours = study.walk_rule(name, JUMPS, work).scored
+        assert ours == walk_forward(name, JUMPS, work.setup.walk())
+
+
+def test_windows_that_touch_covid_are_left_out() -> None:
+    work = made_up_work()
+    place = {when: day for day, when in work.setup.dates.items()}
+    first, last = work.setup.settings.covid
+    days = {
+        "before": place[first] - 66, "touches": place[first] - 65,
+        "last day": place[last] - 1, "after": place[last],
+    }  # fmt: skip
+    jumps = [replace(JUMPS[0], stock=name, day=day) for name, day in days.items()]
+    assert [jump.stock for jump in study.calm(jumps, work)] == ["before", "after"]
+
+
+@pytest.mark.parametrize(("train", "tune"), [(True, True), (True, False), (False, True)])
+def test_percentages_need_train_and_tune(
+    trained: Trained, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, train: bool, tune: bool
+) -> None:
+    work, jumps = made_up_work(), {"crash": JUMPS[:300], "trapped": full_jumps(2)[:300]}
+    content = study.frozen_model(trained.found["chosen"], trained.models, trained.found, "1")
+    study.write_frozen(tmp_path / "model.json", content)
+    rules = {"crash": learn("R1", JUMPS, NUMBERS), "trapped": learn("trapped", JUMPS, NUMBERS)}
+    monkeypatch.setattr(study, "load_frozen", lambda _: rules)
+    monkeypatch.setattr(study, "allowed", lambda *_: tune)
+    some = replace(trained, found={**trained.found, "percentages": train})
+    found = study.study_tune(jumps, jumps, some, tmp_path / "model.json", tmp_path, work)
+    assert found["percentages"] is (train and tune)
+
+
+def test_seeds_differ_and_the_first_is_the_seed_of_the_plan(trained: Trained) -> None:
+    work = made_up_work()
+    scores = [questions.with_seed(questions.Seeded(n, JUMPS, work)) for n in range(4)]
+    assert scores[0] == trained.found["lines"]["M2"]["main"]
+    assert len(set(scores)) > 1
+
+
+def test_mixed_rows_really_are_mixed(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: set[bytes] = set()
+    real = fit
+
+    def watched(kind: str, setting: Any, table: Any, *more: Any) -> Any:  # noqa: ANN401
+        seen.add(table.tobytes())
+        return real(kind, setting, table, *more)
+
+    monkeypatch.setattr(questions, "fit", watched)
+    assert questions.order_changes(JUMPS, {2016: {"alpha": 10}}, made_up_work()) < 1e-9
+    assert len(seen) == 4
+
+
+def test_needed_means_that_the_whole_range_is_a_loss(monkeypatch: pytest.MonkeyPatch) -> None:
+    jumps, _ = levels_and_rows(1)
+    good = of_model([Scored(j, float(j.bad), "") for j in jumps])
+    weak = [Scored(j, -float(j.bad), "") for j in jumps]
+    monkeypatch.setattr(
+        questions, "run_all",
+        lambda _, tasks, __: [
+            {"M1": weak if t.group == "price" else good.scored, "M2": good.scored} for t in tasks
+        ],
+    )  # fmt: skip
+    found = questions.question_b(JUMPS, {"R1": good, "M1": good, "M2": good}, made_up_work())
+    assert [g for g, line in found.items() if line["M1"]["needed"]] == ["price"]
+    assert not any(line["M2"]["needed"] for line in found.values())
+    monkeypatch.setattr(study.Arena, "ends", lambda *_: [-0.1, 0.1])
+    found = questions.question_b(JUMPS, {"R1": good, "M1": good, "M2": good}, made_up_work())
+    assert not any(line["M1"]["needed"] for line in found.values())
+
+
+def test_signs_and_directions_of_the_facts(trained: Trained) -> None:
+    found = questions.question_e(JUMPS, trained)
+    assert found["raw_price"]["weight"] < 0
+    assert found["raw_price"]["same_sign"]
+    assert found["raw_price"]["direction"] < 0
+    for line in found.values():
+        every = [*line["weights_by_year"], line["weight"]]
+        assert line["same_sign"] == (min(every) > 0 or max(every) < 0)
+    assert not all(line["same_sign"] for line in found.values())
+    row = next(x for x in report._part_e(found)[2].splitlines() if "`raw_price`" in x)
+    assert "| a lower estimate |" in row
+
+
+def test_the_worst_misses_crashed_and_stood_low(trained: Trained) -> None:
+    found = questions.question_f(trained.judged, "M1", {}, made_up_work())
+    places = places_in_year(trained.judged["M1"])
+    crashed = sorted(p for p, one in zip(places, trained.judged["M1"].scored, strict=True)
+                     if one.jump.bad)  # fmt: skip
+    fine = sorted((p for p, one in zip(places, trained.judged["M1"].scored, strict=True)
+                   if not one.jump.bad), reverse=True)  # fmt: skip
+    assert [row["place"] for row in found["misses"]] == crashed[:4]
+    assert [row["place"] for row in found["alarms"]] == fine[:4]
+    assert all(row["bad"] for row in found["misses"])
+    assert not any(row["bad"] for row in found["alarms"])
+
+
+@pytest.mark.parametrize(
+    ("five", "words"),
+    [(0.43, "still improving"), (0.42, "levelled off"), (0.38, "levelled off"),
+     (0.37, "got worse")],
+)  # fmt: skip
+def test_the_words_about_more_years(five: float, words: str) -> None:
+    lines = [{"years": n, "scores": {"M1": {"main": 0.4 if n == 3 else five}}} for n in range(1, 6)]
+    assert questions.trend(lines, "M1", made_up_work()) == words
+
+
+def test_shuffles_count_scores_as_good_as_the_real_one() -> None:
+    work = made_up_work()
+    few = work.settings.model_copy(update={"shuffles": {"M1": 6, "M2": 6, "trapped": 6}})
+    work = replace(work, settings=few)
+    for real, expected in ((0.0, 6), (1.1, 0)):
+        found = questions.shuffle_tests({"M1": (JUMPS, work.spec(LOGISTIC, CRASH_SET), real)}, work)
+        assert [found["M1"][k]["as_good"] for k in ("quarter", "year")] == [expected] * 2
+
+
+def test_beating_luck_needs_both_ranges(trained: Trained, monkeypatch: pytest.MonkeyPatch) -> None:
+    both = iter([[0.6, 0.7], [0.4, 0.7]] * 100)
+    monkeypatch.setattr(study.Arena, "ends", lambda *_: next(both))
+    found = questions.question_a(trained.judged, made_up_work())
+    assert not found["M1"]["beats_luck"]
+
+
+@pytest.mark.parametrize("kind", [LOGISTIC, TREES])
+def test_reasons_fit_the_comparison_that_is_shown(kind: str) -> None:
+    """The review found reasons that pointed the wrong way against the middle jump."""
+    model = learn_model(spec(kind), settings_of(kind, SMALL)[0], JUMPS)
+    middle = {line.name: back(line.name, line.fill) for line in model.preparation.lines}
+    base, said = model.estimates([middle])[0], 0
+    for jump in JUMPS[:150]:
+        found = reasons(model, jump.facts)
+        for side, sentences in found.items():
+            for sentence in sentences:
+                own, other = sentence[:-1].split(" (middle jump: ")
+                assert own != other
+                name = next(
+                    n for n, v in jump.facts.items()
+                    if n in middle and v is not None and in_words(n, v) == own
+                )  # fmt: skip
+                if kind == LOGISTIC:
+                    changed = model.estimates([{**middle, name: jump.facts[name]}])[0]
+                    assert (changed > base) == (side == "higher"), sentence
+                said += 1
+    assert said > 100
+
+
+def test_a_fact_at_its_middle_value_is_no_reason() -> None:
+    """No locked day is the middle, but the average is above zero. It was given as a reason."""
+    rows = [replace(j, facts={**j.facts, "upper_locked_days": 9.0 if n % 4 == 0 else 0.0},
+                    bad=n % 4 == 0 or j.bad) for n, j in enumerate(JUMPS)]  # fmt: skip
+    model = learn_model(spec(), {"alpha": 1}, rows)
+    facts = {**rows[1].facts, "upper_locked_days": 0.0}
+    assert not [s for side in reasons(model, facts).values() for s in side if "upper limit" in s]
+    facts["upper_locked_days"] = 9.0
+    assert any("upper limit on 9 days" in s for s in reasons(model, facts)["higher"])
+
+
+def test_a_value_never_seen_is_called_strange() -> None:
+    line = learn_line(
+        "upper_locked_days", [{"upper_locked_days": float(n)} for n in range(9)], 0.01
+    )
+    assert [line.outside(value) for value in (0, 8, 9)] == [False, False, True]
 
 
 def test_dates_are_real() -> None:

@@ -144,6 +144,17 @@ def check_scores(
         check.one(f"{label} ratio", cal["ratio"], bad / expected)
         if cal["slope"] is not None:
             check.one(f"{label} slope", cal["slope"], second.tilt(rows[key]), ESTIMATE_GAP)
+        for year, ratio in cal["ratio_by_year"].items():
+            part = [r for r in rows[key] if str(r["date"].year) == year]
+            share = sum(r["bad"] for r in part) / sum(r["p"] for r in part)
+            check.one(f"{label} ratio {year}", ratio, share)
+        order, size = sorted(rows[key], key=lambda r: float(r["p"])), len(rows[key])
+        for place, numbers in enumerate(cal["groups"]):
+            part = order[place * size // 5 : (place + 1) * size // 5]
+            check.one(f"{label} fifth {place}", numbers["jumps"], len(part))
+            for name_, kind in (("expected", "p"), ("found", "bad")):
+                average = sum(r[kind] for r in part) / len(part)
+                check.one(f"{label} fifth {place} {name_}", numbers[name_], average)
         for group, numbers in line["groups"].items():
             inside = [r["bad"] for r in rows[key] if r["group"] == group]
             check.one(f"{label} {group}", numbers["jumps"], len(inside))
@@ -201,6 +212,7 @@ def check_train(
     _check_a(check, trained, ranges)
     _check_b(check, crash, trained, ranges, work)
     _check_c(check, crash, trained, work)
+    _check_d(check, crash, trained, work)
 
 
 def _check_a(check: Check, trained: Trained, ranges: Ranges) -> None:
@@ -214,6 +226,18 @@ def _check_a(check: Check, trained: Trained, ranges: Ranges) -> None:
             check.one(f"A {name} {group}", ours["auc"], second.scored(rows, "pairs", None, strata))
             for kind, values in ranges.over(rows, "pairs", strata).items():
                 check.ends(f"A {name} {group} {kind}", ours[kind], second.ends(values))
+
+    plain_rows = rows_of(lines[PLAIN_PRICE])
+    strata = price_strata(rule)
+    for name in MODELS:
+        ours, rows = trained.found["A"][name]["against_plain_price"], rows_of(lines[name])
+        for how, label, where in (("top", "main", None), ("pairs", "inside", strata)):
+            one, two = (second.scored(r, how, None, where) for r in (rows, plain_rows))
+            check.one(f"A {name} {label} minus price", ours[label], one - two)
+            left, right = (ranges.over(r, how, where) for r in (rows, plain_rows))
+            for kind, key in (("range", f"{label}_range"), ("range_both", f"{label}_both")):
+                gap = second.ends(left[kind] - right[kind])
+                check.ends(f"A {name} {key} minus price", ours[key], gap)
 
 
 def _check_b(check: Check, crash: list[Jump], trained: Trained, ranges: Ranges, work: Work) -> None:
@@ -240,6 +264,24 @@ def _check_c(check: Check, crash: list[Jump], trained: Trained, work: Work) -> N
         other = second.Logistic(some, list(CRASH_SET), first)
         rows = other.walk([year for year in work.test_years if year != line["year"]])
         check.one(f"C {line['year']}", line["scores"]["M1"], second.scored(rows, "top"), 1e-6)
+
+
+def _check_d(check: Check, crash: list[Jump], trained: Trained, work: Work) -> None:
+    other = second.Logistic(plain(crash), list(CRASH_SET), work.first_days())
+    for line in trained.found["D"]["lines"]:
+        rows = [
+            row
+            for year in work.settings.more_years_test
+            for row in other.latest(year, line["years"], other.alpha(year))
+        ]
+        check.one(f"D {line['years']}", line["scores"]["M1"]["main"], second.scored(rows, "top"),
+                  ESTIMATE_GAP)  # fmt: skip
+        sizes = [size for size, _ in line["learned_from"]]
+        taught = [
+            next(row["taught"] for row in rows if row["date"].year == year)
+            for year in work.settings.more_years_test
+        ]
+        check.one(f"D {line['years']} jumps", sizes, taught)
 
 
 def check_tune(

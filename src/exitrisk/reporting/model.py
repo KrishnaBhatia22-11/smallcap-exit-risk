@@ -52,6 +52,7 @@ from exitrisk.reporting.model_study import (
     RULES,
     TUNE,
     VERSION,
+    FrozenModelError,
     Trained,
     Work,
     adds_value,
@@ -64,7 +65,12 @@ from exitrisk.reporting.model_study import (
     verdict,
     write_frozen,
 )
-from exitrisk.reporting.model_words import in_words, read_model_facts, score_lines
+from exitrisk.reporting.model_words import (
+    NEEDS_ALL,
+    in_words,
+    read_model_facts,
+    score_lines,
+)
 from exitrisk.reporting.outcomes import (
     pct,
     plan_came_first,
@@ -107,12 +113,20 @@ NAMES = {
     ROUGH: "rough logistic regression",
     PLAIN_PRICE: "plain price, no groups",
 }
+LUCK = 0.2
 TUNE_LABELS = {"all": "All of tune", "without_covid": "Without Covid windows"}
 
 
 def in_order(lines: Mapping[str, Any], order: Iterable[str] = ()) -> list[tuple[str, Any]]:
     """Always the same order of rows, whether the numbers were just made or read from a file."""
     return [(name, lines[name]) for name in order or NAMES if name in lines]
+
+
+def _both(line: Mapping[str, Any], one: str, two: str, signed: bool = False) -> str:
+    return (
+        f"{span(line[one], signed=signed)} from whole quarters, {span(line[two], signed=signed)} "
+        "from quarters and stocks"
+    )
 
 
 def _plain(value: float | None, digits: int = 3) -> str:
@@ -158,13 +172,15 @@ def gate_lines(f: dict[str, Any], config: DataConfig) -> list[tuple[bool, str]]:
         (
             proof["second"]["compared"] > 0 and proof["second"]["differences"] == 0,
             f"the second implementation agrees: {proof['second']['compared']:,} answers, "
-            f"{proof['second']['differences']:,} differences",
+            f"{proof['second']['differences']:,} differences. It covers M1 and the rough model "
+            "from the facts on, all scores and ranges, and questions A, B, C and D for M1. For M2 "
+            "it adds up the finished trees by hand, but it does not train them",
         ),
         (proof["twice_same"], "everything on train comes out the same twice, LightGBM bit by bit"),
         (
             proof["alone_same"],
             "each opened jump, scored alone from the frozen file, gets the same group as in the "
-            f"list, and the {proof['refused_alone']} jumps with a missing fact are refused",
+            f"list. Only the {proof['refused_alone']} jumps with a missing fact are refused",
         ),
         (proof["phase6_same"], "R0, R1 and R3 get the scores and ranges of Phase 6"),
         (
@@ -256,7 +272,8 @@ def train_part(f: dict[str, Any]) -> list[str]:
         else "not shown to be better than the share price"
     )  # fmt: skip
     size = train["learned_from"]
-    above = best["range"] is not None and best["range"][0] > 0.2
+    above = all(best[key] is not None and best[key][0] > LUCK for key in ("range", "range_both"))
+    price, gone = train["A"][chosen]["against_plain_price"], train["left_out"]
     return [
         "## 3. Train: 2015 to 2019, walking forward",
         "All of them on exactly the same jumps. Luck finds 20%. **These scores are flattering:** "
@@ -267,8 +284,17 @@ def train_part(f: dict[str, Any]) -> list[str]:
         gain_table(lines, BASE),
         f"Chosen: **{NAMES[chosen]}**. Within 2 points of each other the logistic regression is "
         f"taken. Verdict on train: **{words}**. "
-        + ("Its range stays above 20%, so it is better than luck." if above
-           else "**Its range reaches down to 20%, so it is not even shown to beat luck.**"),
+        + f"Its own range is {_both(best, 'range', 'range_both')}. "
+        + ("Both stay above 20%, so it is better than luck in these years." if above
+           else "**They do not both stay above 20%, so it is not even shown to beat luck.**"),
+        "**Part of the difference comes from R1 itself,** which knows only five price groups. "
+        f"Against the plain price without groups the difference is {points(price['main'])} points "
+        f"({_both(price, 'main_range', 'main_both', True)}). This line was added after the first "
+        "run and decides nothing.",
+        f"{gone['crash']} of {gone['every']:,} main jumps of train have no crash answer, "
+        f"{gone['crash_test_years']} of them in the test years. Nobody is judged on them. Why, for "
+        "example because the stock could not be bought, is counted in "
+        "`reports/phase4_outcomes.md`.",
         "![Crashes found](phase7_charts/1_found.png)",
         "![Better than the share price?](phase7_charts/2_against_price.png)",
         "### Groups of risk",
@@ -422,25 +448,40 @@ def _part_a(a: dict[str, Any], chosen: str) -> list[str]:
         for group, n in in_order(line["inside"], ("all", *GROUPS))
     ]
     price = a[PLAIN_PRICE]
+    more = a[chosen]["against_plain_price"]
     words = (
-        "**it knows more than the price** inside the price groups"
-        if a[chosen]["knows_more"]
-        else "**it is not shown to know more than the price** inside the price groups"
+        "passes the test of the plan: both ranges lie above 0.5, so **it orders jumps better than "
+        "luck inside the price groups**"
+        if a[chosen]["beats_luck"]
+        else "fails the test of the plan: the ranges do not both lie above 0.5, so **it is not "
+        "shown to know more than the price**"
     )
+    shown = all(
+        more[key] is not None and more[key][0] > 0 for key in ("inside_range", "inside_both")
+    )
+    extra = "**this is shown too**" if shown else "**this is not shown**"
     follows = ", ".join(f"{NAMES[n]} {_plain(a[n]['follows_price'], 2)}" for n in MODELS)
     return [
         "### A. Does it help inside each price group, or only copy the price?",
         "Only pairs of the same test year and the same price group are compared. 0.5 is luck.",
         rows_table(rows),
-        f"For the chosen model: {words}. How closely the order follows the price (1 is a copy): "
+        f"The chosen model {words}. How closely the order follows the price (1 is a copy): "
         f"{follows}.",
+        "**But that test is weak.** The price groups are wide, so the plain price alone still "
+        f"orders a little inside them ({_plain(price['inside']['all']['auc'])}). Is the model "
+        f"better than that? The difference in AUC is {more['inside']:+.3f}, "
+        f"{_ends(more['inside_range'], True)} from whole quarters and "
+        f"{_ends(more['inside_both'], True)} from quarters and stocks: {extra}. The reviewer asked "
+        "for this after the first run. It decides nothing.",
         f"A check of R1: the plain price without groups finds {pct(price['main'])}, "
         f"{points(price['gain'])} points against R1 ({span(price['gain_range'], signed=True)}).",
     ]
 
 
-def _ends(ends: list[float] | None) -> str:
-    return "[X]" if ends is None else f"{ends[0]:.3f} to {ends[1]:.3f}"
+def _ends(ends: list[float] | None, signed: bool = False) -> str:
+    if ends is None:
+        return "[X]"
+    return f"{ends[0]:+.3f} to {ends[1]:+.3f}" if signed else f"{ends[0]:.3f} to {ends[1]:.3f}"
 
 
 def _part_b(b: dict[str, Any]) -> list[str]:
@@ -465,13 +506,16 @@ def _part_b(b: dict[str, Any]) -> list[str]:
         "### B. Without the price, and without each group of facts",
         "Everything learned again. These models are only a check and can never be chosen.",
         rows_table(rows),
-        f"Needed, which means that the whole range lies under zero: **{words}**.",
+        f"Needed, which means that the whole range lies under zero: **{words}**. Not needed does "
+        "not mean useless: several facts say similar things and can stand in for each other. And "
+        f"among {sum(map(len, b.values()))} comparisons one can stand out by luck alone.",
     ]
 
 
 def _part_c(train: dict[str, Any]) -> list[str]:
     c, base = train["C"], train["lines"][BASE]["main"]
     seeds = sorted(c["seeds"])
+    place = sum(score > c["seeds"][0] for score in seeds) + 1
     above = sum(score > base for score in seeds)
     middle = (seeds[len(seeds) // 2] + seeds[(len(seeds) - 1) // 2]) / 2
     rows = [
@@ -485,9 +529,11 @@ def _part_c(train: dict[str, Any]) -> list[str]:
     return [
         "### C. Other seeds, and without each year",
         f"M2 with {len(seeds)} seeds: lowest {pct(seeds[0])}, middle {pct(middle)}, highest "
-        f"{pct(seeds[-1])}. {above} of {len(seeds)} are above the share price ({pct(base)}). M1 "
+        f"{pct(seeds[-1])}. The seed of the plan, {pct(c['seeds'][0])}, is number {place} from the "
+        f"top. {above} of {len(seeds)} are above the share price ({pct(base)}). M1 "
         "has no chance in it: with its rows in other orders no estimate changes by more than "
-        f"{c['order_changes']:.0e}.",
+        f"{c['order_changes']:.0e}. All seeds are judged on the same crashes, so this is no proof "
+        "against luck.",
         rows_table(rows),
     ]
 
@@ -506,7 +552,8 @@ def _part_d(d: dict[str, Any]) -> list[str]:
     bad = d["lines"][0]["scores"][BASE]["bad"]
     return [
         "### D. More training years",
-        f"Test years 2017, 2018 and 2019 only, {bad} crashes, so this is rough.",
+        f"Test years 2017, 2018 and 2019 only, {bad} crashes, so this is rough: one crash is "
+        f"{100 / bad:.1f} points. Nobody may pick a number of years from this table.",
         rows_table(rows),
         f"In the words of the plan, 5 years against 3: {words}.",
         "![More years](phase7_charts/4_more_years.png)",
@@ -646,6 +693,18 @@ def guess_part(f: dict[str, Any], config: DataConfig) -> list[str]:
     return ["## 9. Our guesses", rows_table(rows)]
 
 
+def percent_words(f: dict[str, Any]) -> str:
+    """May it show a percentage? Only after train and tune."""
+    if not f["train"]["percentages"] or (f["tune"] and not f["tune"]["percentages"]):
+        return (
+            "Its percentages were not right in later years, so it may only say low, medium or high"
+        )
+    return (
+        "Its percentages were right enough to be shown" if f["tune"]
+        else "Its percentages held on train. Tune decides if they may be shown"
+    )  # fmt: skip
+
+
 def answer(f: dict[str, Any]) -> str:
     """The first page, in five lines."""
     train, chosen = f["train"], f["train"]["chosen"]
@@ -656,19 +715,15 @@ def answer(f: dict[str, Any]) -> str:
         f"model, {NAMES[chosen]}, in the words fixed before the first run",
         f"2015 to 2019: the riskiest 20% by the model held {pct(best['main'])} of the crashes, by "
         f"the share price {pct(price['main'])}. Luck gives 20%. Difference "
-        f"{points(best['gain'])} points, range {span(best['gain_range'], signed=True)}",
+        f"{points(best['gain'])} points, range {_both(best, 'gain_range', 'gain_both', True)}. We "
+        "had seen these years before, so they flatter",
         "2020 and 2021: [X], not opened yet"
         if tune is None
         else f"2020 and 2021, one look: {pct(tune['all']['lines'][chosen]['main'])} against "
         f"{pct(tune['all']['lines'][BASE]['main'])}. Without Covid windows "
         f"{pct(tune['without_covid']['lines'][chosen]['main'])} against "
         f"{pct(tune['without_covid']['lines'][BASE]['main'])}",
-        "Its percentages "
-        + (
-            "were right enough to be shown"
-            if (tune["percentages"] if tune else train["percentages"])
-            else "were not right in later years, so it may only say low, medium or high"
-        ),
+        percent_words(f),
         "Only the sealed years from 2022 on are a real test. Nothing here is a cause or a forecast",
     ]
     return "\n".join(f"{number}. {line}" for number, line in enumerate(lines, 1))
@@ -755,8 +810,11 @@ def fact_words(jump: Jump) -> list[str]:
 def scored_alone(
     jumps: Mapping[str, Sequence[Jump]], frozen: Path, config: DataConfig
 ) -> tuple[bool, int]:
-    """Each jump, scored alone from its facts as text, gets the group that it has in the list."""
-    models, same, refused = frozen_models(frozen), True, 0
+    """Each jump, scored alone from its facts as text, gets the group that it has in the list.
+
+    A jump may only be refused for a missing fact. Also gives how many jumps that were.
+    """
+    models, same, refused = frozen_models(frozen), True, set()
     starts = {"crash": "crash: ", "trapped": "trapped, rough model: "}
     for outcome, rows in jumps.items():
         for one in models[outcome].score(rows):
@@ -765,13 +823,13 @@ def scored_alone(
                 lines = score_lines(
                     read_model_facts(fact_words(one.jump), config), frozen, RULE_FILE, LOOK
                 )
-            except typer.BadParameter:
-                refused += 1
-                same = same and not complete
+            except typer.BadParameter as error:
+                refused.add((one.jump.stock, one.jump.day))
+                same = same and not complete and error.message.startswith(NEEDS_ALL)
                 continue
             said = next(line for line in lines if line.startswith(starts[outcome]))
             same = same and complete and said.startswith(f"{starts[outcome]}{one.group} risk")
-    return same, refused
+    return same, len(refused)
 
 
 def same_as_phase6(f: dict[str, Any], path: Path) -> bool:
@@ -830,6 +888,60 @@ def _open(folder: Path, period: str, work: Work) -> dict[str, list[Jump]]:
     }
 
 
+def left_out(folder: Path, jumps: Mapping[str, Sequence[Jump]], work: Work) -> dict[str, Any]:
+    """Main jumps of train without an answer. Nobody can be judged on them, so they are counted."""
+    every = pl.read_parquet(folder / FEATURE_FILE, columns=["period", "date"])
+    dates = every.filter(pl.col("period") == "train")["date"].to_list()
+    first = min(work.test_years)
+    return {
+        "every": len(dates),
+        **{name: len(dates) - len(rows) for name, rows in jumps.items()},
+        "crash_test_years": sum(day.year >= first for day in dates)
+        - sum(jump.date.year >= first for jump in jumps["crash"]),
+    }
+
+
+def shuffled(
+    crash: list[Jump], trapped: list[Jump], train: Mapping[str, Any], work: Work
+) -> dict[str, Any]:
+    """The shuffles for all three models."""
+    both = {
+        name: (crash, work.spec(kind, CRASH_SET), train["lines"][name]["main"])
+        for name, kind in MODELS.items()
+    }
+    rough = (trapped, work.spec(MODELS["M1"], TRAPPED_SET), train["trapped"][ROUGH]["main"])
+    return shuffle_tests({**both, ROUGH: rough}, work)
+
+
+def open_proofs(
+    found: dict[str, Any], data: dict[str, dict[str, list[Jump]]], check: Check,
+    config: DataConfig,
+) -> dict[str, Any]:  # fmt: skip
+    """The proofs that look at every opened jump. Made for train, and again with tune."""
+    opened = {name: [j for part in data.values() for j in part[name]] for name in ANSWERS}
+    alone, refused = scored_alone(opened, FROZEN, config)
+    return {
+        "second": {
+            "compared": check.compared,
+            "differences": len(check.wrong),
+            "largest": check.largest,
+            "examples": check.wrong[:20],
+        },
+        "alone_same": alone,
+        "refused_alone": refused,
+        "phase6_same": same_as_phase6(found, PHASE6),
+        "counts_same": counts_fit(data, OUTCOMES),
+        "last_jump": str(max(jump.date for rows in opened.values() for jump in rows)),
+    }
+
+
+def stop_if_failed(found: dict[str, Any], config: DataConfig) -> None:
+    """Tune may only be opened if everything on train is right."""
+    wrong = [text for ok, text in gate_lines(found, config) if not ok]
+    if wrong:
+        raise FrozenModelError("tune stays closed, because this failed: " + "; ".join(wrong))
+
+
 def run_model(data_dir: Path, open_tune: bool = False) -> None:
     """Judge on train and freeze the model. Open tune only if asked, or if it was opened before."""
     commit, plan = committed_version(), plan_commit(PLAN)
@@ -845,73 +957,54 @@ def run_model(data_dir: Path, open_tune: bool = False) -> None:
     typer.echo(f"train: {chosen} was chosen")
     twice = fingerprint(study_train(crash, trapped, work)) == fingerprint(trained)
     content = frozen_model(chosen, trained.models, train, rules.version)
-    look = tune = frozen = None
     if not FROZEN.exists():
         write_frozen(FROZEN, content)
         typer.echo(f"wrote {FROZEN.as_posix()}. Commit and tag it. Then --open-tune may open tune")
     check_model(FROZEN, content)
+    wanted = open_tune or LOOK.exists()
+    frozen = frozen_commit(FROZEN, VERSION) if wanted else None
     names = stock_names(data_dir / COPY / "jumps" / "jumps.parquet")
+    train["left_out"] = left_out(folder, data["train"], work)
     train["A"] = question_a(trained.judged, work)
     train["B"] = question_b(crash, trained.judged, work)
-    train["C"] = question_c(crash, work)
+    train["C"] = question_c(crash, trained, work)
     train["D"] = question_d(crash, trained, work)
     train["E"] = question_e(crash, trained)
     train["F"] = question_f(trained.judged, chosen, names, work)
     typer.echo("questions A to F are done")
     check = Check()
     check_train(check, crash, trapped, trained, work)
-    if open_tune or LOOK.exists():
-        frozen = frozen_commit(FROZEN, VERSION)
-        record = begin_look(LOOK, commit, frozen)
-        data["tune"] = _open(folder, "tune", work)
-        today = study_tune(data["train"], data["tune"], trained, FROZEN, RULE_FILE, work)
-        check_tune(check, data, today, trained, load_frozen(RULE_FILE), work)
-        look = end_look(LOOK, record, today)
-        tune = look.pop("numbers")
     typer.echo(f"second implementation: {len(check.wrong)} differences in {check.compared:,}")
-    shuffles = shuffle_tests(
-        {
-            **{
-                name: (crash, work.spec(kind, CRASH_SET), train["lines"][name]["main"])
-                for name, kind in MODELS.items()
-            },
-            ROUGH: (
-                trapped, work.spec(MODELS["M1"], TRAPPED_SET), train["trapped"][ROUGH]["main"]
-            ),
-        },
-        work,
-    )  # fmt: skip
-    opened = {name: [j for part in data.values() for j in part[name]] for name in ANSWERS}
-    alone, refused = scored_alone(opened, FROZEN, config)
-    found: dict[str, Any] = {"train": train, "tune": tune, "verdict": verdict(train, tune)}
+    found: dict[str, Any] = {"train": train, "tune": None, "verdict": verdict(train, None)}
     found["proof"] = {
         "commit": commit,
         "rules_version": rules.version,
         "plan": plan,
         "first": first,
         "frozen": frozen,
-        "look": look,
+        "look": None,
         "twice_same": twice,
         "fingerprint": fingerprint(trained),
-        "second": {
-            "compared": check.compared,
-            "differences": len(check.wrong),
-            "largest": check.largest,
-            "examples": check.wrong[:20],
-        },
-        "shuffles": shuffles,
+        "shuffles": shuffled(crash, trapped, train, work),
         "planted": planted_columns(folder),
-        "alone_same": alone,
-        "refused_alone": refused,
-        "phase6_same": same_as_phase6(found, PHASE6),
-        "counts_same": counts_fit(data, OUTCOMES),
         "files": checksums(folder),
         "rules_same": rules_unchanged(rules.version),
         "rule_v1_same": rule_v1_unchanged(),
-        "last_jump": str(max(jump.date for rows in opened.values() for jump in rows)),
         "calendar_end": str(max(setup.dates.values())),
         "sealed_from": str(test_start(rules)),
     }
+    found["proof"] |= open_proofs(found, data, check, config)
+    if wanted:
+        stop_if_failed(found, config)
+        record = begin_look(LOOK, commit, frozen or {})
+        data["tune"] = _open(folder, "tune", work)
+        today = study_tune(data["train"], data["tune"], trained, FROZEN, RULE_FILE, work)
+        look = end_look(LOOK, record, today)
+        typer.echo("the one look at tune is written down")
+        found["tune"] = look.pop("numbers")
+        found["verdict"], found["proof"]["look"] = verdict(train, found["tune"]), look
+        check_tune(check, data, today, trained, load_frozen(RULE_FILE), work)
+        found["proof"] |= open_proofs(found, data, check, config)
     found = json.loads(json.dumps(found, sort_keys=True))
     NUMBERS.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8", newline="\n")
     draw_charts(found, CHARTS, commit)

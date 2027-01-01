@@ -15,10 +15,10 @@ from typer.testing import CliRunner
 
 from exitrisk.cli import app
 from exitrisk.config import load_definitions
-from exitrisk.features.catalog import KEYS, NAMES
+from exitrisk.features.catalog import CRASH_SET, KEYS, NAMES
 from exitrisk.ingest.download import CONFIG_PATH, DataConfig, load_data_config
 from exitrisk.models.inputs import FEATURE_FILE, LABEL_FILE, InputError, write_checksums
-from exitrisk.models.rule import RuleNumbers, learn
+from exitrisk.models.rule import Jump, RuleNumbers, learn
 from exitrisk.reporting import model as command
 from exitrisk.reporting import model_study, model_words, rule_study
 from exitrisk.reporting.features import COPY
@@ -262,9 +262,7 @@ def test_a_frozen_model_outside_git_stops_before_tune(
     stages: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     folder = frozen_copy(stages, tmp_path)
-    for name in ("question_a", "question_b", "question_c", "question_d", "question_f"):
-        monkeypatch.setattr(command, name, lambda *_: {})
-    monkeypatch.setattr(command, "check_train", lambda *_: None)
+    quick(monkeypatch)
     for answers, message in (
         ({"status": " M file"}, "not committed"),
         ({"log": ""}, "not in Git"),
@@ -294,14 +292,90 @@ def test_other_tune_numbers_after_the_look_fail(stages: dict[str, Any], tmp_path
     assert json.loads(path.read_text(encoding="utf-8")) == look
 
 
+def quick(patch: pytest.MonkeyPatch) -> None:
+    """Leave out the slow questions and proofs, and let the gate for train pass."""
+    for name in ("question_a", "question_b", "question_c", "question_d", "question_f"):
+        patch.setattr(command, name, lambda *_: {})
+    for name in ("check_train", "check_tune", "stop_if_failed"):
+        patch.setattr(command, name, lambda *_: None)
+    patch.setattr(command, "shuffled", lambda *_: {})
+
+
+def test_a_failed_check_on_train_keeps_tune_closed(stages: dict[str, Any], tmp_path: Path) -> None:
+    """The review found that the look was spent even if a check on train had failed."""
+    folder = frozen_copy(stages, tmp_path)
+    patch = patched(folder, FROZEN_COMMIT)
+    stop = command.stop_if_failed
+    quick(patch)
+    never_tune(patch)
+    real = model_study.study_train
+    runs: list[int] = []
+
+    def other_at_the_second_time(*inputs: Any) -> Any:  # noqa: ANN401
+        found = real(*inputs)
+        if runs:
+            found.found["lines"]["M2"]["main"] += 1e-12
+        runs.append(1)
+        return found
+
+    patch.setattr(command, "study_train", other_at_the_second_time)
+    patch.setattr(command, "stop_if_failed", stop)
+    with pytest.raises(model_study.FrozenModelError, match="comes out the same twice"):
+        command.run_model(folder / "data", open_tune=True)
+    patch.undo()
+    assert not (folder / "phase7_tune_look.json").exists()
+
+
+def test_a_wrong_answer_alone_keeps_tune_closed(stages: dict[str, Any], tmp_path: Path) -> None:
+    folder = frozen_copy(stages, tmp_path)
+    patch = patched(folder, FROZEN_COMMIT)
+    stop = command.stop_if_failed
+    quick(patch)
+    never_tune(patch)
+    patch.setattr(command, "stop_if_failed", stop)
+    patch.setattr(command, "scored_alone", lambda *_: (False, 3))
+    with pytest.raises(model_study.FrozenModelError, match="scored alone from the frozen file"):
+        command.run_model(folder / "data", open_tune=True)
+    patch.undo()
+
+
+def test_the_numbers_of_the_look_are_kept_before_they_are_checked(
+    stages: dict[str, Any], tmp_path: Path
+) -> None:
+    folder = frozen_copy(stages, tmp_path)
+    patch = patched(folder, FROZEN_COMMIT)
+    quick(patch)
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("the check broke")
+
+    patch.setattr(command, "check_tune", broken)
+    with pytest.raises(RuntimeError, match="the check broke"):
+        command.run_model(folder / "data", open_tune=True)
+    patch.undo()
+    record = json.loads((folder / "phase7_tune_look.json").read_text(encoding="utf-8"))
+    assert record["numbers"] == stages["after"]["tune"]
+
+
+def test_other_code_may_not_finish_a_broken_look(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rule_study, "git", lambda *_: "")
+    path = tmp_path / "look.json"
+    record = rule_study.begin_look(path, "a" * 40, FROZEN_COMMIT)
+    assert rule_study.begin_look(path, "a" * 40, FROZEN_COMMIT) == record
+    with pytest.raises(rule_study.FrozenRuleError, match="broke off"):
+        rule_study.begin_look(path, "b" * 40, FROZEN_COMMIT)
+    rule_study.end_look(path, record, {"x": 1})
+    assert rule_study.begin_look(path, "b" * 40, FROZEN_COMMIT)["numbers"] == {"x": 1}
+
+
 def test_the_look_is_written_down_before_tune_is_loaded(
     stages: dict[str, Any], tmp_path: Path
 ) -> None:
     folder = frozen_copy(stages, tmp_path)
     patch = patched(folder, FROZEN_COMMIT)
-    for name in ("question_a", "question_b", "question_c", "question_d", "question_f"):
-        patch.setattr(command, name, lambda *_: {})
-    patch.setattr(command, "check_train", lambda *_: None)
+    quick(patch)
     real, seen = load_jumps, []
 
     def watched(where: Path, outcome: str, period: str, *more: Any) -> Any:  # noqa: ANN401
@@ -316,6 +390,110 @@ def test_the_look_is_written_down_before_tune_is_loaded(
         command.run_model(folder / "data", open_tune=True)
     patch.undo()
     assert seen == [None]
+
+
+# --- The checks behind the gate can fail ---
+
+
+def opened_jumps(stages: dict[str, Any]) -> dict[str, list[Jump]]:
+    setup = make_setup(
+        small_config(), load_definitions(),
+        pl.read_parquet(stages["folder"] / "data" / COPY / "calendar.parquet"),
+    )  # fmt: skip
+    folder = stages["folder"] / "data" / "features"
+    return {"crash": load_jumps(folder, "crash", "train", setup, command.FACTS)[:150]}
+
+
+def test_scoring_alone_notices_another_group_and_a_wrong_refusal(
+    stages: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in PLACES:
+        monkeypatch.setattr(command, name, stages["folder"] / getattr(command, name).name)
+    jumps, config = opened_jumps(stages), small_config()
+    missing = {(j.stock, j.day) for j in jumps["crash"]
+               if any(j.facts[name] is None for name in CRASH_SET)}  # fmt: skip
+    assert missing
+    assert command.scored_alone(jumps, command.FROZEN, config) == (True, len(missing))
+    real = model_words.score_lines
+
+    def swapped(*inputs: Any) -> list[str]:  # noqa: ANN401
+        words = {"low": "high", "high": "medium", "medium": "low"}
+        first, *rest = real(*inputs)
+        kind = first.split()[1]
+        return [first.replace(kind, words[kind], 1), *rest]
+
+    monkeypatch.setattr(command, "score_lines", swapped)
+    assert not command.scored_alone(jumps, command.FROZEN, config)[0]
+    monkeypatch.setattr(command, "score_lines", real)
+
+    def refuses(*_: object) -> None:
+        raise typer.BadParameter("cannot have this value")
+
+    monkeypatch.setattr(command, "read_model_facts", refuses)
+    assert not command.scored_alone(jumps, command.FROZEN, config)[0]
+
+
+def test_other_numbers_than_in_phase_6_are_noticed(tmp_path: Path) -> None:
+    line = {"jumps": 9, "bad": 3, "main": 0.3, "auc": 0.6, "average_precision": 0.2,
+            "range": [0.1, 0.4]}  # fmt: skip
+    lines = {name: dict(line) for name in ("R0", "R1", "R3")}
+    path = tmp_path / "old.json"
+    part = {"candidates": lines}
+    old = {"train": part, "tune": {"all": part, "without_covid": part}}
+    path.write_text(json.dumps(old), encoding="utf-8")
+    ours: dict[str, Any] = {"train": {"lines": deepcopy(lines)}, "tune": None}
+    assert command.same_as_phase6(ours, path)
+    for key, value in (("jumps", 8), ("main", 0.31), ("auc", None), ("range", [0.1, 0.41])):
+        changed = deepcopy(ours)
+        changed["train"]["lines"]["R3"][key] = value
+        assert not command.same_as_phase6(changed, path), key
+    both = {key: {"lines": deepcopy(lines)} for key in ("all", "without_covid")}
+    ours["tune"] = both
+    assert command.same_as_phase6(ours, path)
+    both["without_covid"]["lines"]["R1"]["main"] = 0.5
+    assert not command.same_as_phase6(ours, path)
+
+
+def test_a_changed_rule_v1_is_noticed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(command, "git", lambda *_: "")
+    assert command.rule_v1_unchanged()
+    monkeypatch.setattr(command, "git", lambda *_: "config/rule_v1.json")
+    assert not command.rule_v1_unchanged()
+
+
+# --- Words that depend on the numbers ---
+
+
+def test_the_sentences_of_the_report_follow_the_numbers(stages: dict[str, Any]) -> None:
+    found = deepcopy(stages["after"])
+    chosen = found["train"]["chosen"]
+    line = found["train"]["lines"][chosen]
+    for one, two, words in (
+        ([0.3, 0.5], [0.25, 0.6], "better than luck in these years"),
+        ([0.3, 0.5], [0.19, 0.6], "not even shown to beat luck"),
+        ([0.19, 0.5], [0.3, 0.6], "not even shown to beat luck"),
+    ):
+        line["range"], line["range_both"] = one, two
+        assert words in "\n".join(command.train_part(found))
+    for train, tune, words in (
+        (True, {"percentages": True}, "right enough to be shown"),
+        (True, {"percentages": False}, "were not right"),
+        (False, {"percentages": False}, "were not right"),
+        (True, None, "Tune decides"),
+    ):
+        found["train"]["percentages"], found["tune"] = train, tune
+        assert words in command.percent_words(found)
+    found = stages["after"]
+    assert "**Warning: rough.**" in "\n".join(command.trapped_part(found))
+    first = command.answer(found)
+    assert first.count("from whole quarters") == 1
+    assert first.count("from quarters and stocks") == 1
+    for inside, words in (([0.01, 0.2], "**this is shown too**"),
+                          ([-0.01, 0.2], "**this is not shown**")):  # fmt: skip
+        a = deepcopy(found["train"]["A"])
+        a[chosen]["against_plain_price"]["inside_range"] = [0.01, 0.2]
+        a[chosen]["against_plain_price"]["inside_both"] = inside
+        assert words in "\n".join(command._part_a(a, chosen))
 
 
 # --- One new jump ---
@@ -343,6 +521,9 @@ def test_one_new_jump_gets_a_group_and_reasons(stages: dict[str, Any]) -> None:
     assert any("It needs lower_locked_days, trade_to_trade" in line for line in lines)
     lines = score(stages, {**JUMP, "lower_locked_days": 0, "trade_to_trade": 1})
     assert any("rough model: " in line and "risk" in line for line in lines)
+    lines = score(stages, {**JUMP, "lower_locked_days": 25, "trade_to_trade": 1})
+    assert any("lower_locked_days lies outside" in line for line in lines)
+    assert not any("upper_locked_days lies outside" in line for line in lines)
     lines = score(stages, {**JUMP, "raw_price": 250000})
     assert any("raw_price lies outside" in line for line in lines)
 
@@ -358,6 +539,8 @@ def test_a_missing_fact_is_refused(stages: dict[str, Any], name: str) -> None:
     [
         {"raw_price": 0}, {"raw_price": -5}, {"own_return": 0.4}, {"market_return": 0.2},
         {"upper_locked_days": 31}, {"upper_locked_days": 1.5}, {"fall_from_high": 0.1},
+        {"raw_price": 1e308}, {"own_return": 1e300}, {"largest_day_share": 500},
+        {"largest_day_share": 0.01}, {"upper_locked_days": 20, "lower_locked_days": 11},
         {"raw_price": float("nan")}, {"swing_before": float("inf")}, {"market_jump_share": 1.5},
     ],
 )  # fmt: skip
