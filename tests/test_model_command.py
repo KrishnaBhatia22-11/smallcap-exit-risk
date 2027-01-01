@@ -366,6 +366,14 @@ def test_impossible_facts_are_refused(stages: dict[str, Any], bad: dict[str, flo
         score(stages, {**JUMP, **bad})
 
 
+def test_a_rise_of_exactly_half_is_a_jump() -> None:
+    """Stored numbers can lie a hair under the border. Three real jumps were refused for it."""
+    facts = {**JUMP, "own_return": 0.4999999999999998, "market_return": -0.05}
+    assert model_words.read_model_facts(words_of(facts), small_config()) == facts
+    with pytest.raises(typer.BadParameter, match="own_return"):
+        model_words.read_model_facts(["own_return=0.4999"], small_config())
+
+
 @pytest.mark.parametrize("word", ["future_crashed=1", "year=2018", "raw_price", "raw_price=cheap"])
 def test_unknown_words_are_refused(word: str) -> None:
     with pytest.raises(typer.BadParameter):

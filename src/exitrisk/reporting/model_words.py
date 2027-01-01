@@ -19,7 +19,7 @@ MOST_REASONS = 3
 SMALL_SHARE = 0.01  # On the scale of ln(p / (1 - p)). Less than this is no reason.
 LEAST_RISE = 0.5  # Rule 7 and 8: 50% itself, and 50 points more than the market.
 WHOLE = ("upper_locked_days", "lower_locked_days", "trade_to_trade")
-NEARLY = 1e-9
+NEARLY = 1e-9  # A rise of exactly 50% can be stored as 0.4999999999999998.
 
 
 def _way(value: float) -> str:
@@ -80,8 +80,8 @@ def read_model_facts(words: Sequence[str], config: DataConfig) -> dict[str, floa
         except ValueError as error:
             raise typer.BadParameter(f"{word}: {text} is not a number") from error
         low, high = possible[name]
-        fits = math.isfinite(value) and (low is None or value >= low)
-        fits = fits and (high is None or value <= high)
+        fits = math.isfinite(value) and (low is None or value >= low - NEARLY)
+        fits = fits and (high is None or value <= high + NEARLY)
         if not fits or (name in WHOLE and not value.is_integer()):
             raise typer.BadParameter(f"{word}: {name} cannot have this value for a jump")
         facts[name] = value
