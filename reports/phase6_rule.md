@@ -1,6 +1,6 @@
 # Phase 6: a simple rule
 
-It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `caaddc3d7bf2d019953cdfd702839b1d9fe19fcd`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`. **Tune was not opened yet.**
+It says how risky it was for a **buyer after a sharp rise**. It does not find scams, and it never shows that anybody manipulated a stock. Made by `uv run exitrisk rule` with rules version 1.1.0, code commit `2240212cab2d912b779b5609f670386c94421920`. The first real run used commit `824cdd33de5781a759d8496089da33f09abe846f`. The plan is `docs/rule_plan_phase6.md`.
 
 ## 1. The rule (rule-v1)
 
@@ -18,13 +18,15 @@ Gate: **PASSED**. It is about correctness, not about a good score.
 
 - yes: the plan (commit `4ddda40`) came before the first run and was not changed since
 - yes: 1,000 shuffles of the endings give between 20.0% and 22.1% on average. Luck is 20%
-- yes: the second implementation agrees: 15,164 answers, 0 differences
+- yes: the second implementation agrees: 15,276 answers, 0 differences
 - yes: the ranges of the second implementation, with other draws, differ by at most 0.3 points
 - yes: every score, cut point and choice comes out the same twice
 - yes: each opened jump, scored alone from its facts, gets the same group as in the list
 - yes: the files of features and labels are those checked in Phase 5, with the jumps and endings of Phase 4
 - yes: the locked rules equal the tag `definitions-v1.1.0`
-- yes: the last jump that was opened is from 2019-08-07. The calendar ends on 2021-12-31, and the sealed part starts on 2022-01-01
+- yes: the last jump that was opened is from 2021-08-13. The calendar ends on 2021-12-31, and the sealed part starts on 2022-01-01
+- yes: rule-v1 was in Git (commit `5c4a4f2`) before tune was opened, and it was not changed since
+- yes: tune gives the same numbers as in the one look
 
 ## 3. The candidates on train
 
@@ -84,7 +86,40 @@ Chosen: **R1 share price**, the simplest one within 2 points of the best. Its ra
 
 ## 4. The one look at tune
 
-[X] Tune was not opened. The frozen rule must be in Git first.
+Opened on 2027-01-01T14:58:33+00:00 with commit `2240212`, after rule-v1 was committed and tagged. Nothing was changed afterwards. Tune has 7 quarters, so the ranges are rough. The rules that were not chosen are here for information only.
+
+### All of tune
+
+| rule | jumps | bad endings | found in the riskiest 20% | 95% range | against the chosen rule | AUC | average precision |
+|---|---|---|---|---|---|---|---|
+| R0 everybody the same | 1,061 | 86 | 20.0% | 20.0% to 20.0% | -33.6 to -5.9 | 0.500 | 0.093 |
+| R1 share price **(chosen)** | 1,061 | 86 | 36.2% | 25.9% to 53.6% |  | 0.640 | 0.137 |
+| R2 nine boxes | 1,061 | 86 | 13.0% | 7.2% to 26.8% | -30.6 to -14.7 | 0.459 | 0.084 |
+| R3 points card | 1,061 | 86 | 27.0% | 16.8% to 51.0% | -16.3 to +5.4 | 0.587 | 0.112 |
+
+### Without Covid windows
+
+| rule | jumps | bad endings | found in the riskiest 20% | 95% range | against the chosen rule | AUC | average precision |
+|---|---|---|---|---|---|---|---|
+| R0 everybody the same | 976 | 42 | 20.0% | 20.0% to 20.0% | -38.8 to -10.1 | 0.500 | 0.044 |
+| R1 share price **(chosen)** | 976 | 42 | 43.4% | 30.1% to 58.8% |  | 0.734 | 0.084 |
+| R2 nine boxes | 976 | 42 | 18.8% | 11.3% to 31.3% | -32.9 to -13.5 | 0.571 | 0.054 |
+| R3 points card | 976 | 42 | 41.0% | 24.0% to 56.5% | -12.7 to +11.4 | 0.702 | 0.078 |
+
+### Groups of risk on tune
+
+|  | group | jumps | bad endings | rate |
+|---|---|---|---|---|
+| All of tune | low | 465 | 20 | 4.3% |
+| All of tune | medium | 364 | 30 | 8.2% |
+| All of tune | high | 232 | 36 | 15.5% |
+| Without Covid windows | low | 435 | 4 | 0.9% |
+| Without Covid windows | medium | 339 | 19 | 5.6% |
+| Without Covid windows | high | 202 | 19 | 9.4% |
+
+**It held up**: the plan asks for a main score above 20% and a higher crash rate in the high group than in the low one, with and without Covid windows.
+
+**These words are easy to earn.** On the years 2015 to 2019, 669 of 1,000 shuffles of the endings would have held up too, by pure luck. So look at the range. The whole range lies above 20%, with and without Covid windows.
 
 ## 5. The rough card for being trapped
 
@@ -99,12 +134,20 @@ Chosen: **R1 share price**, the simplest one within 2 points of the best. Its ra
 |  | jumps | trapped | found in the riskiest 20% | 95% range | AUC | average precision |
 |---|---|---|---|---|---|---|
 | train, 2015 to 2019 | 1,445 | 93 | 49.8% | 42.6% to 58.3% | 0.715 | 0.198 |
+| tune: All of tune | 1,001 | 129 | 42.5% | 36.2% to 49.7% | 0.738 | 0.246 |
+| tune: Without Covid windows | 924 | 108 | 42.1% | 35.0% to 49.7% | 0.738 | 0.220 |
 
 |  | group | jumps | bad endings | rate |
 |---|---|---|---|---|
 | train, 2015 to 2019 | low | 851 | 22 | 2.6% |
 | train, 2015 to 2019 | medium | 483 | 37 | 7.7% |
 | train, 2015 to 2019 | high | 111 | 34 | 30.6% |
+| tune: All of tune | low | 516 | 18 | 3.5% |
+| tune: All of tune | medium | 346 | 68 | 19.7% |
+| tune: All of tune | high | 139 | 43 | 30.9% |
+| tune: Without Covid windows | low | 484 | 15 | 3.1% |
+| tune: Without Covid windows | medium | 317 | 59 | 18.6% |
+| tune: Without Covid windows | high | 123 | 34 | 27.6% |
 
 ## 6. Proofs
 
@@ -136,7 +179,7 @@ An average above 20% is no error: a shuffle inside a quarter keeps the differenc
 | main score of R1 on train | 30% to 42% | 36.4% | right |
 | main score of R2 on train | 18% to 28% | 27.3% | right |
 | main score of R3 on train | 32% to 45% | 37.5% | right |
-| main score of rule-v1 on tune | 25% to 45% | [X] | [X] |
+| main score of rule-v1 on tune | 25% to 45% | 36.2% | right |
 | crash rate of the high group on train | 15% to 25% | 26.5% | wrong |
 | main score of the trapped card on train | 25% to 45% | 49.8% | wrong |
 | the chosen rule | R1 or R3 | R1 | right |
