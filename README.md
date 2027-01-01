@@ -39,13 +39,17 @@ limits. See `reports/phase5b_checks.md`.
 
 ## A simple rule
 
-Made on 2012 to 2019, then frozen, then checked one time on 2020 and 2021. It looks only at the price of one share on the jump day.
+Made on 2012 to 2019, then frozen as `rule-v1`, then checked one time on 2020 and 2021. It looks only at the price of one share on
+the jump day: **the cheaper the share, the higher the risk.**
 
 | price of one share | risk | crashed, 2015 to 2019 | crashed, 2020 and 2021 |
 |---|---|---|---|
 | under Rs 20 | high | 26.5% | 15.5% |
 | Rs 20 to under Rs 80 | medium | 13.9% | 8.2% |
 | Rs 80 or more | low | 8.0% | 4.3% |
+
+**The percentages moved a lot between the two periods.** In the high group 26.5% crashed before, and 15.5% later. Only the order stayed
+the same: cheap, middle, dear. So the rule may say "high" or "low", but never "your risk is 26%".
 
 The riskiest 20% of jumps held **36.4%** of the crashes in the first years (range 30.1% to 41.9%) and **36.2%** in the later ones (25.9%
 to 53.6%). Luck gives 20%. This is not a proof: we had seen before that cheap jumps crash more often, cheap shares

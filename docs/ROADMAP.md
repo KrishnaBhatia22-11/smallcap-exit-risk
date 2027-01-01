@@ -22,7 +22,7 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 3 | Jumps | done. The rules are locked as version 1.1.0 |
 | V1 | 4 | Outcomes | done and published |
 | V1 | 5 | Features | done and published |
-| V1 | 6 | Simple rule | done, not published yet. With phase 5B, answers to two outside reviews |
+| V1 | 6 | Simple rule | done and published. With phase 5B, answers to two outside reviews |
 | V1 | 7 | Models | planned, next, needs approval |
 | V1 | 8 | Final test | planned |
 | V1 | 9 | Backend | planned |

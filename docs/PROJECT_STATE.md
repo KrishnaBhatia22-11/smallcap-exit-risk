@@ -15,8 +15,8 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 | repo | https://github.com/KrishnaBhatia22-11/smallcap-exit-risk, public since 2026-12-31 |
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
 | Phases 4 and 5 | pushed on 2027-01-01, last commit `1619666`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53147727520) |
-| Phases 5B and 6, and the tag `rule-v1` | **local only.** Not pushed, see open decision 52 |
-| tags on GitHub | `definitions-v1` on commit `3ce8d1c`, and `definitions-v1.1.0` for the locked rules |
+| Phases 5B and 6, and the tag `rule-v1` | pushed on 2027-01-01 |
+| tags on GitHub | `definitions-v1` on commit `3ce8d1c`, `rule-v1` on `2240212`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
 
 ## The question
@@ -39,9 +39,9 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. An AI planning chat looked at all 10 charts. The owner has not filled in the check file |
 | Phase 4, outcomes | **passed**, accepted by the owner and published. An AI planning chat looked at all 20 charts. The owner has not filled in the check file |
 | Phase 5, features | **passed**, accepted by the owner and published |
-| Phase 5B, answers to two outside reviews | **passed**, local only, waits for the owner |
-| Phase 6, simple rule | **passed**, frozen as `rule-v1`, local only, waits for the owner |
-| Phase 7, models | not started, not approved |
+| Phase 5B, answers to two outside reviews | **passed**, accepted by the owner and published |
+| Phase 6, simple rule | **passed**, frozen as `rule-v1`, accepted by the owner and published |
+| Phase 7, models | approved by the owner, being built |
 
 All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4, 5, 5B and 6 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
@@ -49,9 +49,8 @@ approval first.
 
 ## Exact next step
 
-1. The owner reads `reports/phase5b_checks.md`, `reports/phase6_rule.md` and `docs/phase6_explained.md`, and answers open
-   decisions 52 to 55: publish, what a model must beat, the final test in two parts, and the start of Phase 7.
-2. Nothing else may start before that.
+1. Phase 7, the models. The plan comes first. A model must beat the share price, `rule-v1`.
+2. Phase 8 may not start without approval.
 
 ## Who looked at the charts
 
