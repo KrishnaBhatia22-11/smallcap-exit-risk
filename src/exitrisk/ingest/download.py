@@ -115,6 +115,43 @@ class JumpCheckSettings(BaseModel):
     last_guesses: dict[str, tuple[float, float]]
 
 
+class RangeCheckSettings(BaseModel):
+    """How to try the 95% ranges on made-up jumps."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    worlds: int = Field(gt=0)
+    resamples: int = Field(gt=0)
+    quarters: int = Field(gt=1)
+    least: float = Field(gt=0, lt=1)
+
+
+class OutcomeCheckSettings(BaseModel):
+    """Settings for the outcome results. These are not study definitions."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seed: int
+    resamples: int = Field(ge=5000)
+    tail: float = Field(gt=0, lt=0.5)
+    few: int = Field(gt=0)
+    swing_factor: float = Field(gt=1)
+    swing_min_moves: int = Field(gt=1)
+    same_band: float = Field(gt=0, lt=1)
+    bad_gap: float = Field(lt=0)
+    price_bands: list[float]
+    rise_bands: list[float]
+    fake_sets: int = Field(gt=0)
+    fake_limit: float = Field(gt=0)
+    fake_ranges_off: int = Field(ge=0)
+    cases_per_kind: int = Field(gt=0)
+    second_range_gap: float = Field(gt=0)
+    model_cases: dict[str, int]
+    range_check: RangeCheckSettings
+    old_guesses: dict[str, tuple[float, float]]
+    new_guesses: dict[str, tuple[float, float]]
+
+
 class DataConfig(BaseModel):
     """Contents of config/data.yaml."""
 
@@ -129,6 +166,7 @@ class DataConfig(BaseModel):
     coverage: CoverageSettings
     panel: PanelSettings
     jumps: JumpCheckSettings
+    outcomes: OutcomeCheckSettings
 
 
 class RemoteFile(BaseModel):

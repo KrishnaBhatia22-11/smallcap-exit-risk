@@ -142,3 +142,50 @@ jumps:
     late_share: [0.03, 0.05]
     doubtful_jumps: [1, 8]
     demerger_jumps: [2, 5]
+
+# Settings for the outcome results of Phase 4. These are not study definitions. They were written
+# before any outcome was calculated. The reasons are in docs/analysis_plan_phase4.md.
+outcomes:
+  seed: 20270101
+  resamples: 10000
+  tail: 0.025                   # Cut off on each side, so the range covers 95%.
+  few: 30                       # Fewer jumps, or fewer bad endings, are "too few to judge".
+  swing_factor: 1.5             # Similar swings: within this many times of the jump stock's.
+  swing_min_moves: 30
+  same_band: 0.05               # Within 5% of the entry price is "about the same".
+  bad_gap: -0.10                # An exit gap below this is a bad one.
+  price_bands: [10, 20, 50, 100]
+  rise_bands: [0.75, 1.0]
+  fake_sets: 20
+  fake_limit: 0.01              # The average difference of fake jumps may be this far from zero.
+  fake_ranges_off: 4            # This many of the ranges may leave out zero.
+  cases_per_kind: 5
+  second_range_gap: 0.005       # The second method draws its own ranges. They may differ by this.
+  model_cases: {train: 100, tune: 30}
+
+  # The check of the 95% ranges on made-up jumps.
+  range_check: {worlds: 1000, resamples: 1000, quarters: 38, least: 0.90}
+
+  # The guesses of docs/expected_results.md, unchanged. Low and high.
+  old_guesses:
+    crash_rate: [0.05, 0.20]
+    trapped_rate: [0.02, 0.15]
+    not_enterable_share: [0.0, 0.10]
+    stopped_rate: [0.0, 0.03]
+    match_crash_rate: [0.02, 0.08]
+    pattern_share: [0.05, 0.20]
+
+  # New guesses, for new questions only.
+  new_guesses:
+    crash_difference: [0.03, 0.10]
+    swing_difference: [0.02, 0.08]
+    fake_difference: [-0.005, 0.005]
+    trapped_difference: [0.01, 0.08]
+    waited_jumps: [50, 250]
+    jumps_higher: [0.30, 0.42]
+    matches_higher: [0.33, 0.45]
+    middle_return: [-0.12, -0.02]
+    middle_rise: [0.10, 0.22]
+    trapped_train: [60, 250]
+    crashed_train: [150, 400]
+    open_stops: [0, 10]

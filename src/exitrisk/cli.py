@@ -1,5 +1,8 @@
 """Command line entry point: uv run exitrisk --help."""
 
+from pathlib import Path
+from typing import Annotated
+
 import typer
 
 from exitrisk.ingest.coverage import coverage
@@ -16,6 +19,19 @@ app.command()(profile)
 app.command()(panel)
 app.command()(jumps)
 app.command()(word)
+
+
+@app.command()
+def outcomes(
+    data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
+        "data/processed"
+    ),
+) -> None:
+    """Work out what happened after the jumps of train and tune, and write the report."""
+    # Loaded only here. The gate of `exitrisk jumps` fails if any outcome code is loaded.
+    from exitrisk.reporting.outcomes import run_outcomes
+
+    run_outcomes(data_dir)
 
 
 if __name__ == "__main__":
