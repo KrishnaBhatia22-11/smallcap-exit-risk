@@ -154,10 +154,39 @@ are kept beside them, in `data/processed/jumps_rules_<version>`, on the owner's 
 **Market return:** `market_period_return` is the middle 30-day return that ends on `date`. `market_stocks` is the
 number of stocks behind it. The return is empty with fewer than 30 stocks.
 
+## Outcome files
+
+Made by `uv run exitrisk outcomes` in `data/processed/outcomes/`, for train and tune only, from a copy of the data that
+ends on 2021-12-31 (`data/processed/open_until_2021/`).
+
+**Every column that starts with `future_` knows the future. None may ever become a feature.**
+
+| file | one row per |
+|---|---|
+| `jump_outcomes.parquet` | jump. It has all columns of the jump file, and the ones below |
+| `match_outcomes.parquet` | match of a jump. `jump_stock_id` and `day` name the jump, `stock_id` the match. And the columns below |
+| `results.json`, `added_later.json` | the numbers of the report |
+
+| column | meaning |
+|---|---|
+| `future_status` | `complete`, or why there is no full window: it could not be bought, or the data ends too early |
+| `future_entry_day`, `future_entry_date`, `future_entry_price` | the first day on which somebody could buy, and its adjusted close |
+| `future_window_end` | the last day of the 60-day window |
+| `future_crashed`, `future_crash_day` | a close 40% or more below entry, and its first day |
+| `future_trapped` | 3 or more blocked days in a row, at least one of them locked at the lower limit |
+| `future_trapped_from_silent_tail`, `future_trapped_from_low_confidence` | trapped only because of silence after the last trade, or because of locked days under Rs 10 |
+| `future_no_trade_only_run` | 3 or more days without a trade and no locked day. Not trapped |
+| `future_stop_status`, `future_mass_stop`, `future_silent_days_at_end` | did it stop trading, as seen on 2021-12-31 |
+| `future_exit_status`, `future_decision_day`, `future_exit_day`, `future_exit_gap`, `future_days_remaining` | the sale after a fall of 10%, and the days that were left at the decision |
+| `future_weekly`, `future_weekly_or_silent` | traded about once a week. The second counts silent windows too |
+| `future_other_action`, `future_demerger`, `future_price_break`, `future_buyback` | events that leave a jump out, or only mark it |
+| `future_return_at_end`, `future_highest_rise` | return on the last day of the window, and the highest close, both against entry |
+
 ## Columns that know the future
 
 Never use these as an input to a rule or a model:
 
+- **Every column that starts with `future_`** in the outcome files.
 - Everything in `stocks.parquet`. The last trade date, the stop labels and the latest name are only known
   later.
 - `turnover_share` and `short_session` in the calendar. They look at days after the session.

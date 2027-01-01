@@ -458,3 +458,28 @@ and it must come **before** the first outcome is seen.
 - **Recommendation.** Do not show a trapped rate for `earlier` at all, only the counts. Its trapped cases are
   doubtful anyway, because NSE's files hide BZ trading in those years.
 - **Alternative.** Split it at Rs 10, in a new version.
+
+## After Phase 4
+
+### 46. May the results be published?
+
+- **Question.** The commits of Phase 4 are local. The repo is public, so a push shows the results to everyone. The
+  README names no result.
+- **Recommendation.** Read the report first. Then push, and add two sentences to the README: the main result with its
+  range, and what it does not show.
+- **Alternative.** Keep everything local until the final test.
+
+### 47. Should Phase 7 build a model for trapped?
+
+- **Question.** The plan asks for 100 bad cases in train. There are exactly 100. So the written rule says yes, but only
+  just.
+- **Recommendation.** Build the crash model first. Treat trapped as a second, rough model with few inputs, and say on
+  every page how few cases it has.
+- **Alternative.** Describe trapped cases, and build no model.
+
+### 48. Is a research paper worth the work?
+
+- **Question.** The main difference is clear and held in every check. But part of it goes with how wild the stocks are,
+  and nobody has yet looked at what others have published.
+- **Recommendation.** Maybe. Decide after the final test, and after a search of earlier work.
+- **Alternative.** Decide now, and plan for it.

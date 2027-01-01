@@ -10,8 +10,10 @@
 | `decisions.md` | choices made, with reasons |
 | `phase1_approved_decisions.md` | the owner's answers |
 | `data_card.md` | what the data is and its limits |
-| `panel_schema.md` | every column of the clean dataset and of the jump files |
+| `panel_schema.md` | every column of the clean dataset, the jump files and the outcome files |
 | `expected_results.md` | what we expected before seeing any result |
+| `analysis_plan_phase4.md` | the plan of Phase 4, written before any result. Never to be changed |
+| `phase4_explained.md` | what happened after the jumps, with one real crash and one real trapped case |
 | `phase3_explained.md` | what a jump is, one real example, and how the owner checks the charts |
 | `finance_basics.md` | the finance words used here |
 | `run_log.md` | what was done and what failed, with times |

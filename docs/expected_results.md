@@ -228,4 +228,6 @@ All seven will be reported, whatever they show.
 
 The jump list has been counted. Guesses and results stand side by side in `reports/phase3_jumps.md`.
 
-Everything that happens after a jump is not measured yet: [X].
+What happened after the jumps has been measured for 2012 to 2021, in Phase 4. The guesses on this page were not changed.
+The guesses for new questions are in `analysis_plan_phase4.md`. Guesses and results stand side by side in part 9 of
+`reports/phase4_outcomes.md`.

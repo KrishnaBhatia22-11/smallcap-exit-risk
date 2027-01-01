@@ -35,18 +35,20 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 2, clean dataset 2012 to 2026 | passed. Prices compared by a script, see `reports/price_audit.md` |
 | Phase 2b, finish the rules | passed. Version `1.0.0`, tag `definitions-v1` |
 | Phase 3, find and check the jumps | **passed**, for the locked rules `1.1.0`. The owner still looks at ten charts |
-| Phase 4, outcomes | not started and **not approved** |
+| Phase 4, outcomes | **passed**. Not pushed. The owner still reads the results and looks at some of the 20 charts |
+| Phase 5, features | not started and **not approved** |
 
-All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b and 3 were built while the owner was away, with approval given in
-advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
+All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3 and 4 were built while the owner was away, with approval given
+in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
 approval first.
 
 ## Exact next step
 
-1. The owner answers open decisions 44 and 45. A rule can only change before the first outcome is seen.
-2. The owner looks at the ten charts, with the 5 steps in `docs/phase3_explained.md`, and fills in
-   `reports/phase3_manual_check.csv`.
-3. Only then: a **plan** for Phase 4, which the owner approves before anything is built.
+1. The owner reads `reports/phase4_outcomes.md` and `docs/phase4_explained.md`, and answers open decisions 46 to 48.
+2. The owner looks at some of the 20 charts and fills in `reports/phase4_manual_check.csv`. The ten charts of Phase 3
+   are still open too, `reports/phase3_manual_check.csv`.
+3. The owner decides if the commits of Phase 4 are pushed. **Until then the README names no result.**
+4. Only then: a **plan** for Phase 5, which the owner approves before anything is built.
 
 ## Rules and their version
 
@@ -66,10 +68,11 @@ What changed since `1.0.0`, always after jumps had been counted and before any o
 Version `1.0.0` keeps its tag `definitions-v1`. No tag may ever move. The rules are in `docs/definitions.md`, and
 every number is in `config/definitions.yaml`.
 
-The outcome and rate rules have **never been run on real data**. The jump rules have, since Phase 3.
+**The first outcome was seen on 2027-01-01,** with version `1.1.0`. From now on a rule can only change as a new version,
+with the old results kept next to the new ones.
 
-**Three things that stay forbidden until the owner says so:** any outcome; anything about test jumps apart from
-jumps and stocks per year; any price or jump after a jump day, in any check or review.
+**Still forbidden:** anything about test jumps apart from jumps and stocks per year, and any price after 2021-12-31 in
+an outcome, a check or a review. Columns that start with `future_` may never become features.
 
 ## Dataset version
 
@@ -89,8 +92,9 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 | `src/exitrisk/clean/` | builds and checks the clean dataset |
 | `src/exitrisk/jumps/` | finds the jumps, and seals the test period |
 | `src/exitrisk/checks/` | tries to prove the jump list wrong |
-| `src/exitrisk/outcomes`, `evaluate` | what happens after a jump, and the rates; tested on made-up tables only |
-| `src/exitrisk/reporting/` | quality report and Word files |
+| `src/exitrisk/outcomes`, `evaluate` | what happened after a jump, the rates and their 95% ranges |
+| `src/exitrisk/proofs/` | tries to prove the outcomes wrong: second program, fake jumps, 20 cases |
+| `src/exitrisk/reporting/` | the reports, charts and Word files |
 | `src/exitrisk/features` | heavy activity, known on the jump day |
 | `src/exitrisk/models` | empty |
 | `tests/` | tests on tiny made-up tables, no internet |
@@ -98,7 +102,22 @@ history and demerger files. Checksums are in `reports/data_manifest.json`. Price
 
 ## Key results
 
-There are no study results: crash rate [X], trapped rate [X], comparison rate [X], pattern share [X].
+**What happened after the jumps,** 2012 to 2021, rules `1.1.0`. Source: `reports/phase4_outcomes.md`.
+
+| result | after jumps | similar stocks | difference, points, with 95% range |
+|---|---|---|---|
+| crash, 3,426 jumps | 9.8% | 4.4% | **+5.4 (+3.9 to +7.1), higher after jumps** |
+| crash in train, and in tune | 10.6%, 8.0% | 4.4%, 4.3% | +6.1, +3.8 |
+| trapped, main group, 2,593 jumps | 7.6% | 2.0% | **+5.6 (+4.1 to +7.4), higher after jumps** |
+| more than 5% higher after 60 days | 39.8% | 44.9% | -5.1 (-8.3 to -1.6) |
+| crash, matches that swung as much during the rise. **Added later** | 9.5% | 5.7% | +3.8 (+2.3 to +5.3) |
+
+- pattern: 7.1% of 2,701 main jumps. Heavy activity: no clear difference. Stops: 16, too few to judge
+- path: 3,497 found, 25 could not be bought, 16 had a corporate action, 12 a price break, 18 had no match
+- fake jumps -0.0 points. Second program: 20,651 windows, 0 differences. No version or sensitivity run changes the
+  direction
+- enough cases for a crash model. For a trapped model only just: exactly 100 in train, and 100 are needed
+- **never say** that jumps cause crashes, that trapped means a loss, or that we predict
 
 **The jump list,** rules `1.1.0`. Source: `reports/phase3_jumps.md`.
 
@@ -132,8 +151,10 @@ There are no study results: crash rate [X], trapped rate [X], comparison rate [X
 
 ## Open problems, worst first
 
-0. **The jumps are not 3,497 separate pieces of evidence.** They come in waves. Phase 4 must leave out whole months
-   and see how much its rates move.
+0. **Jumps and matches are not alike.** They match on turnover and price only. Jump stocks swing more, and part of the
+   difference goes with that. A difference is not a cause.
+0. **The jumps are not 3,497 separate pieces of evidence.** They come from 37 quarters. Our 95% ranges are a little too
+   narrow, most of all in tune.
 1. **Silence is not failure.** 494 companies are labelled stopped. The data does not say why, and only 2
    mergers are marked.
 2. **Prices cannot be compared across a join.** 15 companies were joined across a new symbol and ISIN, and
@@ -165,6 +186,8 @@ There are no study results: crash rate [X], trapped rate [X], comparison rate [X
 | 2026-12-31 | 418 jumps of `1.1.0-rc1` had risen less than 50% themselves, while the market fell | A jump must now also rise 50% itself |
 | 2026-12-31 | Claude's text called all 134 doubtful days "probably wrong" | 84 have weak evidence only. A reviewer spotted this |
 | 2026-12-31 | Claude's first text for decision 26 blamed only company restructuring for the price steps at joins | In 9 of 15 the publisher's factor starts again. A reviewer spotted this |
+| 2027-01-01 | Claude's first Phase 4 report made claims that were too strong: a "fair" comparison, heavy activity, and trapped without saying that it is not always a loss | Reworded. No planned number changed. A reviewer spotted this |
+| 2027-01-01 | The planned check of similar swings looks only at days before the rise | Said on the first page, and a further check is under "Added later" |
 
 ## How we work
 
@@ -181,6 +204,7 @@ uv sync
 uv run exitrisk download --years 2012-2026
 uv run exitrisk panel
 uv run exitrisk jumps
+uv run exitrisk outcomes
 uv run ruff check
 uv run ruff format --check
 uv run mypy
