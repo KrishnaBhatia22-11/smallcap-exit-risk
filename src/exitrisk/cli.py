@@ -61,5 +61,25 @@ def review_checks(
     run_review_checks(data_dir)
 
 
+@app.command()
+def rule(
+    data_dir: Annotated[Path, typer.Option(help="Folder with the clean data.")] = Path(
+        "data/processed"
+    ),
+    fact: Annotated[
+        list[str] | None,
+        typer.Option(help="Score one new jump, for example --fact raw_price=12.5. Repeat it."),
+    ] = None,
+) -> None:
+    """Judge the simple rules of Phase 6, or score one new jump with the frozen rule."""
+    # Loaded only here, for the same reason.
+    from exitrisk.reporting.rule import print_score, run_rule
+
+    if fact:
+        print_score(fact)
+    else:
+        run_rule(data_dir)
+
+
 if __name__ == "__main__":
     app()

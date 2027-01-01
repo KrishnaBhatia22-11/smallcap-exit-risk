@@ -215,6 +215,29 @@ review_checks:
     without_covid: [0.04, 0.065]
     tune_crashes_left: [25, 50]
 
+# Settings for the simple rule of Phase 6. The reasons are in docs/rule_plan_phase6.md.
+rule:
+  test_years: [2015, 2016, 2017, 2018, 2019]
+  entry_days: 5                 # The latest entry. With the 60 days of the window, 65 days.
+  top_share: 0.20               # The main score looks at the riskiest 20%. Luck finds 20%.
+  high_share: 0.20
+  low_share: 0.40
+  least_in_box: 20
+  within: 0.02                  # A simpler rule this close to the best one is taken.
+  few: 30
+  covid: [2020-02-01, 2020-04-30]
+  shuffles: 1000
+  shuffle_range: [0.17, 0.23]
+  second_draws: 2000
+  second_range_gap: 0.015       # Other draws can only come close.
+  guesses:
+    r1_train: [0.30, 0.42]
+    r2_train: [0.18, 0.28]
+    r3_train: [0.32, 0.45]
+    tune: [0.25, 0.45]
+    high_group: [0.15, 0.25]
+    trapped: [0.25, 0.45]
+
 # Settings for the features of Phase 5. These are not study definitions. They were written before any
 # feature was worked out on real data. The reasons are in docs/feature_plan_phase5.md.
 features:

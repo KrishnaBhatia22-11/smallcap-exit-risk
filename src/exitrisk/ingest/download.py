@@ -177,6 +177,27 @@ class ReviewCheckSettings(BaseModel):
     guesses: dict[str, tuple[float, float]]
 
 
+class RuleSettings(BaseModel):
+    """Settings for the simple rule. The reasons are in docs/rule_plan_phase6.md."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    test_years: list[int]
+    entry_days: int = Field(gt=0)
+    top_share: float = Field(gt=0, lt=1)
+    high_share: float = Field(gt=0, lt=1)
+    low_share: float = Field(gt=0, lt=1)
+    least_in_box: int = Field(gt=0)
+    within: float = Field(ge=0, lt=1)
+    few: int = Field(gt=0)
+    covid: tuple[date, date]
+    shuffles: int = Field(gt=0)
+    shuffle_range: tuple[float, float]
+    second_draws: int = Field(gt=0)
+    second_range_gap: float = Field(gt=0)
+    guesses: dict[str, tuple[float, float]]
+
+
 class FeatureSettings(BaseModel):
     """Settings for the features of a jump. The reasons are in docs/feature_plan_phase5.md."""
 
@@ -220,6 +241,7 @@ class DataConfig(BaseModel):
     outcomes: OutcomeCheckSettings
     added_later: AddedLaterSettings
     review_checks: ReviewCheckSettings
+    rule: RuleSettings
     features: FeatureSettings
 
 
