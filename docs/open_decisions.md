@@ -566,6 +566,8 @@ and it must come **before** the first outcome is seen.
 - **Recommendation.** Yes. An honest "no" is a result.
 - **Alternative.** Keep it local until the final test.
 
+**Answered 2027-01-02:** yes, with the tag `model-v1`, together with a new README.
+
 ### 57. Which one does the website show as the main answer?
 
 - **Question.** The share price rule is simpler and was steadier. The model gives reasons.

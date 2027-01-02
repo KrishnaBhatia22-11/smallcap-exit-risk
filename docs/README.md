@@ -2,10 +2,11 @@
 
 | file | what is inside |
 |---|---|
-| `PROJECT_STATE.md` | where the project is. Read this first |
+| `START_HERE.md` | **new here? Begin with this.** A tour in 10 steps that follows one real share |
+| `PROJECT_STATE.md` | where the project is today, for people who work on it |
 | `definitions.md` | every rule in simple words, version `1.1.0`, locked |
-| `ROADMAP.md` | the plan for all phases, also as `.docx` |
-| `problem_statement.md` | the problem and what the finished project should do; also as `.docx` |
+| `ROADMAP.md` | the plan for all phases, also as `ROADMAP.docx` |
+| `problem_statement.md` | the problem and what the finished project should do, also as `problem_statement.docx` |
 | `open_decisions.md` | choices put to the owner. The newest ones wait for an answer |
 | `decisions.md` | choices made, with reasons |
 | `phase1_approved_decisions.md` | the owner's answers |

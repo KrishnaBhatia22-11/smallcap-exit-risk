@@ -23,10 +23,10 @@ is done at a time, and each needs the owner's approval before it starts.
 | V1 | 4 | Outcomes | done and published |
 | V1 | 5 | Features | done and published |
 | V1 | 6 | Simple rule | done and published. With phase 5B, answers to two outside reviews |
-| V1 | 7 | Models | done. Not shown to be better than the share price. Not published yet |
-| V1 | 8 | Final test | planned |
-| V1 | 9 | Backend | planned |
-| V1 | 10 | Website | planned |
+| V1 | 7 | Models | done. Not shown to be better than the share price. Published |
+| V1 | 8 | Final test | prepared, not run |
+| V1 | 9 | Backend | a first version on a local branch, not published |
+| V1 | 10 | Website | a first version on a local branch, not published |
 | V1 | 11 | Launch | planned |
 | V2 | 12 | AI agent | planned |
 | V2 | 14 | MCP server | planned |
@@ -183,7 +183,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **Pass mark.** The test ran one time, with nothing changed afterwards.
 - **The owner checks.** Give a written go-ahead to open the seal.
 - **Main risk.** Looking twice. Then the test period is no longer a test.
-- **Status.** Planned.
+- **Status.** Prepared on 2 January 2027, not run. Waits for the go-ahead of the owner.
 
 ### Phase 9: Backend
 
@@ -198,7 +198,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **Pass mark.** All tests pass, and answers equal the numbers in the reports.
 - **The owner checks.** Try some stocks.
 - **Main risk.** The data licence may not allow showing prices in public. This must be settled first.
-- **Status.** Planned.
+- **Status.** Built on the branch `build/app`. Phase record missing.
 
 ### Phase 10: Website
 
@@ -213,7 +213,7 @@ The phases of V2 and V3 have the numbers they were first given, so the numbers a
 - **Pass mark.** A person who does not know the project can explain what a page says and what it does not say.
 - **The owner checks.** Read every page as a beginner.
 - **Main risk.** A reader takes an estimate for advice.
-- **Status.** Planned.
+- **Status.** First version on the branch `build/app`. Nobody outside the project has tried it. Phase record missing.
 
 ### Phase 11: Launch
 

@@ -16,14 +16,15 @@ hand, and neither source is fully independent of our data. `reports/price_audit.
 | GitHub Actions | [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions). The first run **passed** on the files of commit `3ce8d1c`, before the commit messages were cleaned |
 | Phases 4 and 5 | pushed on 2027-01-01, last commit `1619666`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53147727520) |
 | Phases 5B and 6, and the tag `rule-v1` | pushed on 2027-01-01, last commit `a3d4874`. GitHub Actions [passed](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions/runs/53166980198) |
-| Phase 7 and the tag `model-v1` | **not pushed** |
-| tags on GitHub | `definitions-v1` on commit `3ce8d1c`, `rule-v1` on `2240212`, and `definitions-v1.1.0` for the locked rules |
+| Phase 7, the tag `model-v1`, the new README and the guided tour | pushed on 2027-01-02. Result of GitHub Actions: see [all runs](https://github.com/KrishnaBhatia22-11/smallcap-exit-risk/actions) |
+| branch `build/app` | **not pushed.** Backend, website and the written plan of the final test. It stays on the owner's computer |
+| tags on GitHub | `definitions-v1` on commit `3ce8d1c`, `rule-v1` on `2240212`, `model-v1` on `d87c67c`, and `definitions-v1.1.0` for the locked rules |
 | secret scanning and push protection | on |
 
 ## The question
 
 After a small Indian stock shoots up, how often does it crash within 60 trading days, and could
-holders even sell? It is a historical study with a live demo. It is not a prediction service and not
+holders even sell? It is a historical study. A demo on the web is planned and not online. It is not a prediction service and not
 investment advice. The repo keeps its short name, `smallcap-exit-risk`.
 
 "Small" means **less traded**: outside the monthly list of the 500 most traded securities. We have no
@@ -42,7 +43,9 @@ company size. "Pump-and-dump-like" describes prices only. Never say a stock was 
 | Phase 5, features | **passed**, accepted by the owner and published |
 | Phase 5B, answers to two outside reviews | **passed**, accepted by the owner and published |
 | Phase 6, simple rule | **passed**, frozen as `rule-v1`, accepted by the owner and published |
-| Phase 7, models | **passed**, frozen as `model-v1`. Not shown to be better than the share price. Waits for the owner |
+| Phase 7, models | **passed**, frozen as `model-v1`. Not shown to be better than the share price. Published |
+| Phase 8, final test | prepared on `build/app`, **not run.** Waits for the go-ahead of the owner |
+| Phases 9 and 10, backend and website | a first version on `build/app`, not published. A new design is in work |
 
 All phases are in `docs/ROADMAP.md`. Phases 1, 2, 2b, 3, 4, 5, 5B and 6 were built while the owner was away, with approval given
 in advance for those runs only. From now on the normal rule applies again: one phase at a time, with a plan and an
@@ -50,8 +53,9 @@ approval first.
 
 ## Exact next step
 
-1. The owner reads `reports/phase7_models.md` and answers open decisions 56 and 57.
-2. The final test on 2022 and later stays closed. Only the owner can approve it.
+1. The owner reads `README.md` and `docs/START_HERE.md` as a stranger would.
+2. The owner decides about the new design of the website, on `build/app`.
+3. The final test on 2022 and later stays closed. Only the owner can approve it.
 
 ## Who looked at the charts
 

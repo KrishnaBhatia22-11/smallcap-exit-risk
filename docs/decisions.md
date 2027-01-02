@@ -123,3 +123,6 @@ Newest at the bottom. Phase 1 decisions made in advance are in `docs/phase1_appr
 | 2027-01-01 | Every check on train must pass before tune opens, and the numbers of the look are saved before anything else uses them | A reviewer showed that a failed check would still have spent the look | Judge the gate at the end |
 | 2027-01-01 | Reasons compare with the middle jump, and not with the average | The text shows the middle jump. For a quarter of the jumps one reason pointed the wrong way | Show the average |
 | 2027-01-01 | We do not explain why the model fell back in 2020 and 2021 | That would be a second look at tune | Search for the reason |
+| 2027-01-02 | Phase 7 and the tag `model-v1` are published. The branch `build/app` is not | The owner approved this push. The data rights of a website are not settled | Push everything |
+| 2027-01-02 | The README explains six words before the results, and a test compares its numbers with the reports | Two readers who knew nothing but the README tried it. The first one misunderstood the unseen years and the counts | Trust that the text is right |
+| 2027-01-02 | No new charts of single shares in the README or the tour | Nobody has settled whether they may be shown in public | Show one real case as a picture |
